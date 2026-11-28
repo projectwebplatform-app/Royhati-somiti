@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<script>
+(function(){
+  function norm(v){
+    return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function sanitizeData(){
+    try{
+      var members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+      if(Array.isArray(members)){
+        var seenM = {}, uniqM = [];
+        members.forEach(function(m){
+          if(!m || typeof m !== 'object') return;
+          var k = norm(m.memberId || m.id || m.rollNo || m.fullName || m.name);
+          if(!k || seenM[k]) return;
+          seenM[k] = true;
+          uniqM.push(m);
+        });
+        if(uniqM.length !== members.length){
+          localStorage.setItem('oikko_members', JSON.stringify(uniqM));
+        }
+      }
+
+      var sav = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+      if(Array.isArray(sav)){
+        var cleanSav = sav.filter(function(item){
+          if(!item || typeof item !== 'object') return true;
+          var desc = String(item.type || item.category || item.description || item.note || '');
+          return desc.indexOf('ভর্তি ফি') === -1;
+        });
+        if(cleanSav.length !== sav.length){
+          localStorage.setItem('oikko_savings', JSON.stringify(cleanSav));
+        }
+      }
+    }catch(e){}
+  }
+
+  function hideDupAuditRows(){
+    var seen = {};
+    document.querySelectorAll('table tr').forEach(function(tr){
+      var t = (tr.innerText || '').trim();
+      if(!t) return;
+      if(t.indexOf('ভর্তি') !== -1){
+        var match = t.match(/\(([^)]+)\)/);
+        var who = norm(match ? match[1] : t);
+        var key = ((t.indexOf('ভর্তি ফি') !== -1) ? 'fee_' : 'adm_') + who;
+        if(seen[key]){
+          tr.style.display = 'none';
+        }else{
+          seen[key] = true;
+        }
+      }
+    });
+  }
+
+  sanitizeData();
+  document.addEventListener('DOMContentLoaded', function(){
+    sanitizeData();
+    hideDupAuditRows();
+  });
+  window.addEventListener('load', function(){
+    sanitizeData();
+    hideDupAuditRows();
+  });
+})();
+</script>
+<script>
+(function(){
+  try{
+    var members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+    if(Array.isArray(members)){
+      var seenM = {}, uniqM = [];
+      members.forEach(function(m){
+        if(!m || typeof m !== 'object') return;
+        var k = String(m.memberId || m.id || m.rollNo || m.fullName || m.name || '').trim().toLowerCase();
+        if(!k || seenM[k]) return;
+        seenM[k] = true;
+        uniqM.push(m);
+      });
+      if(uniqM.length !== members.length){
+        localStorage.setItem('oikko_members', JSON.stringify(uniqM));
+      }
+    }
+
+    var sav = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+    if(Array.isArray(sav)){
+      var cleanSav = sav.filter(function(item){
+        if(!item || typeof item !== 'object') return true;
+        var desc = String(item.type || item.category || item.description || item.note || '');
+        return desc.indexOf('ভর্তি ফি') === -1;
+      });
+      if(cleanSav.length !== sav.length){
+        localStorage.setItem('oikko_savings', JSON.stringify(cleanSav));
+      }
+    }
+  }catch(e){}
+})();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - আর্থিক রিপোর্ট ও স্টেটমেন্ট</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background-color: #f4fbf7;
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .watermark {
+            position: fixed;
+            top: 55%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70%;
+            max-width: 400px;
+            opacity: 0.25;
+            z-index: -1;
+            pointer-events: none;
+        }
+        .header-container {
+            position: relative;
+            width: 100%;
+            text-align: center;
+            background: linear-gradient(135deg, #093820, #0f5132, #198754, #157347);
+            color: white;
+            padding: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            border-bottom: 4px solid #062615;
+            box-sizing: border-box;
+        }
+        .header-title { margin: 0 0 2px 0; font-size: 16px; font-weight: 800; }
+        .header-main { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; }
+        .left-info, .right-info { font-size: 9px; font-weight: bold; }
+        .center-logo { height: 65px; width: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.12); padding: 2px; }
+        .header-address { font-size: 10px; font-weight: 600; opacity: 0.95; }
+        
+        .main-container {
+            width: 96%;
+            max-width: 720px;
+            margin: 12px auto;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 12px;
+            border: 2px solid #198754;
+            box-shadow: 0 4px 15px rgba(25, 135, 84, 0.15);
+            box-sizing: border-box;
+        }
+        .back-btn {
+            display: inline-block;
+            background: #6c757d;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        h2.section-heading {
+            color: #0f5132;
+            text-align: center;
+            font-size: 15px;
+            margin: 5px 0 10px 0;
+            border-bottom: 2px solid #b7e4c7;
+            padding-bottom: 5px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        @media (max-width: 480px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        .stat-card {
+            background: #f9fdfb;
+            border: 1.5px solid #c3e6cb;
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+        }
+        .stat-card h4 { margin: 0 0 3px 0; font-size: 10px; color: #555; }
+        .stat-card .amount { font-size: 13px; font-weight: bold; color: #0f5132; }
+        .stat-card.alert .amount { color: #dc3545; }
+        
+        .report-section {
+            background: #f9fdfb;
+            border: 1px solid #c3e6cb;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+        .report-section h3 {
+            color: #198754;
+            font-size: 12.5px;
+            margin: 0 0 6px 0;
+            border-bottom: 1px dashed #b7e4c7;
+            padding-bottom: 3px;
+        }
+        .data-row { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; border-bottom: 1px solid #eee; }
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10.5px;
+            margin-top: 6px;
+        }
+        .history-table th, .history-table td { border: 1px solid #c3e6cb; padding: 5px; text-align: center; }
+        .history-table th { background: #e9f7ef; color: #0f5132; }
+    </style>
+</head>
+<body>
+<!-- db_cleaner_done -->
+<script>
+(function(){
+  try {
+    ['oikko_savings', 'oikko_manual_trans', 'oikko_transactions', 'oikko_audit_log'].forEach(function(key) {
+      let arr = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(arr)) {
+        let cleaned = arr.filter(function(item) {
+          return !JSON.stringify(item).includes('ভর্তি');
+        });
+        if (cleaned.length !== arr.length) {
+          localStorage.setItem(key, JSON.stringify(cleaned));
+        }
+      }
+    });
+  } catch(e) {}
+})();
+</script>
+    <img src="logo.png" alt="Watermark Logo" class="watermark">
+    <div class="header-container">
+        <h1 class="header-title">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h1>
+        <div class="header-main">
+            <div class="left-info">“একসাথে সঞ্চয়,<br>একসাথে উন্নয়ন”</div>
+            <img src="logo.png" alt="Logo" class="center-logo">
+            <div class="right-info">প্রতিষ্ঠা: ০২/১০/২০২৬</div>
+        </div>
+        <div class="header-address">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+    </div>
+
+    <div class="main-container">
+        <a href="index.html" class="back-btn">← ড্যাশবোর্ডে ফিরে যান</a>
+        <h2 class="section-heading">৮. আর্থিক রিপোর্ট ও স্টেটমেন্ট (Zero-Base Intelligence)</h2>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h4>১. বর্তমান ক্যাশ ইন হ্যান্ড</h4>
+                <div class="amount" id="rCashInHand">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>২. মোট অর্থ জমা</h4>
+                <div class="amount" id="rTotalIn">৳০</div>
+            </div>
+            <div class="stat-card alert">
+                <h4>৩. মোট অর্থ বের হয়েছে</h4>
+                <div class="amount" id="rTotalOut">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৪. মাঠে মোট বিনিয়োগ</h4>
+                <div class="amount" id="rTotalLoanOut">৳০</div>
+            </div>
+            <div class="stat-card alert">
+                <h4>৫. মোট পাওনা (বকেয়া)</h4>
+                <div class="amount" id="rTotalDue">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৬. সমিতির নিট প্রফিট</h4>
+                <div class="amount" id="rTotalProfit">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৭. মোট সঞ্চয় দায়</h4>
+                <div class="amount" id="rSavingsLiability">৳০</div>
+            </div>
+            <div class="stat-card alert">
+                <h4>৮. প্রশাসনিক খরচ</h4>
+                <div class="amount" id="rAdminExpense">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৯. নিট মূলধন অবস্থান</h4>
+                <div class="amount" id="rNetEquity">৳০</div>
+            </div>
+        </div>
+
+        <div class="report-section">
+            <h3>📊 Cash Flow Statement (নগদ অর্থের প্রবাহ)</h3>
+            <div class="data-row"><span>মোট সঞ্চয় জমা:</span> <strong id="rFlowSavings">৳০</strong></div>
+            <div class="data-row"><span>মোট সদস্য ভর্তি ফি:</span> <strong id="rFlowAdmission">৳০</strong></div>
+            <div class="data-row"><span>মোট কিস্তি আদায়:</span> <strong id="rFlowRepayments">৳০</strong></div>
+            <div class="data-row"><span>বিনিয়োগ বিতরণ খরচ:</span> <strong id="rFlowLoanDisburse" style="color:#dc3545;">-৳০</strong></div>
+            <div class="data-row"><span>প্রশাসনিক ও সাধারণ খরচ:</span> <strong id="rFlowAdmin" style="color:#dc3545;">-৳০</strong></div>
+        </div>
+
+        <div class="report-section" style="background: #f0fdf4;">
+            <h3>⚖️ Balance Sheet (আর্থিক অবস্থার বিবরণী)</h3>
+            <div class="data-row"><b>Assets (সম্পদ):</b> <span>ক্যাশ ইন হ্যান্ড + মাঠে থাকা পাওনা</span> <strong id="rAssets">৳০</strong></div>
+            <div class="data-row"><b>Liabilities (দায়):</b> <span>সদস্যদের সঞ্চয় আমানত</span> <strong id="rLiabilities">৳০</strong></div>
+            <div class="data-row"><b>Equity (মূলধন ও লাভ):</b> <span>সমিতির নিজস্ব নিট তহবিল</span> <strong id="rEquity">৳০</strong></div>
+        </div>
+
+        <h3 style="color: #0f5132; margin-top: 15px; font-size: 13px;">কেন্দ্রীয় অডিট ট্রেইল (সর্বশেষ লেনদেনসমূহ)</h3>
+        <table class="history-table">
+            <thead>
+                <tr>
+                    <th>তারিখ</th>
+                    <th>উৎস / মডিউল</th>
+                    <th>খাত / বিবরণ</th>
+                    <th>পরিমাণ</th>
+                </tr>
+            </thead>
+            <tbody id="auditTableBody">
+                <!-- ডায়নামিক রিয়েল ডাটা -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        window.onload = function() {
+            generateFinancialReport();
+        };
+
+        function generateFinancialReport() {
+            let openingCash = 0; // কোনো ডেমো টাকা নয়, একদম শূন্য থেকে শুরু
+            let totalCashIn = openingCash;
+            let totalCashOut = 0;
+            
+            let savingsTotal = 0;
+            let admissionTotal = 0;
+            let repaymentsTotal = 0;
+            let loansDisbursedTotal = 0;
+            let adminExpenseTotal = 0;
+            let profitEarnedTotal = 0;
+
+            let auditLog = [];
+
+            // ১. ভর্তি ফি (মডিউল ১)
+            let membersList = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            membersList.forEach(m => {
+                let fee = parseFloat(m.admissionFee) || 100;
+                admissionTotal += fee;
+                profitEarnedTotal += fee;
+                totalCashIn += fee;
+                auditLog.push({ date: m.admissionDate || '2026-10-02', source: 'মডিউল ১', desc: 'ভর্তি ফি (' + m.fullName + ')', amt: '+৳' + fee });
+            });
+
+            // ২. সাপ্তাহিক সঞ্চয় ও একসাথে সঞ্চয় (মডিউল ২ ও ৯)
+            let savingsList = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+            savingsList.forEach(s => {
+                if(!s.status.includes('বাতিল')) {
+                    let amt = parseFloat(s.amount) || 0;
+                    savingsTotal += amt;
+                    totalCashIn += amt;
+                    auditLog.push({ date: s.depositDate, source: s.sourceModule || 'মডিউল ২', desc: 'সঞ্চয় আদায় (' + s.memberName + ')', amt: '+৳' + amt });
+                }
+            });
+
+            // ৩. বিনিয়োগ বিতরণ (মডিউল ৪)
+            let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+            let totalLoanDue = 0;
+            loansList.forEach(l => {
+                let lAmt = parseFloat(l.purchasePrice || l.totalAmount) || 0;
+                loansDisbursedTotal += lAmt;
+                totalCashOut += lAmt;
+                let dueB = parseFloat(l.dueBalance !== undefined ? l.dueBalance : l.totalAmount) || 0;
+                totalLoanDue += dueB;
+                auditLog.push({ date: l.disburseDate, source: 'মডিউল ৪', desc: 'বিনিয়োগ প্রদান (' + l.memberName + ')', amt: '-৳' + lAmt });
+            });
+
+            // ৪. কিস্তি আদায় (মডিউল ৫)
+            let collections = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
+            collections.forEach(c => {
+                let cAmt = parseFloat(c.collectAmount) || 0;
+                repaymentsTotal += cAmt;
+                totalCashIn += cAmt;
+                let profPart = parseFloat(c.profitPart) || 0;
+                profitEarnedTotal += profPart;
+                auditLog.push({ date: c.payDate, source: 'মডিউল ৫', desc: 'কিস্তি আদায় (' + c.memberName + ')', amt: '+৳' + cAmt });
+            });
+
+            // ৫. ম্যানুয়াল ট্রানজেকশন ও খরচ (মডিউল ৩)
+            let manualList = JSON.parse(localStorage.getItem('oikko_manual_trans') || '[]');
+            manualList.forEach(t => {
+                let amt = parseFloat(t.amount) || 0;
+                if(t.type === 'IN') {
+                    totalCashIn += amt;
+                    profitEarnedTotal += amt;
+                    auditLog.push({ date: t.date, source: 'মডিউল ৩', desc: t.category, amt: '+৳' + amt });
+                } else {
+                    totalCashOut += amt;
+                    adminExpenseTotal += amt;
+                    profitEarnedTotal -= amt;
+                    auditLog.push({ date: t.date, source: 'মডিউল ৩', desc: t.category, amt: '-৳' + amt });
+                }
+            });
+
+            let currentCashInHand = totalCashIn - totalCashOut;
+            let netEquity = (currentCashInHand + totalLoanDue) - savingsTotal;
+
+            document.getElementById('rCashInHand').innerText = '৳' + currentCashInHand.toLocaleString();
+            document.getElementById('rTotalIn').innerText = '৳' + totalCashIn.toLocaleString();
+            document.getElementById('rTotalOut').innerText = '৳' + totalCashOut.toLocaleString();
+            document.getElementById('rTotalLoanOut').innerText = '৳' + loansDisbursedTotal.toLocaleString();
+            document.getElementById('rTotalDue').innerText = '৳' + totalLoanDue.toLocaleString();
+            document.getElementById('rTotalProfit').innerText = '৳' + (profitEarnedTotal > 0 ? profitEarnedTotal : 0).toLocaleString();
+            document.getElementById('rSavingsLiability').innerText = '৳' + savingsTotal.toLocaleString();
+            document.getElementById('rAdminExpense').innerText = '৳' + adminExpenseTotal.toLocaleString();
+            document.getElementById('rNetEquity').innerText = '৳' + netEquity.toLocaleString();
+
+            document.getElementById('rFlowSavings').innerText = '৳' + savingsTotal.toLocaleString();
+            document.getElementById('rFlowAdmission').innerText = '৳' + admissionTotal.toLocaleString();
+            document.getElementById('rFlowRepayments').innerText = '৳' + repaymentsTotal.toLocaleString();
+            document.getElementById('rFlowLoanDisburse').innerText = '-৳' + loansDisbursedTotal.toLocaleString();
+            document.getElementById('rFlowAdmin').innerText = '-৳' + adminExpenseTotal.toLocaleString();
+
+            document.getElementById('rAssets').innerText = '৳' + (currentCashInHand + totalLoanDue).toLocaleString();
+            document.getElementById('rLiabilities').innerText = '৳' + savingsTotal.toLocaleString();
+            document.getElementById('rEquity').innerText = '৳' + netEquity.toLocaleString();
+
+            const tbody = document.getElementById('auditTableBody');
+            tbody.innerHTML = '';
+            if(auditLog.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="color:#777;">কোনো আর্থিক লেনদেন পাওয়া যায়নি (জিরো ব্যালেন্স)</td></tr>`;
+                return;
+            }
+            auditLog.reverse().slice(0, 10).forEach(a => {
+                let tr = document.createElement('tr');
+                tr.innerHTML = `<td>${a.date}</td><td><b>${a.source}</b></td><td>${a.desc}</td><td>${a.amt}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+
+
+
+
+
+
+
+
+
+</body>
+</html>

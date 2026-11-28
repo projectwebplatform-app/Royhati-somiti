@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - ঋণ পরিশোধ ও কিস্তি আদায়</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4fbf7; position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+        .watermark { position: fixed; top: 55%; left: 50%; transform: translate(-50%, -50%); width: 70%; max-width: 400px; opacity: 0.25; z-index: -1; pointer-events: none; }
+        .header-container { position: relative; width: 100%; text-align: center; background: linear-gradient(135deg, #093820, #0f5132, #198754, #157347); color: white; padding: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border-bottom: 4px solid #062615; box-sizing: border-box; }
+        .header-title { margin: 0 0 2px 0; font-size: 16px; font-weight: 800; }
+        .header-main { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; }
+        .left-info, .right-info { font-size: 9px; font-weight: bold; }
+        .center-logo { height: 65px; width: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.12); padding: 2px; }
+        .header-address { font-size: 10px; font-weight: 600; opacity: 0.95; }
+        .main-container { width: 96%; max-width: 680px; margin: 12px auto; padding: 12px; background: rgba(255, 255, 255, 0.98); border-radius: 12px; border: 2px solid #198754; box-shadow: 0 4px 15px rgba(25, 135, 84, 0.15); box-sizing: border-box; }
+        .back-btn { display: inline-block; background: #6c757d; color: white; padding: 5px 10px; border-radius: 5px; text-decoration: none; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+        h2.section-heading { color: #0f5132; text-align: center; font-size: 15px; margin: 5px 0 10px 0; border-bottom: 2px solid #b7e4c7; padding-bottom: 5px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+        .stat-card { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 8px; text-align: center; }
+        .stat-card h4 { margin: 0 0 3px 0; font-size: 10.5px; color: #555; }
+        .stat-card .amount { font-size: 13.5px; font-weight: bold; color: #0f5132; }
+        .compact-section { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+        .compact-section h3 { color: #198754; font-size: 12.5px; margin: 0 0 8px 0; border-bottom: 1px dashed #b7e4c7; padding-bottom: 3px; }
+        .form-group { margin-bottom: 8px; }
+        .form-group label { display: block; font-size: 11.5px; font-weight: bold; color: #333; margin-bottom: 3px; }
+        .form-group input, .form-group select { width: 100%; padding: 7px; border: 1px solid #ced4da; border-radius: 5px; font-size: 12.5px; box-sizing: border-box; background: #fff; }
+        .row { display: flex; gap: 8px; }
+        .col { flex: 1; }
+        .submit-btn { width: 100%; background: #198754; color: white; border: none; padding: 11px; font-size: 14px; font-weight: bold; border-radius: 6px; cursor: pointer; box-shadow: 0 3px 8px rgba(25, 135, 84, 0.3); margin-top: 5px; }
+        .submit-btn:hover { background: #157347; }
+        #success-msg { display: none; background: #d4edda; color: #155724; padding: 7px; border-radius: 5px; text-align: center; font-weight: bold; margin-bottom: 10px; font-size: 11.5px; border: 1px solid #c3e6cb; }
+    </style>
+</head>
+<body>
+    <img src="logo.png" alt="Watermark Logo" class="watermark">
+    <div class="header-container">
+        <h1 class="header-title">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h1>
+        <div class="header-main">
+            <div class="left-info">“একসাথে সঞ্চয়,<br>একসাথে উন্নয়ন”</div>
+            <img src="logo.png" alt="Logo" class="center-logo">
+            <div class="right-info">প্রতিষ্ঠা: ০২/১০/২০২৬</div>
+        </div>
+        <div class="header-address">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+    </div>
+
+    <div class="main-container">
+        <a href="index.html" class="back-btn">← ড্যাশবোর্ডে ফিরে যান</a>
+        <h2 class="section-heading">৫. ঋণ পরিশোধ ও কিস্তি আদায় মডিউল</h2>
+        
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <h4 id="card1Title">চলমান মোট বকেয়া পাওনা</h4>
+                <div class="amount" id="card1Val">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4 id="card2Title">আজকের কিস্তি আদায়</h4>
+                <div class="amount" id="card2Val">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4 id="card3Title">সর্বমোট কিস্তি আদায়</h4>
+                <div class="amount" id="card3Val">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4 id="card4Title">সক্রিয় বিনিয়োগ সংখ্যা</h4>
+                <div class="amount" id="card4Val">০টি</div>
+            </div>
+        </div>
+
+        <div id="success-msg">কিস্তি সফলভাবে আদায় হয়েছে, লাভের অংশ ক্যাশবুকে এবং অগ্রিম সঞ্চয় পাসবুকে সিঙ্ক হয়েছে!</div>
+
+        <form id="repaymentForm" onsubmit="saveRepayment(event)">
+            <div class="compact-section">
+                <h3>১. বিনিয়োগ ও সদস্য নির্বাচন</h3>
+                <div class="form-group">
+                    <label>সক্রিয় ঋণ / বিনিয়োগ সিলেক্ট করুন *</label>
+                    <select id="loanSelect" required onchange="onLoanSelectChange()">
+                        <option value="">-- সকল সদস্যের সার্বিক রিপোর্ট দেখতে এখানে ক্লিক করুন --</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="compact-section" id="collectionSection" style="display:none;">
+                <h3>২. কিস্তি আদায় ও হিসাব</h3>
+                <div class="row">
+                    <div class="form-group col">
+                        <label>আদায়ের তারিখ</label>
+                        <input type="date" id="payDate" required>
+                    </div>
+                    <div class="form-group col">
+                        <label>কিস্তি নম্বর / সপ্তাহ</label>
+                        <input type="text" id="installNo" readonly style="background:#e9f7ef; font-weight:bold;">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group col">
+                        <label>আদায়ের মোট পরিমাণ (টাকা) *</label>
+                        <input type="number" id="collectAmount" required placeholder="০.০০" min="1">
+                    </div>
+                    <div class="form-group col">
+                        <label>পেমেন্ট পদ্ধতি</label>
+                        <select id="payMethod">
+                            <option value="নগদ">নগদ</option>
+                            <option value="বিকাশ">বিকাশ</option>
+                            <option value="ব্যাংক">ব্যাংক</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="submit-btn">কিস্তি আদায় কনফার্ম করুন</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        window.onload = function() {
+            document.getElementById('payDate').value = new Date().toISOString().split('T')[0];
+            loadLoansDropdown();
+            renderGeneralStats();
+        };
+
+        function loadLoansDropdown() {
+            let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+            const select = document.getElementById('loanSelect');
+            
+            // ড্রপডাউনের ডিফল্ট অপশন ঠিক রেখে বাকি লোড করা
+            select.innerHTML = '<option value="">-- সকল সদস্যের সার্বিক রিপোর্ট দেখতে এখানে ক্লিক করুন --</option>';
+
+            loansList.forEach(l => {
+                let opt = document.createElement('option');
+                opt.value = l.loanId;
+                opt.innerText = l.memberName + ' (আইডি: ' + l.memberId + ') - ঋণ আইডি: ' + l.loanId + ' [পণ্য: ' + l.productName + ' - মোট: ৳' + l.totalReceivable + ']';
+                select.appendChild(opt);
+            });
+        }
+
+        function renderGeneralStats() {
+            let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+            let repayments = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
+
+            let totalDue = 0;
+            let totalCollected = 0;
+            let todayCollected = 0;
+            let todayStr = new Date().toISOString().split('T')[0];
+
+            loansList.forEach(l => { totalDue += parseFloat(l.totalReceivable) || 0; });
+            repayments.forEach(r => {
+                let amt = parseFloat(r.collectAmount) || 0;
+                totalCollected += amt;
+                if(r.payDate === todayStr) todayCollected += amt;
+            });
+
+            document.getElementById('card1Title').innerText = "চলমান মোট বকেয়া পাওনা";
+            document.getElementById('card1Val').innerText = '৳' + (totalDue - totalCollected).toLocaleString();
+
+            document.getElementById('card2Title').innerText = "আজকের কিস্তি আদায়";
+            document.getElementById('card2Val').innerText = '৳' + todayCollected.toLocaleString();
+
+            document.getElementById('card3Title').innerText = "সর্বমোট কিস্তি আদায়";
+            document.getElementById('card3Val').innerText = '৳' + totalCollected.toLocaleString();
+
+            document.getElementById('card4Title').innerText = "সক্রিয় বিনিয়োগ সংখ্যা";
+            document.getElementById('card4Val').innerText = loansList.length + 'টি';
+        }
+
+        function onLoanSelectChange() {
+            let loanId = document.getElementById('loanSelect').value;
+            let section = document.getElementById('collectionSection');
+
+            if(!loanId) {
+                section.style.display = 'none';
+                renderGeneralStats();
+                return;
+            }
+
+            section.style.display = 'block';
+            let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+            let loan = loansList.find(l => l.loanId === loanId);
+
+            if(loan) {
+                let repayments = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
+                let loanRepays = repayments.filter(r => r.loanId === loanId);
+
+                let paidTotal = 0;
+                loanRepays.forEach(r => { paidTotal += parseFloat(r.collectAmount) || 0; });
+
+                let totalRec = parseFloat(loan.totalReceivable) || 0;
+                let remainingDue = totalRec - paidTotal;
+                let nextInstallmentNo = loanRepays.length + 1;
+                let totalWeeks = parseInt(loan.totalWeeks) || 24;
+
+                document.getElementById('card1Title').innerText = "সদস্যের মোট ঋণ (পাওনা)";
+                document.getElementById('card1Val').innerText = '৳' + totalRec.toLocaleString();
+
+                document.getElementById('card2Title').innerText = "পরিশোধিত মোট কিস্তি";
+                document.getElementById('card2Val').innerText = '৳' + paidTotal.toLocaleString();
+
+                document.getElementById('card3Title').innerText = "বাকি বকেয়া টাকা";
+                document.getElementById('card3Val').innerText = '৳' + remainingDue.toLocaleString();
+
+                document.getElementById('card4Title').innerText = "কিস্তি স্ট্যাটাস (সপ্তাহ)";
+                document.getElementById('card4Val').innerText = nextInstallmentNo + ' / ' + totalWeeks + ' সপ্তাহ';
+
+                document.getElementById('installNo').value = 'সপ্তাহ - ' + nextInstallmentNo;
+                let defaultWeeklyAmt = totalWeeks > 0 ? Math.ceil(totalRec / totalWeeks) : 0;
+                document.getElementById('collectAmount').value = defaultWeeklyAmt;
+            }
+        }
+
+        function saveRepayment(event) {
+            event.preventDefault();
+            let loanId = document.getElementById('loanSelect').value;
+            let amount = parseFloat(document.getElementById('collectAmount').value) || 0;
+
+            if(!loanId || amount <= 0) {
+                alert("দয়া করে সঠিক তথ্য দিন!");
+                return;
+            }
+
+            if(!confirm("⚠️ কনফার্মেশন: আপনি কি নিশ্চিতভাবে ৳" + amount + " কিস্তি আদায় কনফার্ম করতে চান?")) {
+                return;
+            }
+
+            let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+            let loan = loansList.find(l => l.loanId === loanId);
+
+            let repayments = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
+            let loanRepays = repayments.filter(r => r.loanId === loanId);
+            let nextInstallmentNo = loanRepays.length + 1;
+
+            let totalWeeks = parseInt(loan.totalWeeks) || 24;
+            let advanceSavingsTotal = parseFloat(loan.advanceSavings) || 0;
+            let advancePerInstallment = totalWeeks > 0 ? (advanceSavingsTotal / totalWeeks) : 0;
+            let profitPerInstallment = totalWeeks > 0 ? (parseFloat(loan.profitAmount) / totalWeeks) : 0;
+
+            repayments.push({
+                loanId: loanId,
+                memberId: loan ? loan.memberId : '',
+                memberName: loan ? loan.memberName : '',
+                collectAmount: amount,
+                profitPart: profitPerInstallment,
+                advancePart: advancePerInstallment,
+                installNo: 'সপ্তাহ - ' + nextInstallmentNo,
+                payDate: document.getElementById('payDate').value,
+                payMethod: document.getElementById('payMethod').value,
+                sourceModule: 'মডিউল ৫'
+            });
+
+            localStorage.setItem('oikko_repayments', JSON.stringify(repayments));
+
+            let pAmt = parseFloat(loan.loanAmount || loan.principalAmount || loan.purchasePrice || loan.amount) || 0;
+            let aAmt = parseFloat(loan.advanceSavings || loan.savingsAmount) || 0;
+            let prAmt = parseFloat(loan.profitAmount || loan.profit) || 0;
+            let totRec = parseFloat(loan.totalReceivable) || (pAmt + aAmt + prAmt);
+            let paidNow = parseFloat(amount) || 0;
+            let exactProfitPart = (totRec > 0 && prAmt > 0) ? Math.round(((paidNow * (prAmt / totRec)) + Number.EPSILON) * 100) / 100 : profitPerInstallment;
+            let exactAdvancePart = (totRec > 0 && aAmt > 0) ? Math.round(((paidNow * (aAmt / totRec)) + Number.EPSILON) * 100) / 100 : advancePerInstallment;
+            let exactPrincipalPart = Math.max(0, Math.round(((paidNow - exactProfitPart - exactAdvancePart) + Number.EPSILON) * 100) / 100);
+
+            repayments[repayments.length - 1].principalPart = exactPrincipalPart;
+            repayments[repayments.length - 1].profitPart = exactProfitPart;
+            repayments[repayments.length - 1].advancePart = exactAdvancePart;
+            localStorage.setItem('oikko_repayments', JSON.stringify(repayments));
+
+            document.getElementById('success-msg').style.display = 'block';
+            document.getElementById('repaymentForm').reset();
+            document.getElementById('loanSelect').value = '';
+            document.getElementById('collectionSection').style.display = 'none';
+            loadLoansDropdown();
+            renderGeneralStats();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            setTimeout(() => {
+                document.getElementById('success-msg').style.display = 'none';
+            }, 3000);
+        }
+    </script>
+
+
+
+
+
+
+<script>
+(function(){
+  var bn = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+  function toNum(v){
+    if(v===null||v===undefined)return 0;
+    var t=String(v).replace(/[০-৯]/g,function(d){return bn[d];}).replace(/[^0-9.-]/g,'');
+    var x=parseFloat(t);
+    return isNaN(x)?0:x;
+  }
+  function getArr(k){
+    try{var d=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(d)?d:[];}catch(e){return[];}
+  }
+  function getUniqueActiveBorrowers(){
+    var loans = getArr('oikko_loans');
+    var seenMember = {}, seenName = {}, out = [];
+    for(var i=loans.length-1; i>=0; i--){
+      var l = loans[i];
+      if(!l) continue;
+      var st = String(l.status||'');
+      if(st.indexOf('পরিশোধিত')!==-1 || st.indexOf('সম্পন্ন')!==-1) continue;
+      var mid = String(l.memberId||'').trim();
+      var mname = String(l.memberName || l.name || '').trim();
+      var normName = mname.replace(/\s+/g,' ').toLowerCase();
+      if(!mid && !normName) continue;
+      if(mid && seenMember[mid]) continue;
+      if(normName && seenName[normName]) continue;
+      if(mid) seenMember[mid] = true;
+      if(normName) seenName[normName] = true;
+      out.unshift(l);
+    }
+    return out;
+  }
+  function renderUniqueDropdown(){
+    var sel = document.getElementById('loanSelect');
+    if(!sel) return;
+    var prev = sel.value;
+    var list = getUniqueActiveBorrowers();
+    var html = '<option value="">-- ঋণ / সদস্য সিলেক্ট করুন --</option>';
+    list.forEach(function(l){
+      var val = String(l.loanId || l.memberId || '').trim();
+      var name = String(l.memberName || l.name || l.memberId || '').trim();
+      var mid = String(l.memberId || '').trim();
+      var prod = String(l.productName || '').trim();
+      var label = name + (mid && name !== mid ? ' ('+mid+')' : '') + (prod ? ' - '+prod : '');
+      html += '<option value="'+val.replace(/"/g,'&quot;')+'">'+label.replace(/</g,'&lt;')+'</option>';
+    });
+    if(sel.innerHTML !== html){
+      sel.innerHTML = html;
+      if(prev && Array.prototype.some.call(sel.options, function(o){ return o.value === prev; })){
+        sel.value = prev;
+      }
+    }
+  }
+  window.onLoanSelectChange = function(){
+    var sel = document.getElementById('loanSelect');
+    var sec = document.getElementById('collectionSection');
+    if(!sel) return;
+    var val = String(sel.value||'').trim();
+    if(!val){
+      if(sec) sec.style.display = 'none';
+      var c1=document.getElementById('card1Val'),c2=document.getElementById('card2Val'),c3=document.getElementById('card3Val'),c4=document.getElementById('card4Val');
+      if(c1)c1.innerText='৳০'; if(c2)c2.innerText='৳০'; if(c3)c3.innerText='৳০'; if(c4)c4.innerText='০টি';
+      return;
+    }
+    var loans = getArr('oikko_loans');
+    var reps = getArr('oikko_repayments');
+    var loan = null;
+    for(var i=loans.length-1; i>=0; i--){
+      var it = loans[i];
+      if(it && (String(it.loanId)===val || String(it.memberId)===val)){ loan = it; break; }
+    }
+    if(!loan) return;
+    if(sec) sec.style.display = 'block';
+
+    var principal = toNum(loan.purchasePrice || loan.loanAmount || loan.principalAmount || loan.amount);
+    var totalPayable = toNum(loan.totalPayable || loan.totalAmount || (principal + toNum(loan.profit) + toNum(loan.advanceSavings)));
+    var weeks = toNum(loan.totalWeeks || loan.weeks) || 24;
+    var weekly = toNum(loan.weeklyInstallment || loan.installmentAmount) || (weeks>0 ? Math.round((totalPayable/weeks)*100)/100 : 0);
+
+    var paidFromRep = 0, repCount = 0;
+    reps.forEach(function(rp){
+      if(!rp) return;
+      if((loan.loanId && String(rp.loanId)===String(loan.loanId)) || (loan.memberId && String(rp.memberId)===String(loan.memberId))){
+        paidFromRep += toNum(rp.collectAmount || rp.amount || rp.installmentAmount || rp.paidAmount);
+        repCount += 1;
+      }
+    });
+    var paid = Math.max(toNum(loan.paidAmount), paidFromRep);
+    var due = Math.max(0, Math.round(((totalPayable - paid) + Number.EPSILON)*100)/100);
+    var curWeek = Math.min(weeks, repCount + 1);
+
+    var c1=document.getElementById('card1Val'),c2=document.getElementById('card2Val'),c3=document.getElementById('card3Val'),c4=document.getElementById('card4Val');
+    if(c1)c1.innerText='৳'+totalPayable.toLocaleString();
+    if(c2)c2.innerText='৳'+paid.toLocaleString();
+    if(c3)c3.innerText='৳'+due.toLocaleString();
+    if(c4)c4.innerText=curWeek+' / '+weeks+' সপ্তাহ';
+
+    var instNo = document.getElementById('installNo');
+    if(instNo) instNo.value = curWeek+' নং কিস্তি (মোট '+weeks+')';
+
+    var colAmt = document.getElementById('collectAmount');
+    if(colAmt && (!colAmt.value || document.activeElement !== colAmt)){
+      colAmt.value = weekly>0 ? Math.min(weekly, due || weekly) : '';
+    }
+  };
+
+  function boot(){
+    renderUniqueDropdown();
+    var sel = document.getElementById('loanSelect');
+    if(sel && sel.value) window.onLoanSelectChange();
+  }
+  window.addEventListener('DOMContentLoaded', boot);
+  window.addEventListener('load', boot);
+  setTimeout(boot, 150);
+  setTimeout(boot, 500);
+})();
+</script>
+</body>
+</html>
+<script>
+(function() {
+  function numVal(v) {
+    var n = parseFloat(v);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function splitPaidAmountProportionally(paidAmount, loanObj) {
+    var paid = Math.max(0, numVal(paidAmount));
+    if (!loanObj || paid <= 0) {
+      return { principalPart: paid, profitPart: 0, advancePart: 0 };
+    }
+    var principal = numVal(loanObj.loanAmount) || numVal(loanObj.principalAmount) || numVal(loanObj.amount);
+    var advance = numVal(loanObj.advanceSavings) || numVal(loanObj.savingsAmount);
+    var profit = numVal(loanObj.profitAmount) || numVal(loanObj.profit);
+    var totalRec = numVal(loanObj.totalReceivable);
+
+    if (principal === 0 && totalRec > 0) {
+      principal = Math.max(0, totalRec - advance - profit);
+    }
+    if (totalRec === 0 && principal > 0) {
+      totalRec = principal + advance + profit;
+    }
+    if (profit === 0 && totalRec > principal + advance) {
+      profit = totalRec - principal - advance;
+    }
+    if (totalRec <= 0) {
+      return { principalPart: paid, profitPart: 0, advancePart: 0 };
+    }
+
+    var pPart = Math.round(((paid * (principal / totalRec)) + Number.EPSILON) * 100) / 100;
+    var prPart = Math.round(((paid * (profit / totalRec)) + Number.EPSILON) * 100) / 100;
+    var aPart = Math.round(((paid * (advance / totalRec)) + Number.EPSILON) * 100) / 100;
+    return { principalPart: pPart, profitPart: prPart, advancePart: aPart };
+  }
+
+  var origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(key, value) {
+    if (key === 'oikko_repayments') {
+      try {
+        var list = JSON.parse(value || '[]');
+        var loans = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+        if (Array.isArray(list)) {
+          list = list.map(function(r) {
+            if (!r) return r;
+            var amt = numVal(r.collectAmount) || numVal(r.amount);
+            var matched = loans.find(function(l) {
+              return (r.loanId && l.loanId === r.loanId) ||
+                     (r.memberId && l.memberId === r.memberId) ||
+                     (r.memberName && l.memberName === r.memberName);
+            });
+            var split = splitPaidAmountProportionally(amt, matched);
+            r.principalPart = split.principalPart;
+            r.profitPart = split.profitPart;
+            r.advancePart = split.advancePart;
+            return r;
+          });
+          value = JSON.stringify(list);
+        }
+      } catch (e) {}
+    }
+    return origSetItem(key, value);
+  };
+})();
+</script>

@@ -1,0 +1,1 @@
+Updated admission date handling so that member savings, arrears, and weekly schedules calculate dynamically from their individual admission dates rather than the society start date.

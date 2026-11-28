@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - নতুন সদস্য ভর্তি ও রেজিস্ট্রেশন</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background-color: #f4fbf7;
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .watermark {
+            position: fixed;
+            top: 55%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70%;
+            max-width: 400px;
+            opacity: 0.25;
+            z-index: -1;
+            pointer-events: none;
+        }
+        .header-container {
+            position: relative;
+            width: 100%;
+            text-align: center;
+            background: linear-gradient(135deg, #093820, #0f5132, #198754, #157347);
+            color: white;
+            padding: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            border-bottom: 4px solid #062615;
+            box-sizing: border-box;
+        }
+        .header-title { margin: 0 0 2px 0; font-size: 16px; font-weight: 800; }
+        .header-main { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; }
+        .left-info, .right-info { font-size: 9px; font-weight: bold; }
+        .center-logo { height: 65px; width: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.12); padding: 2px; }
+        .header-address { font-size: 10px; font-weight: 600; opacity: 0.95; }
+        
+        .main-container {
+            width: 96%;
+            max-width: 680px;
+            margin: 12px auto;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 12px;
+            border: 2px solid #198754;
+            box-shadow: 0 4px 15px rgba(25, 135, 84, 0.15);
+            box-sizing: border-box;
+        }
+        .back-btn {
+            display: inline-block;
+            background: #6c757d;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        h2.section-heading {
+            color: #0f5132;
+            text-align: center;
+            font-size: 15px;
+            margin: 5px 0 10px 0;
+            border-bottom: 2px solid #b7e4c7;
+            padding-bottom: 5px;
+        }
+        .form-group { margin-bottom: 8px; }
+        .form-group label { display: block; font-size: 11.5px; font-weight: bold; color: #333; margin-bottom: 3px; }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 7px;
+            border: 1px solid #ced4da;
+            border-radius: 5px;
+            font-size: 12.5px;
+            box-sizing: border-box;
+            background: #fff;
+        }
+        .row { display: flex; gap: 8px; }
+        .col { flex: 1; }
+        .submit-btn {
+            width: 100%;
+            background: #198754;
+            color: white;
+            border: none;
+            padding: 11px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            box-shadow: 0 3px 8px rgba(25, 135, 84, 0.3);
+            margin-top: 10px;
+        }
+        .submit-btn:hover { background: #157347; }
+        #success-msg {
+            display: none;
+            background: #d4edda;
+            color: #155724;
+            padding: 7px;
+            border-radius: 5px;
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 11.5px;
+            border: 1px solid #c3e6cb;
+        }
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-top: 8px;
+        }
+        .history-table th, .history-table td { border: 1px solid #c3e6cb; padding: 5px; text-align: center; }
+        .history-table th { background: #e9f7ef; color: #0f5132; }
+    </style>
+</head>
+<body>
+    <img src="logo.png" alt="Watermark Logo" class="watermark">
+    <div class="header-container">
+        <h1 class="header-title">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h1>
+        <div class="header-main">
+            <div class="left-info">“একসাথে সঞ্চয়,<br>একসাথে উন্নয়ন”</div>
+            <img src="logo.png" alt="Logo" class="center-logo">
+            <div class="right-info">প্রতিষ্ঠা: ০২/১০/২০২৬</div>
+        </div>
+        <div class="header-address">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+    </div>
+
+    <div class="main-container">
+        <a href="index.html" class="back-btn">← ড্যাশবোর্ডে ফিরে যান</a>
+        <h2 class="section-heading">১. নতুন সদস্য ভর্তি ও রেজিস্ট্রেশন ফরম</h2>
+        
+        <div id="success-msg">সদস্য সফলভাবে রেজিস্টার্ড হয়েছে এবং ক্যাশবুকে ভর্তি ফি সিঙ্ক হয়েছে! আইডি: <span id="reg-id"></span></div>
+
+        <form id="registerForm" onsubmit="saveMember(event)">
+            
+            <div class="form-group" style="background: #e9f7ef; padding: 10px; border-radius: 6px; border: 2px solid #198754; margin-bottom: 10px;">
+                <label style="color: #0f5132; font-size: 12.5px;">📅 সদস্য ভর্তির তারিখ (এই তারিখ থেকে হিসাব শুরু হবে) *</label>
+                <input type="date" id="admissionDate" required style="font-weight: bold; color: #0f5132; background: #fff;">
+            </div>
+
+            <div class="row">
+                <div class="form-group col">
+                    <label>সদস্যের পূর্ণ নাম (বাংলা) *</label>
+                    <input type="text" id="fullName" required placeholder="মো: রহিম উদ্দিন">
+                </div>
+                <div class="form-group col">
+                    <label>সদস্যের নাম (ইংরেজি)</label>
+                    <input type="text" id="englishName" placeholder="Md. Rahim Uddin">
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="form-group col">
+                    <label>পিতা / মাতার নাম *</label>
+                    <input type="text" id="guardianName" required placeholder="অভিভাবকের নাম">
+                </div>
+                <div class="form-group col">
+                    <label>মোবাইল নম্বর *</label>
+                    <input type="text" id="mobile" required placeholder="০১XXXXXXXXX">
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="form-group col">
+                    <label>জন্মতারিখ</label>
+                    <input type="date" id="dob">
+                </div>
+                <div class="form-group col">
+                    <label>লিঙ্গ</label>
+                    <select id="gender">
+                        <option value="পুরুষ">পুরুষ</option>
+                        <option value="মহিলা">মহিলা</option>
+                        <option value="অন্যান্য">অন্যান্য</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="form-group col">
+                    <label>NID নম্বর</label>
+                    <input type="text" id="nidNumber" placeholder="জাতীয় পরিচয়পত্র নম্বর">
+                </div>
+                <div class="form-group col">
+                    <label>জন্ম নিবন্ধন নম্বর</label>
+                    <input type="text" id="birthRegNumber" placeholder="জন্ম নিবন্ধন নম্বর">
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="form-group col">
+                    <label>গ্রাম / ঠিকানা *</label>
+                    <input type="text" id="address" required placeholder="গ্রাম ও এলাকা">
+                </div>
+                <div class="form-group col">
+                    <label>পেশা</label>
+                    <input type="text" id="occupation" placeholder="পেশা">
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="form-group col">
+                    <label>শেয়ার সংখ্যা *</label>
+                    <input type="number" id="shareCount" value="1" min="1" required>
+                </div>
+                <div class="form-group col">
+                    <label>ভর্তি ফি (টাকা) *</label>
+                    <input type="number" id="admissionFee" value="100" required>
+                </div>
+            </div>
+
+            <button type="submit" class="submit-btn">সদস্য ভর্তি সম্পন্ন করুন</button>
+        </form>
+
+        <h3 style="color: #0f5132; margin-top: 15px; font-size: 13px;">সাম্প্রতিক ভর্তিকৃত সদস্যগণ</h3>
+        <table class="history-table">
+            <thead>
+                <tr>
+                    <th>ভর্তির তারিখ</th>
+                    <th>সদস্য ID</th>
+                    <th>নাম ও মোবাইল</th>
+                    <th>শেয়ার ও ফি</th>
+                </tr>
+            </thead>
+            <tbody id="memberTableBody">
+                <!-- ডায়নামিক ডাটা -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        window.onload = function() {
+            document.getElementById('admissionDate').value = new Date().toISOString().split('T')[0];
+            loadMemberList();
+        };
+
+        function saveMember(event) {
+            event.preventDefault();
+            const fullName = document.getElementById('fullName').value;
+            const englishName = document.getElementById('englishName').value;
+            const guardianName = document.getElementById('guardianName').value;
+            const mobile = document.getElementById('mobile').value;
+            const dob = document.getElementById('dob').value;
+            const gender = document.getElementById('gender').value;
+            const nidNumber = document.getElementById('nidNumber').value;
+            const birthRegNumber = document.getElementById('birthRegNumber').value;
+            const address = document.getElementById('address').value;
+            const occupation = document.getElementById('occupation').value;
+            const shareCount = parseInt(document.getElementById('shareCount').value) || 1;
+            const admissionFee = parseFloat(document.getElementById('admissionFee').value) || 100;
+            const admissionDate = document.getElementById('admissionDate').value;
+
+            const memberId = 'OIKKO-' + Math.floor(100000 + Math.random() * 900000);
+
+            let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            
+            const newMember = {
+                memberId: memberId,
+                fullName: fullName,
+                englishName: englishName,
+                guardianName: guardianName,
+                mobile: mobile,
+                dob: dob,
+                gender: gender,
+                nid: nidNumber,
+                birthReg: birthRegNumber,
+                address: address,
+                occupation: occupation,
+                shareCount: shareCount,
+                admissionFee: admissionFee,
+                admissionDate: admissionDate,
+                status: 'সক্রিয়'
+            };
+
+            members.push(newMember);
+            localStorage.setItem('oikko_members', JSON.stringify(members));
+
+            let manualList = JSON.parse(localStorage.getItem('oikko_manual_trans') || '[]');
+            manualList.push({
+                type: 'IN',
+                category: 'সদস্য ভর্তি ফি (' + fullName + ')',
+                amount: admissionFee,
+                method: 'নগদ',
+                desc: 'ভর্তি আইডি: ' + memberId,
+                date: admissionDate
+            });
+            localStorage.setItem('oikko_manual_trans', JSON.stringify(manualList));
+
+            document.getElementById('reg-id').innerText = memberId;
+            document.getElementById('success-msg').style.display = 'block';
+            document.getElementById('registerForm').reset();
+            document.getElementById('admissionDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('shareCount').value = '1';
+            document.getElementById('admissionFee').value = '100';
+
+            loadMemberList();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            setTimeout(() => {
+                document.getElementById('success-msg').style.display = 'none';
+            }, 2500);
+        }
+
+        function loadMemberList() {
+            let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            const tbody = document.getElementById('memberTableBody');
+            tbody.innerHTML = '';
+
+            if(members.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="color:#777;">কোনো সদস্যের রেকর্ড পাওয়া যায়নি।</td></tr>`;
+                return;
+            }
+
+            members.slice(-10).reverse().forEach(m => {
+                let shares = (m.shareCount !== undefined && !isNaN(m.shareCount)) ? m.shareCount : 1;
+                let tr = document.createElement('tr');
+                tr.innerHTML = `<td>${m.admissionDate || '০২-১০-২০২৬'}</td><td><b>${m.memberId}</b></td><td>${m.fullName}<br><small>${m.mobile}</small></td><td>${shares}টি | ৳${m.admissionFee}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+</body>
+</html>

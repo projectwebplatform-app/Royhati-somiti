@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - ঋণ বিতরণ ও বিনিয়োগ ব্যবস্থাপনা</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4fbf7; position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+        .watermark { position: fixed; top: 55%; left: 50%; transform: translate(-50%, -50%); width: 70%; max-width: 400px; opacity: 0.25; z-index: -1; pointer-events: none; }
+        .header-container { position: relative; width: 100%; text-align: center; background: linear-gradient(135deg, #093820, #0f5132, #198754, #157347); color: white; padding: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border-bottom: 4px solid #062615; box-sizing: border-box; }
+        .header-title { margin: 0 0 2px 0; font-size: 16px; font-weight: 800; }
+        .header-main { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; }
+        .left-info, .right-info { font-size: 9px; font-weight: bold; }
+        .center-logo { height: 65px; width: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.12); padding: 2px; }
+        .header-address { font-size: 10px; font-weight: 600; opacity: 0.95; }
+        .main-container { width: 96%; max-width: 680px; margin: 12px auto; padding: 12px; background: rgba(255, 255, 255, 0.98); border-radius: 12px; border: 2px solid #198754; box-shadow: 0 4px 15px rgba(25, 135, 84, 0.15); box-sizing: border-box; }
+        .back-btn { display: inline-block; background: #6c757d; color: white; padding: 5px 10px; border-radius: 5px; text-decoration: none; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+        h2.section-heading { color: #0f5132; text-align: center; font-size: 15px; margin: 5px 0 10px 0; border-bottom: 2px solid #b7e4c7; padding-bottom: 5px; }
+        .compact-section { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+        .compact-section h3 { color: #198754; font-size: 12.5px; margin: 0 0 8px 0; border-bottom: 1px dashed #b7e4c7; padding-bottom: 3px; }
+        .form-group { margin-bottom: 8px; }
+        .form-group label { display: block; font-size: 11.5px; font-weight: bold; color: #333; margin-bottom: 3px; }
+        .form-group input, .form-group select { width: 100%; padding: 7px; border: 1px solid #ced4da; border-radius: 5px; font-size: 12.5px; box-sizing: border-box; background: #fff; }
+        .row { display: flex; gap: 8px; }
+        .col { flex: 1; }
+        .submit-btn { width: 100%; background: #198754; color: white; border: none; padding: 11px; font-size: 14px; font-weight: bold; border-radius: 6px; cursor: pointer; box-shadow: 0 3px 8px rgba(25, 135, 84, 0.3); margin-top: 5px; }
+        .submit-btn:hover { background: #157347; }
+        #success-msg { display: none; background: #d4edda; color: #155724; padding: 7px; border-radius: 5px; text-align: center; font-weight: bold; margin-bottom: 10px; font-size: 11.5px; border: 1px solid #c3e6cb; }
+        .fund-box { background: #e8f8f0; border: 1.5px solid #28a745; padding: 8px; border-radius: 6px; text-align: center; font-size: 12px; font-weight: bold; color: #0f5132; margin-bottom: 10px; }
+        .loan-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }
+        .loan-table th, .loan-table td { border: 1px solid #c3e6cb; padding: 5px; text-align: center; }
+        .loan-table th { background: #e9f7ef; color: #0f5132; }
+    </style>
+</head>
+<body>
+    <img src="logo.png" alt="Watermark Logo" class="watermark">
+    <div class="header-container">
+        <h1 class="header-title">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h1>
+        <div class="header-main">
+            <div class="left-info">“একসাথে সঞ্চয়,<br>একসাথে উন্নয়ন”</div>
+            <img src="logo.png" alt="Logo" class="center-logo">
+            <div class="right-info">প্রতিষ্ঠা: ০২/১০/২০২৬</div>
+        </div>
+        <div class="header-address">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+    </div>
+
+    <div class="main-container">
+        <a href="index.html" class="back-btn">← ড্যাশবোর্ডে ফিরে যান</a>
+        <h2 class="section-heading">৪. ঋণ বিতরণ ও বিনিয়োগ ব্যবস্থাপনা</h2>
+        
+        <div class="fund-box">
+            💰 ক্যাশ ইন হ্যান্ড (হাতে নগদ তহবিল): <span id="availableCashDisp" style="color: #d9534f;">হিসাব হচ্ছে...</span>
+        </div>
+
+<div id="success-msg">বিনিয়োগ চুক্তি ও বিতরণ সফলভাবে সম্পন্ন হয়েছে! আইডি: <span id="reg-id"></span></div>
+
+        <form id="loanForm" onsubmit="saveLoan(event)">
+            <div class="compact-section">
+                <h3>১. সদস্য নির্বাচন (সক্রিয় ঋণ থাকলে সিলেক্ট করা যাবে না)</h3>
+                <div class="form-group">
+                    <label>সদস্য সিলেক্ট করুন *</label>
+                    <select id="memberSelect" required onchange="checkMemberActiveLoan()">
+                        <option value="">-- সদস্য সিলেক্ট করুন --</option>
+                    </select>
+                </div>
+                <div id="activeLoanWarning" style="color: #dc3545; font-size: 11px; font-weight: bold; display: none; margin-top: 4px;">
+                    ⚠️ সতর্কবার্তা: এই সদস্যের নামে ইতিমধ্যে একটি ঋণ চলমান রয়েছে। ঋণ পরিশোধ না হওয়া পর্যন্ত দ্বিতীয়বার ঋণ দেওয়া যাবে না!
+                </div>
+            </div>
+
+            <div class="compact-section">
+                <h3>২. পণ্য ও ক্রয়ের তথ্য</h3>
+                <div class="row">
+                    <div class="form-group col">
+                        <label>পণ্যের নাম *</label>
+                        <input type="text" id="productName" required placeholder="যেমন: গরু / সেলাই মেশিন">
+                    </div>
+                    <div class="form-group col">
+                        <label>বিক্রেতা (সরবরাহকারী)</label>
+                        <input type="text" id="supplier" value="ঐক্য সঞ্চয় ও উন্নয়ন সমিতি" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>মূল ঋণ / পণ্যের ক্রয়মূল্য (টাকা) *</label>
+                    <input type="number" id="purchasePrice" required placeholder="২০০০০" min="1" oninput="calculateTotal()">
+                </div>
+            </div>
+
+            <div class="compact-section">
+                <h3>৩. মুনাফা ও অগ্রিম সঞ্চয় নির্ধারণ</h3>
+                <div class="row">
+                    <div class="form-group col">
+                        <label>নির্ধারিত লাভ (টাকা) *</label>
+                        <input type="number" id="profitAmount" required placeholder="২০০০" min="0" oninput="calculateTotal()">
+                    </div>
+                    <div class="form-group col">
+                        <label>অগ্রিম সঞ্চয় (টাকা)</label>
+                        <input type="number" id="advanceSavings" value="0" placeholder="০" min="0" oninput="calculateTotal()">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group col">
+                        <label>মোট কিস্তির সংখ্যা (সপ্তাহ) *</label>
+                        <input type="number" id="totalWeeks" value="24" required min="1" oninput="calculateTotal()">
+                    </div>
+                    <div class="form-group col">
+                        <label>নির্ধারিত মোট পাওনা (ঋণ+লাভ+সঞ্চয়)</label>
+                        <input type="text" id="totalReceivable" readonly style="background:#e9f7ef; font-weight:bold; color:#0f5132;">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 5px;">
+                    <label style="color: #198754; font-weight: bold;" id="weeklyInstallmentDisp">প্রতি সপ্তাহের কিস্তি: ৳০.০০</label>
+                </div>
+            </div>
+
+            <div class="compact-section">
+                <h3>৪. সাক্ষী তথ্য</h3>
+                <div class="row">
+                    <div class="form-group col">
+                        <label>সাক্ষীর নাম</label>
+                        <input type="text" id="witnessName" placeholder="সাক্ষীর নাম">
+                    </div>
+                    <div class="form-group col">
+                        <label>সাক্ষীর মোবাইল</label>
+                        <input type="text" id="witnessMobile" placeholder="০১XXXXXXXXX">
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="submit-btn" id="submitBtn">বিনিয়োগ চুক্তি ও বিতরণ সম্পন্ন করুন</button>
+        </form>
+
+        <h3 style="color: #0f5132; margin-top: 15px; font-size: 13px;">সক্রিয় বিনিয়োগ তালিকা</h3>
+        <table class="loan-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>সদস্য</th>
+                    <th>পণ্য</th>
+                    <th>মোট পাওনা</th>
+                    <th>স্ট্যাটাস</th>
+                </tr>
+            </thead>
+            <tbody id="loanTableBody">
+                <!-- ডায়নামিক ডাটা -->
+            </tbody>
+        </table>
+    </div>
+
+    
+
+
+
+
+
+
+
+
+
+
+<script>
+(function(){
+  function n(v){var x=parseFloat(v);return isNaN(x)?0:x;}
+  function arr(k){try{var d=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(d)?d:[];}catch(e){return[];}}
+  function getCash(){
+    var raw=localStorage.getItem('oikko_synced_cash_in_hand');
+    if(raw!==null&&raw!==''&&!isNaN(parseFloat(raw)))return Math.max(0,parseFloat(raw));
+    var t=0;
+    arr('oikko_savings').forEach(function(s){if(s&&(!s.status||String(s.status).indexOf('বাতিল')===-1))t+=n(s.amount||s.savingsAmount||s.depositAmount);});
+    arr('oikko_loans').forEach(function(l){if(l)t-=(n(l.purchasePrice)||n(l.loanAmount)||n(l.principalAmount)||n(l.amount));});
+    return Math.max(0,t);
+  }
+  function loadMembers(){
+    var sel=document.getElementById('memberSelect');if(!sel)return;
+    var seen={},list=[];
+    ['oikko_members','oikko_passbook_members','oikko_passbooks'].forEach(function(k){
+      arr(k).forEach(function(it){
+        var m=(it&&it.member)||it||{};
+        var id=String(m.memberId||m.id||m.rollNo||'').trim();
+        var nm=String(m.fullName||m.name||m.memberName||'').trim();
+        if(!id&&!nm)return;var key=id||nm;
+        if(!seen[key]){seen[key]=true;list.push({id:id||nm,nm:nm||id});}
+      });
+    });
+    var ex={};for(var i=0;i<sel.options.length;i++)ex[sel.options[i].value]=true;
+    var loans=arr('oikko_loans'),prev=sel.value;
+    list.forEach(function(m){
+      if(!ex[m.id]){
+        var o=document.createElement('option');o.value=m.id;
+        var act=loans.some(function(l){return String(l.memberId)===String(m.id);});
+        o.textContent=m.nm+' ('+m.id+')'+(act?' [সক্রিয় ঋণ]':'');sel.appendChild(o);
+      }
+    });
+    if(prev)sel.value=prev;
+  }
+  function updateUI(){
+    var c=getCash();window.currentCashInHand=c;
+    var el=document.getElementById('availableCashDisp');
+    if(el)el.innerText='৳'+c.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
+    loadMembers();
+  }
+  document.addEventListener('submit',function(e){
+    var f=e.target,inp=f&&f.querySelector('#purchasePrice, #loanAmount, input[type="number"]');
+    if(!inp)return;
+    var req=n(inp.value),live=getCash();
+    if(req<=0||live<=0||req>live){
+      e.preventDefault();e.stopImmediatePropagation();
+      alert('⚠️ তহবিল অপর্যাপ্ত! ক্যাশ ইন হ্যান্ডে বর্তমানে ৳'+live.toLocaleString()+' আছে।');
+      return false;
+    }
+    localStorage.setItem('oikko_synced_cash_in_hand',String(Math.max(0,live-req)));
+    setTimeout(updateUI,150);
+  },true);
+  setInterval(updateUI,1000);window.addEventListener('load',updateUI);window.addEventListener('storage',updateUI);updateUI();
+})();
+</script>
+<script>
+(function(){
+  var bnMap = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+  function toNum(v){
+    if(v===null||v===undefined)return 0;
+    var str=String(v).replace(/[০-৯]/g,function(d){return bnMap[d];}).replace(/[^0-9.]/g,'');
+    var x=parseFloat(str);
+    return isNaN(x)?0:x;
+  }
+  function findInp(keys){
+    var all=document.querySelectorAll('input, select');
+    for(var i=0;i<all.length;i++){
+      var el=all[i];
+      var id=(el.id||'').toLowerCase(), nm=(el.name||'').toLowerCase(), ph=(el.placeholder||'').toLowerCase();
+      var lbl='';
+      if(el.parentElement)lbl=(el.parentElement.innerText||'').toLowerCase();
+      for(var k=0;k<keys.length;k++){
+        var q=keys[k].toLowerCase();
+        if(id.indexOf(q)!==-1||nm.indexOf(q)!==-1||ph.indexOf(q)!==-1||lbl.indexOf(q)!==-1)return el;
+      }
+    }
+    return null;
+  }
+  function calcLoanAuto(){
+    var loanEl=findInp(['purchaseprice','loanamount','মূল ঋণ','ক্রয়মূল্য']);
+    var profitEl=findInp(['profit','নির্ধারিত লাভ','লাভ']);
+    var advEl=findInp(['advance','অগ্রিম সঞ্চয়','অগ্রিম']);
+    var weeksEl=findInp(['totalweeks','weeks','কিস্তির সংখ্যা','সপ্তাহ']);
+    var totalEl=findInp(['totalreceivable','totalamount','মোট পাওনা','পাওনা']);
+
+    var loan=toNum(loanEl&&loanEl.value);
+    var profit=toNum(profitEl&&profitEl.value);
+    var adv=toNum(advEl&&advEl.value);
+    var weeks=toNum(weeksEl&&weeksEl.value);
+    if(weeks<=0)weeks=24;
+
+    var grandTotal=Math.round((loan+profit+adv)*100)/100;
+    var perWeek=Math.round((grandTotal/weeks)*100)/100;
+
+    if(totalEl){
+      var formattedTotal=grandTotal.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
+      if(totalEl.tagName==='INPUT'){
+        if(document.activeElement!==totalEl)totalEl.value=formattedTotal;
+      }else{
+        totalEl.innerText='৳'+formattedTotal;
+      }
+    }
+
+    var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null,false);
+    var node;
+    while((node=walker.nextNode())){
+      if(node.nodeValue && node.nodeValue.indexOf('প্রতি সপ্তাহের কিস্তি')!==-1){
+        node.nodeValue='প্রতি সপ্তাহের কিস্তি: ৳'+perWeek.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+      }
+    }
+  }
+  document.addEventListener('input',calcLoanAuto,true);
+  document.addEventListener('change',calcLoanAuto,true);
+  setInterval(calcLoanAuto,400);
+  window.addEventListener('load',calcLoanAuto);
+  calcLoanAuto();
+})();
+</script>
+<script>
+(function(){
+  var bnMap = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+  function toNum(v){
+    if(v===null||v===undefined)return 0;
+    var str=String(v).replace(/[০-৯]/g,function(d){return bnMap[d];}).replace(/[^0-9.]/g,'');
+    var x=parseFloat(str);
+    return isNaN(x)?0:x;
+  }
+  function getArr(k){
+    try{var d=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(d)?d:[];}catch(e){return[];}
+  }
+  function findMember(id){
+    var found=null;
+    ['oikko_members','oikko_passbook_members','oikko_passbooks'].forEach(function(k){
+      getArr(k).forEach(function(it){
+        var m=(it&&it.member)||it||{};
+        var mid=String(m.memberId||m.id||m.rollNo||'').trim();
+        if(mid===String(id).trim() && !found){
+          found={id:mid,name:String(m.fullName||m.name||m.memberName||mid).trim()};
+        }
+      });
+    });
+    return found||{id:String(id),name:String(id)};
+  }
+  window.checkMemberActiveLoan = function(){
+    var sel=document.getElementById('memberSelect');
+    var warn=document.getElementById('activeLoanWarning');
+    if(!sel||!warn)return false;
+    var id=String(sel.value||'').trim();
+    var busy=getArr('oikko_loans').some(function(l){
+      return String(l.memberId)===id && (!l.status || String(l.status).indexOf('পরিশোধ')===-1);
+    });
+    warn.style.display=busy?'block':'none';
+    return busy;
+  };
+  window.loadLoanList = function(){
+    var tbody=document.getElementById('loanTableBody');
+    if(!tbody)return;
+    var loans=getArr('oikko_loans');
+    if(!loans.length){
+      tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:#777;">কোনো সক্রিয় বিনিয়োগ পাওয়া যায়নি।</td></tr>';
+      return;
+    }
+    tbody.innerHTML=loans.slice().reverse().map(function(l){
+      return '<tr><td>'+(l.loanId||'-')+'</td><td>'+(l.memberName||l.memberId||'-')+'</td><td>'+(l.productName||'-')+'</td><td>৳'+(toNum(l.totalPayable||l.totalAmount)).toLocaleString()+'</td><td>'+(l.status||'কিস্তি চলমান')+'</td></tr>';
+    }).join('');
+  };
+  window.saveLoan = function(e){
+    if(e)e.preventDefault();
+    var sel=document.getElementById('memberSelect');
+    var memberId=sel?String(sel.value||'').trim():'';
+    if(!memberId){alert('⚠️ অনুগ্রহ করে একজন সদস্য সিলেক্ট করুন।');return false;}
+    if(window.checkMemberActiveLoan()){alert('⚠️ এই সদস্যের ইতিমধ্যে একটি সক্রিয় ঋণ চলমান আছে!');return false;}
+
+    var form=document.getElementById('loanForm');
+    var inputs=form?form.querySelectorAll('input'):[];
+    var productName='', supplier='ঐক্য সঞ্চয় ও উন্নয়ন সমিতি', principal=0, profit=0, advance=0, weeks=24, guarantor='', guarantorPhone='';
+    inputs.forEach(function(inp){
+      var id=(inp.id||'').toLowerCase(), ph=(inp.placeholder||''), lbl=(inp.parentElement?inp.parentElement.innerText:'');
+      if(id.indexOf('product')!==-1||ph.indexOf('গরু')!==-1||lbl.indexOf('পণ্যের নাম')!==-1) productName=inp.value.trim();
+      else if(id.indexOf('supplier')!==-1||lbl.indexOf('বিক্রেতা')!==-1) supplier=inp.value.trim()||supplier;
+      else if(id.indexOf('purchase')!==-1||id.indexOf('loan')!==-1||lbl.indexOf('মূল ঋণ')!==-1) principal=toNum(inp.value);
+      else if(id.indexOf('profit')!==-1||lbl.indexOf('নির্ধারিত লাভ')!==-1) profit=toNum(inp.value);
+      else if(id.indexOf('advance')!==-1||lbl.indexOf('অগ্রিম সঞ্চয়')!==-1) advance=toNum(inp.value);
+      else if(id.indexOf('week')!==-1||lbl.indexOf('মোট কিস্তির সংখ্যা')!==-1) weeks=toNum(inp.value)||24;
+      else if(lbl.indexOf('সাক্ষীর নাম')!==-1) guarantor=inp.value.trim();
+      else if(lbl.indexOf('সাক্ষীর মোবাইল')!==-1) guarantorPhone=inp.value.trim();
+    });
+
+    if(!productName){alert('⚠️ পণ্যের নাম লিখুন।');return false;}
+    if(principal<=0){alert('⚠️ মূল ঋণ / পণ্যের ক্রয়মূল্য সঠিকভাবে লিখুন।');return false;}
+
+    var cash=toNum(localStorage.getItem('oikko_synced_cash_in_hand'));
+    if(principal>cash){
+      alert('⚠️ তহবিল অপর্যাপ্ত! ক্যাশ ইন হ্যান্ডে বর্তমানে ৳'+cash.toLocaleString()+' আছে।');
+      return false;
+    }
+
+    var mem=findMember(memberId);
+    var totalPayable=Math.round((principal+profit+advance)*100)/100;
+    var weeklyInstallment=Math.round((totalPayable/weeks)*100)/100;
+    var loanId='LN-'+Date.now().toString().slice(-6);
+    var today=new Date().toISOString().slice(0,10);
+
+    var loanObj={
+      loanId:loanId,
+      memberId:mem.id,
+      memberName:mem.name,
+      productName:productName,
+      supplier:supplier,
+      purchasePrice:principal,
+      loanAmount:principal,
+      principalAmount:principal,
+      profit:profit,
+      advanceSavings:advance,
+      totalWeeks:weeks,
+      totalPayable:totalPayable,
+      totalAmount:totalPayable,
+      weeklyInstallment:weeklyInstallment,
+      paidAmount:0,
+      dueAmount:totalPayable,
+      guarantor:guarantor,
+      guarantorPhone:guarantorPhone,
+      date:today,
+      status:'কিস্তি চলমান'
+    };
+
+    var loans=getArr('oikko_loans');
+    loans.push(loanObj);
+    localStorage.setItem('oikko_loans',JSON.stringify(loans));
+
+    if(advance>0){
+      var sav=getArr('oikko_savings');
+      sav.push({id:'SAV-'+Date.now().toString().slice(-6),memberId:mem.id,memberName:mem.name,amount:advance,date:today,type:'ঋণ অগ্রিম সঞ্চয়',status:'জমা'});
+      localStorage.setItem('oikko_savings',JSON.stringify(sav));
+    }
+
+    var newCash=Math.max(0,Math.round(((cash-principal+advance)+Number.EPSILON)*100)/100);
+    localStorage.setItem('oikko_synced_cash_in_hand',String(newCash));
+
+    var regEl=document.getElementById('reg-id');if(regEl)regEl.innerText=loanId;
+    var msgEl=document.getElementById('success-msg');if(msgEl){msgEl.style.display='block';setTimeout(function(){msgEl.style.display='none';},4000);}
+    if(form)form.reset();
+    window.loadLoanList();
+    window.checkMemberActiveLoan();
+    alert('✅ ঋণ বিতরণ সফল হয়েছে! ID: '+loanId);
+    return false;
+  };
+  window.addEventListener('load',function(){window.loadLoanList();window.checkMemberActiveLoan();});
+  setTimeout(function(){window.loadLoanList();},300);
+})();
+</script>
+<script>
+(function(){
+  var bn = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+  function pNum(v){
+    if(v===null||v===undefined)return 0;
+    var t=String(v).replace(/[০-৯]/g,function(d){return bn[d];}).replace(/[^0-9.-]/g,'');
+    var x=parseFloat(t);
+    return isNaN(x)?0:x;
+  }
+  function getArr(k){
+    try{var d=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(d)?d:[];}catch(e){return[];}
+  }
+  function calcAccCash(){
+    var total=0;
+    getArr('oikko_savings').forEach(function(x){
+      if(x && (!x.status || String(x.status).indexOf('বাতিল')===-1)){
+        total += pNum(x.amount || x.savingsAmount || x.depositAmount);
+      }
+    });
+    getArr('oikko_members').forEach(function(m){
+      var id=m && (m.memberId || m.id || m.rollNo || '');
+      if(!id)return;
+      try{
+        var ac=JSON.parse(localStorage.getItem('oikko_member_actions_'+id)||'{}');
+        total += pNum(ac && ac.reinvest);
+      }catch(e){}
+    });
+    getArr('oikko_loans').forEach(function(l){
+      if(l){
+        total -= (pNum(l.purchasePrice) || pNum(l.loanAmount) || pNum(l.principalAmount) || pNum(l.amount));
+      }
+    });
+    getArr('oikko_repayments').forEach(function(r){
+      if(!r)return;
+      var c=pNum(r.collectAmount || r.amount || r.installmentAmount);
+      if(c>0 && r.principalPart!==undefined && r.principalPart!==null && r.principalPart!==''){
+        total += Math.max(0, pNum(r.principalPart));
+      }
+    });
+    return Math.max(0, Math.round((total + Number.EPSILON)*100)/100);
+  }
+  function getLiveCash(){
+    var synced = pNum(localStorage.getItem('oikko_synced_cash_in_hand'));
+    var dispEl = document.getElementById('availableCashDisp');
+    var dispVal = dispEl ? pNum(dispEl.innerText) : 0;
+    var calcVal = calcAccCash();
+    var best = Math.max(synced, dispVal, calcVal);
+    if(best <= 0 && calcVal > 0) best = calcVal;
+    window.currentCashInHand = best;
+    localStorage.setItem('oikko_synced_cash_in_hand', String(best));
+    return best;
+  }
+  function refreshCashDisp(){
+    var c = getLiveCash();
+    var el = document.getElementById('availableCashDisp');
+    if(el) el.innerText = '৳' + c.toLocaleString('en-US', {minimumFractionDigits:0, maximumFractionDigits:2});
+    return c;
+  }
+  window.getSyncedCashInHand = getLiveCash;
+  window.applyAutoSyncCash = refreshCashDisp;
+  window.calculateAvailableCash = refreshCashDisp;
+
+  var origSaveLoan = window.saveLoan;
+  window.saveLoan = function(e){
+    if(e) e.preventDefault();
+    var liveCash = getLiveCash();
+    var form = document.getElementById('loanForm');
+    var principal = 0;
+    if(form){
+      form.querySelectorAll('input').forEach(function(inp){
+        var id=(inp.id||'').toLowerCase(), lbl=(inp.parentElement?inp.parentElement.innerText:'');
+        if(id.indexOf('purchase')!==-1 || id.indexOf('loan')!==-1 || lbl.indexOf('মূল ঋণ')!==-1){
+          var v = pNum(inp.value);
+          if(v > 0) principal = v;
+        }
+      });
+    }
+    if(principal > 0 && principal > liveCash){
+      alert('⚠️ ক্যাশ ইন হ্যান্ডে পর্যাপ্ত ব্যালেন্স নেই! বর্তমানে ৳' + liveCash.toLocaleString() + ' আছে।');
+      return false;
+    }
+    if(typeof origSaveLoan === 'function'){
+      var res = origSaveLoan.call(this, e);
+      var after = Math.max(0, Math.round(((liveCash - principal) + Number.EPSILON)*100)/100);
+      localStorage.setItem('oikko_synced_cash_in_hand', String(after));
+      refreshCashDisp();
+      return res;
+    }
+    return false;
+  };
+
+  setInterval(refreshCashDisp, 800);
+  window.addEventListener('load', refreshCashDisp);
+  refreshCashDisp();
+})();
+</script>
+<script>
+(function(){
+  var origSave = window.saveLoan;
+  if(typeof origSave === 'function' && !origSave._noAdvanceCash){
+    var wrapped = function(e){
+      var beforeSav = localStorage.getItem('oikko_savings') || '[]';
+      var beforeCash = parseFloat(localStorage.getItem('oikko_synced_cash_in_hand') || '0') || 0;
+      var form = document.getElementById('loanForm');
+      var principal = 0;
+      if(form){
+        form.querySelectorAll('input').forEach(function(inp){
+          var id=(inp.id||'').toLowerCase(), lbl=(inp.parentElement?inp.parentElement.innerText:'');
+          if(id.indexOf('purchase')!==-1 || id.indexOf('loan')!==-1 || lbl.indexOf('মূল ঋণ')!==-1){
+            var v=parseFloat(String(inp.value||'').replace(/[^0-9.]/g,''))||0;
+            if(v>0) principal=v;
+          }
+        });
+      }
+      var res = origSave.call(this, e);
+      try{
+        var curSav = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+        var cleaned = curSav.filter(function(item){
+          return !(item && item.type === 'ঋণ অগ্রিম সঞ্চয়');
+        });
+        localStorage.setItem('oikko_savings', JSON.stringify(cleaned));
+      }catch(err){
+        localStorage.setItem('oikko_savings', beforeSav);
+      }
+      if(principal > 0 && beforeCash >= principal){
+        var exactCash = Math.max(0, Math.round(((beforeCash - principal) + Number.EPSILON)*100)/100);
+        localStorage.setItem('oikko_synced_cash_in_hand', String(exactCash));
+        window.currentCashInHand = exactCash;
+        var disp = document.getElementById('availableCashDisp');
+        if(disp) disp.innerText = '৳' + exactCash.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
+      }
+      return res;
+    };
+    wrapped._noAdvanceCash = true;
+    window.saveLoan = wrapped;
+  }
+})();
+</script>
+<script>
+(function(){
+  function cleanAdvanceFromSavings(){
+    try{
+      var raw=JSON.parse(localStorage.getItem('oikko_savings')||'[]');
+      if(Array.isArray(raw)){
+        var filtered=raw.filter(function(item){
+          return !(item && (item.type==='ঋণ অগ্রিম সঞ্চয়' || String(item.note||'').indexOf('অগ্রিম')!==-1));
+        });
+        localStorage.setItem('oikko_savings', JSON.stringify(filtered));
+      }
+    }catch(e){}
+  }
+  cleanAdvanceFromSavings();
+  setInterval(cleanAdvanceFromSavings, 1200);
+})();
+</script>
+<script>
+(function(){
+  function todayStr(){
+    var d = new Date();
+    var m = String(d.getMonth()+1).padStart(2,'0');
+    var day = String(d.getDate()).padStart(2,'0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+  function normalizeLoanDates(){
+    try{
+      var raw = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+      if(!Array.isArray(raw))return;
+      var changed = false;
+      var defDate = todayStr();
+      raw.forEach(function(l){
+        if(!l)return;
+        if(!l.date || l.date === 'undefined' || l.date === 'Invalid Date'){
+          l.date = l.disburseDate || l.createdAt || defDate;
+          changed = true;
+        }
+        if(!l.disburseDate) l.disburseDate = l.date;
+      });
+      if(changed){
+        localStorage.setItem('oikko_loans', JSON.stringify(raw));
+      }
+    }catch(e){}
+  }
+  function fixUndefinedDateTexts(){
+    var defDate = todayStr();
+    var nodes = document.querySelectorAll('td, span, div, p');
+    for(var i=0; i<nodes.length; i++){
+      var el = nodes[i];
+      if(el.children.length === 0){
+        var txt = (el.innerText || '').trim();
+        if(txt === 'undefined' || txt === 'Invalid Date' || txt === 'তারিখ: undefined' || txt === 'তারিখ: Invalid Date'){
+          el.innerText = defDate;
+        }
+      }
+    }
+  }
+  normalizeLoanDates();
+  fixUndefinedDateTexts();
+  setInterval(function(){
+    normalizeLoanDates();
+    fixUndefinedDateTexts();
+  }, 1000);
+})();
+</script>
+</body>
+</html>

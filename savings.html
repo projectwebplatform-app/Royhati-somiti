@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - সাপ্তাহিক সঞ্চয় আদায়</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4fbf7; position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+        .watermark { position: fixed; top: 55%; left: 50%; transform: translate(-50%, -50%); width: 70%; max-width: 400px; opacity: 0.25; z-index: -1; pointer-events: none; }
+        .header-container { position: relative; width: 100%; text-align: center; background: linear-gradient(135deg, #093820, #0f5132, #198754, #157347); color: white; padding: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border-bottom: 4px solid #062615; box-sizing: border-box; }
+        .header-title { margin: 0 0 2px 0; font-size: 16px; font-weight: 800; }
+        .header-main { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; }
+        .left-info, .right-info { font-size: 9px; font-weight: bold; }
+        .center-logo { height: 65px; width: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.12); padding: 2px; }
+        .header-address { font-size: 10px; font-weight: 600; opacity: 0.95; }
+        .main-container { width: 96%; max-width: 680px; margin: 12px auto; padding: 12px; background: rgba(255, 255, 255, 0.98); border-radius: 12px; border: 2px solid #198754; box-shadow: 0 4px 15px rgba(25, 135, 84, 0.15); box-sizing: border-box; }
+        .back-btn { display: inline-block; background: #6c757d; color: white; padding: 5px 10px; border-radius: 5px; text-decoration: none; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+        h2.section-heading { color: #0f5132; text-align: center; font-size: 15px; margin: 5px 0 10px 0; border-bottom: 2px solid #b7e4c7; padding-bottom: 5px; }
+        .compact-section { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+        .compact-section h3 { color: #198754; font-size: 12.5px; margin: 0 0 8px 0; border-bottom: 1px dashed #b7e4c7; padding-bottom: 3px; }
+        .form-group { margin-bottom: 8px; }
+        .form-group label { display: block; font-size: 11.5px; font-weight: bold; color: #333; margin-bottom: 3px; }
+        .form-group input, .form-group select { width: 100%; padding: 7px; border: 1px solid #ced4da; border-radius: 5px; font-size: 12.5px; box-sizing: border-box; background: #fff; }
+        .row { display: flex; gap: 8px; }
+        .col { flex: 1; }
+        .submit-btn { width: 100%; background: #198754; color: white; border: none; padding: 11px; font-size: 14px; font-weight: bold; border-radius: 6px; cursor: pointer; box-shadow: 0 3px 8px rgba(25, 135, 84, 0.3); margin-top: 5px; }
+        .submit-btn:hover { background: #157347; }
+        #success-msg { display: none; background: #d4edda; color: #155724; padding: 7px; border-radius: 5px; text-align: center; font-weight: bold; margin-bottom: 10px; font-size: 11.5px; border: 1px solid #c3e6cb; }
+        .savings-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }
+        .savings-table th, .savings-table td { border: 1px solid #c3e6cb; padding: 5px; text-align: center; }
+        .savings-table th { background: #e9f7ef; color: #0f5132; }
+    </style>
+</head>
+<body>
+    <img src="logo.png" alt="Watermark Logo" class="watermark">
+    <div class="header-container">
+        <h1 class="header-title">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h1>
+        <div class="header-main">
+            <div class="left-info">“একসাথে সঞ্চয়,<br>একসাথে উন্নয়ন”</div>
+            <img src="logo.png" alt="Logo" class="center-logo">
+            <div class="right-info">প্রতিষ্ঠা: ০২/১০/২০২৬</div>
+        </div>
+        <div class="header-address">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+    </div>
+
+    <div class="main-container">
+        <a href="index.html" class="back-btn">← ড্যাশবোর্ডে ফিরে যান</a>
+        <h2 class="section-heading">২. সাপ্তাহিক সঞ্চয় আদায় (সদস্যের ভর্তির তারিখ অনুযায়ী)</h2>
+        
+        <div id="success-msg">সঞ্চয় সফলভাবে জমা হয়েছে এবং ক্যাশবুকে সিঙ্ক হয়েছে! রসিদ নম্বর: <span id="rec-no"></span></div>
+
+        <form id="savingsForm" onsubmit="saveSavings(event)">
+            <div class="compact-section">
+                <h3>সদস্য ও সপ্তাহ নির্বাচন</h3>
+                
+                <div class="form-group">
+                    <label>সদস্য সিলেক্ট করুন *</label>
+                    <select id="memberSelect" required onchange="updateMemberDetails()">
+                        <option value="">-- সদস্য সিলেক্ট করুন --</option>
+                    </select>
+                </div>
+
+                <div class="row">
+                    <div class="form-group col">
+                        <label>সদস্য ভর্তির তারিখ</label>
+                        <input type="text" id="admDateDisp" readonly style="background:#e9f7ef; font-weight:bold;">
+                    </div>
+                    <div class="form-group col">
+                        <label>বর্তমান কিস্তি / সপ্তাহ</label>
+                        <input type="text" id="weekName" readonly style="background:#e9f7ef; font-weight:bold;">
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="form-group col">
+                        <label>জমার তারিখ (অটো-সংশোধিত বা কাস্টম) *</label>
+                        <input type="date" id="depositDate" required>
+                    </div>
+                    <div class="form-group col">
+                        <label>সঞ্চয়ের পরিমাণ (টাকা) *</label>
+                        <input type="number" id="depositAmount" required placeholder="৫০" min="1">
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="form-group col">
+                        <label>পেমেন্ট পদ্ধতি</label>
+                        <select id="payMethod">
+                            <option value="নগদ">নগদ</option>
+                            <option value="বিকাশ">বিকাশ</option>
+                            <option value="ব্যাংক">ব্যাংক</option>
+                        </select>
+                    </div>
+                    <div class="form-group col">
+                        <label>কালেক্টর / আদায়কারী</label>
+                        <input type="text" id="collector" value="ক্যাশিয়ার" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn">সঞ্চয় জমা কনফার্ম করুন</button>
+            </div>
+        </form>
+
+        <h3 style="color: #0f5132; margin-top: 12px; font-size: 13px;">সাম্প্রতিক সঞ্চয় জমা হিস্ট্রি</h3>
+        <table class="savings-table">
+            <thead>
+                <tr>
+                    <th>তারিখ</th>
+                    <th>সদস্য নাম</th>
+                    <th>সপ্তাহ</th>
+                    <th>পরিমাণ</th>
+                    <th>কালেক্টর</th>
+                </tr>
+            </thead>
+            <tbody id="savingsTableBody">
+                <!-- ডায়নামিক ডাটা -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        let selectedMember = null;
+
+        window.onload = function() {
+            let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            const select = document.getElementById('memberSelect');
+            members.forEach(m => {
+                let opt = document.createElement('option');
+                opt.value = m.memberId;
+                opt.innerText = m.fullName + ' (' + m.memberId + ')';
+                select.appendChild(opt);
+            });
+
+            loadSavingsHistory();
+        };
+
+        function updateMemberDetails() {
+            let memberId = document.getElementById('memberSelect').value;
+            let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            selectedMember = members.find(m => m.memberId === memberId);
+
+            if(selectedMember) {
+                let admDateStr = selectedMember.admissionDate || '2026-10-02';
+                document.getElementById('admDateDisp').value = admDateStr;
+
+                // সদস্যের নির্দিষ্ট সঞ্চয় হিস্ট্রি দেখে পরবর্তী সপ্তাহের হিসাব করা
+                let savingsList = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+                let memberSavings = savingsList.filter(s => s.memberId === memberId && (!s.status || !s.status.includes('বাতিল')));
+                let nextWeekNo = memberSavings.length + 1;
+
+                document.getElementById('weekName').value = 'সপ্তাহ - ' + nextWeekNo;
+
+                // সদস্যের ভর্তির তারিখ অনুযায়ী পরবর্তী সপ্তাহের সঠিক তারিখ হিসাব করা
+                let admDate = new Date(admDateStr);
+                admDate.setDate(admDate.getDate() + ((nextWeekNo - 1) * 7));
+                document.getElementById('depositDate').value = admDate.toISOString().split('T')[0];
+
+                // শেয়ার সংখ্যা অনুযায়ী অটো অ্যামাউন্ট (প্রতি শেয়ার ৫০ টাকা)
+                let shareCount = parseFloat(selectedMember.shareCount) || 1;
+                document.getElementById('depositAmount').value = shareCount * 50;
+            } else {
+                document.getElementById('admDateDisp').value = '';
+                document.getElementById('weekName').value = '';
+                document.getElementById('depositDate').value = new Date().toISOString().split('T')[0];
+                document.getElementById('depositAmount').value = '50';
+            }
+        }
+
+        function saveSavings(event) {
+            event.preventDefault();
+            if(!selectedMember) {
+                alert("দয়া করে একজন সদস্য সিলেক্ট করুন!");
+                return;
+            }
+
+            let amount = parseFloat(document.getElementById('depositAmount').value) || 0;
+            if(amount <= 0) {
+                alert("সঠিক সঞ্চয়ের পরিমাণ লিখুন!");
+                return;
+            }
+
+            if(!confirm("⚠️ কনফার্মেশন: আপনি কি নিশ্চিতভাবে এই সদস্যের সাপ্তাহিক সঞ্চয় জমা কনফার্ম করতে চান?")) {
+                return;
+            }
+
+            let savingsList = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+            let memberSavings = savingsList.filter(s => s.memberId === selectedMember.memberId && (!s.status || !s.status.includes('বাতিল')));
+            let nextWeekNo = memberSavings.length + 1;
+            let receiptNo = 'REC-SAV-' + Date.now().toString().slice(-5);
+
+            let newSaving = {
+                receiptNo: receiptNo,
+                memberId: selectedMember.memberId,
+                memberName: selectedMember.fullName,
+                amount: amount,
+                weekName: 'সপ্তাহ - ' + nextWeekNo,
+                depositDate: document.getElementById('depositDate').value,
+                payMethod: document.getElementById('payMethod').value,
+                collector: document.getElementById('collector').value,
+                status: 'সফল',
+                sourceModule: 'মডিউল ২'
+            };
+
+            savingsList.push(newSaving);
+            localStorage.setItem('oikko_savings', JSON.stringify(savingsList));
+
+            document.getElementById('rec-no').innerText = receiptNo;
+            document.getElementById('success-msg').style.display = 'block';
+            document.getElementById('savingsForm').reset();
+            document.getElementById('collector').value = 'ক্যাশিয়ার';
+            document.getElementById('payMethod').value = 'নগদ';
+            selectedMember = null;
+
+            loadSavingsHistory();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            setTimeout(() => {
+                document.getElementById('success-msg').style.display = 'none';
+            }, 3000);
+        }
+
+        function loadSavingsHistory() {
+            let savingsList = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+            const tbody = document.getElementById('savingsTableBody');
+            tbody.innerHTML = '';
+
+            if(savingsList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="color:#777;">কোনো সঞ্চয় রেকর্ড পাওয়া যায়নি।</td></tr>`;
+                return;
+            }
+
+            savingsList.slice(-10).reverse().forEach(s => {
+                let tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${s.depositDate}</td>
+                    <td><b>${s.memberName}</b></td>
+                    <td>${s.weekName}</td>
+                    <td style="color:#198754; font-weight:bold;">৳${s.amount}</td>
+                    <td>${s.collector || 'ক্যাশিয়ার'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+</body>
+</html>

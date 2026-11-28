@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - সাপ্তাহিক বকেয়া ও ডিফল্টার রিপোর্ট</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4fbf7; position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+        .watermark { position: fixed; top: 55%; left: 50%; transform: translate(-50%, -50%); width: 70%; max-width: 400px; opacity: 0.25; z-index: -1; pointer-events: none; }
+        .header-container { position: relative; width: 100%; text-align: center; background: linear-gradient(135deg, #093820, #0f5132, #198754, #157347); color: white; padding: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border-bottom: 4px solid #062615; box-sizing: border-box; }
+        .header-title { margin: 0 0 2px 0; font-size: 16px; font-weight: 800; }
+        .header-main { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; }
+        .left-info, .right-info { font-size: 9px; font-weight: bold; }
+        .center-logo { height: 65px; width: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.12); padding: 2px; }
+        .header-address { font-size: 10px; font-weight: 600; opacity: 0.95; }
+        .main-container { width: 96%; max-width: 720px; margin: 12px auto; padding: 12px; background: rgba(255, 255, 255, 0.98); border-radius: 12px; border: 2px solid #198754; box-shadow: 0 4px 15px rgba(25, 135, 84, 0.15); box-sizing: border-box; }
+        .back-btn { display: inline-block; background: #6c757d; color: white; padding: 5px 10px; border-radius: 5px; text-decoration: none; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+        h2.section-heading { color: #0f5132; text-align: center; font-size: 15px; margin: 5px 0 10px 0; border-bottom: 2px solid #b7e4c7; padding-bottom: 5px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+        .stat-card { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 8px; text-align: center; }
+        .stat-card h4 { margin: 0 0 3px 0; font-size: 10.5px; color: #555; }
+        .stat-card .amount { font-size: 14px; font-weight: bold; color: #0f5132; }
+        .compact-section { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+        .compact-section h3 { color: #198754; font-size: 12.5px; margin: 0 0 8px 0; border-bottom: 1px dashed #b7e4c7; padding-bottom: 3px; }
+        .passbook-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+        .passbook-table th, .passbook-table td { border: 1px solid #c3e6cb; padding: 6px; text-align: center; }
+        .passbook-table th { background: #e9f7ef; color: #0f5132; }
+    </style>
+</head>
+<body>
+    <img src="logo.png" alt="Watermark Logo" class="watermark">
+    <div class="header-container">
+        <h1 class="header-title">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h1>
+        <div class="header-main">
+            <div class="left-info">“একসাথে সঞ্চয়,<br>একসাথে উন্নয়ন”</div>
+            <img src="logo.png" alt="Logo" class="center-logo">
+            <div class="right-info">প্রতিষ্ঠা: ০২/১০/২০২৬</div>
+        </div>
+        <div class="header-address">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+    </div>
+
+    <div class="main-container">
+        <a href="index.html" class="back-btn">← ড্যাশবোর্ডে ফিরে যান</a>
+        <h2 class="section-heading">৭. সাপ্তাহিক বকেয়া ও ডিফল্টার রিপোর্ট</h2>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h4>মোট সঞ্চয় বকেয়া সদস্য</h4>
+                <div class="amount" id="totalSavingsDueCount">০ জন</div>
+            </div>
+            <div class="stat-card">
+                <h4>মোট কিস্তি বকেয়া বিনিয়োগ</h4>
+                <div class="amount" id="totalLoanDueCount" style="color: #dc3545;">০ টি</div>
+            </div>
+        </div>
+
+        <div class="compact-section">
+            <h3>📜 সাপ্তাহিক সঞ্চয় বকেয়া তালিকা</h3>
+            <table class="passbook-table">
+                <thead>
+                    <tr>
+                        <th>সদস্য নাম</th>
+                        <th>আইডি ও মোবাইল</th>
+                        <th>জমা সপ্তাহ</th>
+                        <th>স্ট্যাটাস / বকেয়া</th>
+                    </tr>
+                </thead>
+                <tbody id="savingsDueTableBody">
+                    <tr><td colspan="4" style="color:#777;">কোনো বকেয়া নেই।</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="compact-section">
+            <h3>📉 ঋণের কিস্তি বকেয়া তালিকা (Investment Wise)</h3>
+            <table class="passbook-table">
+                <thead>
+                    <tr>
+                        <th>Investment ID</th>
+                        <th>সদস্য নাম</th>
+                        <th>পণ্য</th>
+                        <th>মোট বকেয়া</th>
+                        <th>ডিফল্ট স্ট্যাটাস</th>
+                    </tr>
+                </thead>
+                <tbody id="loanDueTableBody">
+                    <tr><td colspan="5" style="color:#777;">কোনো বকেয়া ঋণ নেই।</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+        window.onload = function() {
+            loadDefaultReports();
+        };
+
+        function loadDefaultReports() {
+            let membersList = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            let savingsList = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+            let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+            let repayments = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
+
+            // ১. সাপ্তাহিক সঞ্চয় বকেয়া হিসাব
+            let savingsDueBody = document.getElementById('savingsDueTableBody');
+            savingsDueBody.innerHTML = '';
+            let savingsDueCount = 0;
+
+            let today = new Date();
+
+            membersList.forEach(m => {
+                let admDateStr = m.admissionDate || '2026-10-02';
+                let admDate = new Date(admDateStr);
+                let totalExpectedWeeks = Math.floor((today - admDate) / (1000 * 60 * 60 * 24 * 7)) + 1;
+                if(totalExpectedWeeks < 0) totalExpectedWeeks = 0;
+
+                let memberSavings = savingsList.filter(s => s.memberId === m.memberId && (!s.status || !s.status.includes('বাতিল')));
+                let paidWeeksCount = memberSavings.length;
+                let dueWeeks = totalExpectedWeeks - paidWeeksCount;
+                if(dueWeeks < 0) dueWeeks = 0;
+
+                let shareVal = parseFloat(m.shareCount) || 1;
+                let dueAmount = dueWeeks * (shareVal * 50);
+
+                if(dueWeeks > 0) {
+                    savingsDueCount++;
+                    let tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><b>${m.fullName}</b></td>
+                        <td>${m.memberId}<br>${m.mobile || 'নেই'}</td>
+                        <td>${paidWeeksCount} সপ্তাহ জমা</td>
+                        <td><span style="background:#dc3545; color:white; padding:3px 6px; border-radius:4px; font-weight:bold;">${dueWeeks} বকেয়া (৳${dueAmount})</span></td>
+                    `;
+                    savingsDueBody.appendChild(tr);
+                }
+            });
+
+            if(savingsDueCount === 0) {
+                savingsDueBody.innerHTML = `<tr><td colspan="4" style="color:#777;">সকল সদস্যের সাপ্তাহিক সঞ্চয় নিয়মিত রয়েছে।</td></tr>`;
+            }
+            document.getElementById('totalSavingsDueCount').innerText = savingsDueCount + ' জন';
+
+            // ২. ঋণের কিস্তি বকেয়া হিসাব (Investment Wise)
+            let loanDueBody = document.getElementById('loanDueTableBody');
+            loanDueBody.innerHTML = '';
+            let loanDueCount = 0;
+
+            loansList.forEach(l => {
+                let disDateStr = l.disburseDate || '2026-11-15';
+                let disDate = new Date(disDateStr);
+                let expectedWeeks = Math.floor((today - disDate) / (1000 * 60 * 60 * 24 * 7)) + 1;
+                if(expectedWeeks < 0) expectedWeeks = 0;
+
+                let loanRepays = repayments.filter(r => r.loanId === l.loanId);
+                let paidInstallments = loanRepays.length;
+
+                let totalWeeks = parseInt(l.totalWeeks) || 24;
+                let totalRec = parseFloat(l.totalReceivable) || 0;
+                let weeklyInst = totalWeeks > 0 ? Math.ceil(totalRec / totalWeeks) : 0;
+
+                // বকিয়া কিস্তি সংখ্যা (প্রত্যাশিত সপ্তাহ বনাম পরিশোধিত কিস্তি)
+                let expectedPaidCount = expectedWeeks > totalWeeks ? totalWeeks : expectedWeeks;
+                let pendingInstCount = expectedPaidCount - paidInstallments;
+                if(pendingInstCount < 0) pendingInstCount = 0;
+
+                let pendingAmount = pendingInstCount * weeklyInst;
+
+                if(pendingInstCount > 0) {
+                    loanDueCount++;
+                    let tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><b>${l.loanId}</b></td>
+                        <td>${l.memberName}</td>
+                        <td>${l.productName}</td>
+                        <td style="color:#dc3545; font-weight:bold;">৳${pendingAmount.toLocaleString()}</td>
+                        <td><span style="background:#ffc107; color:#000; padding:3px 6px; border-radius:4px; font-weight:bold;">${pendingInstCount} কিস্তি বকেয়া</span></td>
+                    `;
+                    loanDueBody.appendChild(tr);
+                }
+            });
+
+            if(loanDueCount === 0) {
+                loanDueBody.innerHTML = `<tr><td colspan="5" style="color:#777;">কোনো বকেয়া ঋণ বা কিস্তি নেই।</td></tr>`;
+            }
+            document.getElementById('totalLoanDueCount').innerText = loanDueCount + ' টি';
+        }
+    </script>
+</body>
+</html>

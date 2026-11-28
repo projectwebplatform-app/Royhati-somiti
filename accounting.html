@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<script>
+(function(){
+  function norm(v){
+    return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function sanitizeData(){
+    try{
+      var members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+      if(Array.isArray(members)){
+        var seenM = {}, uniqM = [];
+        members.forEach(function(m){
+          if(!m || typeof m !== 'object') return;
+          var k = norm(m.memberId || m.id || m.rollNo || m.fullName || m.name);
+          if(!k || seenM[k]) return;
+          seenM[k] = true;
+          uniqM.push(m);
+        });
+        if(uniqM.length !== members.length){
+          localStorage.setItem('oikko_members', JSON.stringify(uniqM));
+        }
+      }
+
+      var sav = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+      if(Array.isArray(sav)){
+        var cleanSav = sav.filter(function(item){
+          if(!item || typeof item !== 'object') return true;
+          var desc = String(item.type || item.category || item.description || item.note || '');
+          return desc.indexOf('ভর্তি ফি') === -1;
+        });
+        if(cleanSav.length !== sav.length){
+          localStorage.setItem('oikko_savings', JSON.stringify(cleanSav));
+        }
+      }
+    }catch(e){}
+  }
+
+  function hideDupAuditRows(){
+    var seen = {};
+    document.querySelectorAll('table tr').forEach(function(tr){
+      var t = (tr.innerText || '').trim();
+      if(!t) return;
+      if(t.indexOf('ভর্তি') !== -1){
+        var match = t.match(/\(([^)]+)\)/);
+        var who = norm(match ? match[1] : t);
+        var key = ((t.indexOf('ভর্তি ফি') !== -1) ? 'fee_' : 'adm_') + who;
+        if(seen[key]){
+          tr.style.display = 'none';
+        }else{
+          seen[key] = true;
+        }
+      }
+    });
+  }
+
+  sanitizeData();
+  document.addEventListener('DOMContentLoaded', function(){
+    sanitizeData();
+    hideDupAuditRows();
+  });
+  window.addEventListener('load', function(){
+    sanitizeData();
+    hideDupAuditRows();
+  });
+})();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - হিসাবখাত ও ক্যাশ বুক</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4fbf7; position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+        .watermark { position: fixed; top: 55%; left: 50%; transform: translate(-50%, -50%); width: 70%; max-width: 400px; opacity: 0.25; z-index: -1; pointer-events: none; }
+        .header-container { position: relative; width: 100%; text-align: center; background: linear-gradient(135deg, #093820, #0f5132, #198754, #157347); color: white; padding: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border-bottom: 4px solid #062615; box-sizing: border-box; }
+        .header-title { margin: 0 0 2px 0; font-size: 16px; font-weight: 800; }
+        .header-main { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; }
+        .left-info, .right-info { font-size: 9px; font-weight: bold; }
+        .center-logo { height: 65px; width: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.12); padding: 2px; }
+        .header-address { font-size: 10px; font-weight: 600; opacity: 0.95; }
+        .main-container { width: 96%; max-width: 720px; margin: 12px auto; padding: 12px; background: rgba(255, 255, 255, 0.98); border-radius: 12px; border: 2px solid #198754; box-shadow: 0 4px 15px rgba(25, 135, 84, 0.15); box-sizing: border-box; }
+        .back-btn { display: inline-block; background: #6c757d; color: white; padding: 5px 10px; border-radius: 5px; text-decoration: none; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+        h2.section-heading { color: #0f5132; text-align: center; font-size: 15px; margin: 5px 0 10px 0; border-bottom: 2px solid #b7e4c7; padding-bottom: 5px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+        .stat-card { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 8px; text-align: center; }
+        .stat-card h4 { margin: 0 0 3px 0; font-size: 10.5px; color: #555; }
+        .stat-card .amount { font-size: 13.5px; font-weight: bold; color: #0f5132; }
+        .compact-section { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+        .compact-section h3 { color: #198754; font-size: 12.5px; margin: 0 0 8px 0; border-bottom: 1px dashed #b7e4c7; padding-bottom: 3px; }
+        .form-group { margin-bottom: 8px; }
+        .form-group label { display: block; font-size: 11.5px; font-weight: bold; color: #333; margin-bottom: 3px; }
+        .form-group input, .form-group select { width: 100%; padding: 7px; border: 1px solid #ced4da; border-radius: 5px; font-size: 12.5px; box-sizing: border-box; background: #fff; }
+        .row { display: flex; gap: 8px; }
+        .col { flex: 1; }
+        .submit-btn { width: 100%; background: #198754; color: white; border: none; padding: 11px; font-size: 14px; font-weight: bold; border-radius: 6px; cursor: pointer; box-shadow: 0 3px 8px rgba(25, 135, 84, 0.3); margin-top: 5px; }
+        .submit-btn:hover { background: #157347; }
+        #success-msg { display: none; background: #d4edda; color: #155724; padding: 7px; border-radius: 5px; text-align: center; font-weight: bold; margin-bottom: 10px; font-size: 11.5px; border: 1px solid #c3e6cb; }
+        .cashbook-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }
+        .cashbook-table th, .cashbook-table td { border: 1px solid #c3e6cb; padding: 6px; text-align: center; }
+        .cashbook-table th { background: #e9f7ef; color: #0f5132; }
+    </style>
+</head>
+<body>
+    <img src="logo.png" alt="Watermark Logo" class="watermark">
+    <div class="header-container">
+        <h1 class="header-title">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h1>
+        <div class="header-main">
+            <div class="left-info">“একসাথে সঞ্চয়,<br>একসাথে উন্নয়ন”</div>
+            <img src="logo.png" alt="Logo" class="center-logo">
+            <div class="right-info">প্রতিষ্ঠা: ০২/১০/২০২৬</div>
+        </div>
+        <div class="header-address">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+    </div>
+
+    <div class="main-container">
+        <a href="index.html" class="back-btn">← ড্যাশবোর্ডে ফিরে যান</a>
+        <h2 class="section-heading">৩. হিসাবখাত ও ক্যাশ বুক (কেন্দ্রীয় হিসাব ব্যবস্থা)</h2>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h4>১. মোট জমা (Total Cash In)</h4>
+                <div class="amount" id="boxTotalIn">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>২. মোট খরচ/উত্তোলন (Cash Out)</h4>
+                <div class="amount" id="boxTotalOut" style="color: #dc3545;">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৩. ক্যাশ ইন হ্যান্ড</h4>
+                <div class="amount" id="boxCashInHand" style="color: #198754;">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৪. মাঠে মোট ঋণ (Loan Out)</h4>
+                <div class="amount" id="boxLoanOut">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৫. সর্বমোট অর্জিত প্রফিট ও ফি</h4>
+                <div class="amount" id="boxTotalProfit">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৬. বর্তমানে হাতে থাকা প্রফিট ও ফি</h4>
+                <div class="amount" id="boxCurrentProfit">৳০</div>
+            </div>
+        </div>
+
+        <div id="success-msg">নতুন লেনদেন সফলভাবে ক্যাশবুকে যোগ হয়েছে!</div>
+
+        <form id="manualForm" onsubmit="saveManualTrans(event)">
+            <div class="compact-section">
+                <h3>নতুন লেনদেন যোগ করুন (ম্যানুয়াল এন্ট্রি)</h3>
+                <div class="row">
+                    <div class="form-group col">
+                        <label>লেনদেনের তারিখ</label>
+                        <input type="date" id="transDate" required>
+                    </div>
+                    <div class="form-group col">
+                        <label>লেনদেনের ধরন</label>
+                        <select id="transType">
+                            <option value="IN">টাকা জমা (+)</option>
+                            <option value="OUT">খরচ / উত্তোলন (-)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group col">
+                        <label>লেনদেনের খাত</label>
+                        <select id="transCategory">
+                            <option value="অন্যান্য আয়">অন্যান্য আয়</option>
+                            <option value="প্রশাসনিক খরচ">প্রশাসনিক খরচ (বেতন/অন্যান্য)</option>
+                            <option value="অন্যান্য খরচ">অন্যান্য খরচ</option>
+                            <option value="সবার মাঝে সমানভাবে বন্টন">সবার মাঝে সমানভাবে বন্টন</option>
+                            <option value="সকল সদস্যর সঞ্চয় অনুযায়ী বন্টন">সকল সদস্যর সঞ্চয় অনুযায়ী বন্টন</option>
+                        </select>
+                    </div>
+                    <div class="form-group col">
+                        <label>টাকার পরিমাণ (টাকা)</label>
+                        <input type="number" id="transAmount" required placeholder="০.০০" min="1" step="any">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>পেমেন্ট পদ্ধতি</label>
+                    <select id="transMethod">
+                        <option value="নগদ">নগদ</option>
+                        <option value="বিকাশ">বিকাশ</option>
+                        <option value="ব্যাংক">ব্যাংক</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>বিবরণ / মন্তব্য</label>
+                    <input type="text" id="transNote" placeholder="যেমন: খাতা ক্রয় বা অন্যান্য খরচ...">
+                </div>
+                <button type="submit" class="submit-btn">লেনদেন নিশ্চিত করুন (Confirm)</button>
+            </div>
+        </form>
+
+        <h3 style="color: #0f5132; font-size: 13px; margin: 15px 0 5px 0;">সাম্প্রতিক ক্যাশ বুক হিস্ট্রি</h3>
+        <table class="cashbook-table">
+            <thead>
+                <tr>
+                    <th>তারিখ</th>
+                    <th>খাত / বিবরণ</th>
+                    <th>ধরন</th>
+                    <th>পরিমাণ</th>
+                </tr>
+            </thead>
+            <tbody id="cashbookTableBody">
+                <!-- ডায়নামিক ডাটা -->
+            </tbody>
+        </table>
+    </div>
+    <script>
+        let latestAvailableProfitPool = 0;
+
+        window.addEventListener('storage', function(e) {
+            if(e.key && e.key.startsWith('oikko_')) {
+                loadCashBookData();
+            }
+        });
+
+        setInterval(function() {
+            if(document.visibilityState === 'visible') {
+                loadCashBookData();
+            }
+        }, 3000);
+
+        window.onload = function() {
+            document.getElementById('transDate').value = new Date().toISOString().split('T')[0];
+            const catSelect = document.getElementById('transCategory');
+            if(catSelect) {
+                catSelect.addEventListener('change', function() {
+                    const typeSelect = document.getElementById('transType');
+                    if(this.value === 'সবার মাঝে সমানভাবে বন্টন' || this.value === 'সকল সদস্যর সঞ্চয় অনুযায়ী বন্টন') {
+                        if(typeSelect) typeSelect.value = 'OUT';
+                    }
+                });
+            }
+            loadCashBookData();
+        };
+
+        function toNum(v) {
+            let n = parseFloat(v);
+            return isNaN(n) ? 0 : n;
+        }
+
+        function fmtTk(val) {
+            let num = Math.round((Number(val) + Number.EPSILON) * 100) / 100;
+            return '৳' + num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+        function parseEntrySequence(obj, fallbackIndex) {
+            if(obj && obj.timestamp) {
+                let ts = Number(obj.timestamp);
+                if(!isNaN(ts) && ts > 0) return ts;
+            }
+            if(obj && obj.createdAt) {
+                let dt = new Date(obj.createdAt).getTime();
+                if(!isNaN(dt) && dt > 0) return dt;
+            }
+            if(obj && obj.date) {
+                let dt = new Date(obj.date).getTime();
+                if(!isNaN(dt) && dt > 0) return dt + fallbackIndex;
+            }
+            return fallbackIndex;
+        }
+
+        function getLoanParts(l) {
+            let principal = toNum(l.loanAmount) || toNum(l.principalAmount) || toNum(l.amount);
+            let advance = toNum(l.advanceSavings) || toNum(l.savingsAmount);
+            let profit = toNum(l.profitAmount) || toNum(l.profit);
+            let totalRec = toNum(l.totalReceivable);
+
+            if(principal === 0 && totalRec > 0) {
+                principal = Math.max(0, totalRec - advance - profit);
+            }
+            if(totalRec === 0 && principal > 0) {
+                totalRec = principal + advance + profit;
+            }
+            if(profit === 0 && totalRec > principal + advance) {
+                profit = totalRec - principal - advance;
+            }
+            return { principal, advance, profit, totalRec };
+        }
+        function executeDistributionFromCategory(date, distAmt, category, note) {
+            if(distAmt > latestAvailableProfitPool) {
+                alert("⚠️ ৬ নম্বর বক্সে বর্তমানে ৳" + latestAvailableProfitPool.toLocaleString() + " প্রফিট আছে। এর চেয়ে বেশি টাকা বন্টন করা যাবে না!");
+                return false;
+            }
+
+            let membersList = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            let activeMembers = membersList.filter(m => m && m.memberId && m.status !== 'সাময়িক বন্ধ');
+            if(activeMembers.length === 0) activeMembers = membersList.filter(m => m && m.memberId);
+
+            if(activeMembers.length === 0) {
+                alert("⚠️ বন্টন করার মতো কোনো সদস্য পাওয়া যায়নি!");
+                return false;
+            }
+
+            if(!confirm("⚠️ কনফার্মেশন: '" + category + "' নিয়মে ৳" + distAmt.toLocaleString() + " " + activeMembers.length + " জন সদস্যের একাউন্টে বন্টন করতে চান?")) {
+                return false;
+            }
+
+            let savingsList = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+            let totalSavingsAll = 0;
+            let memberSavingsMap = {};
+
+            activeMembers.forEach(m => {
+                let sSum = 0;
+                savingsList.forEach(s => {
+                    if((s.memberId === m.memberId || (s.memberName && s.memberName === m.fullName)) && (!s.status || !s.status.includes('বাতিল'))) {
+                        sSum += toNum(s.amount);
+                    }
+                });
+                memberSavingsMap[m.memberId] = sSum;
+                totalSavingsAll += sSum;
+            });
+
+            let isSavingsBased = (category === 'সকল সদস্যর সঞ্চয় অনুযায়ী বন্টন');
+            let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
+            let tsNow = Date.now();
+            let distributedTotal = 0;
+
+            activeMembers.forEach((m, idx) => {
+                let shareAmt = 0;
+                if(isSavingsBased && totalSavingsAll > 0) {
+                    shareAmt = distAmt * (memberSavingsMap[m.memberId] / totalSavingsAll);
+                } else {
+                    shareAmt = distAmt / activeMembers.length;
+                }
+                shareAmt = Math.round((shareAmt + Number.EPSILON) * 100) / 100;
+                if(idx === activeMembers.length - 1) {
+                    shareAmt = Math.max(0, Math.round(((distAmt - distributedTotal) + Number.EPSILON) * 100) / 100);
+                }
+                distributedTotal += shareAmt;
+
+                let actKey = 'oikko_member_actions_' + m.memberId;
+                let actObj = JSON.parse(localStorage.getItem(actKey) || '{"reinvest":0,"withdraw":0,"paidFromProfit":0,"distributedProfit":0}');
+                actObj.distributedProfit = (toNum(actObj.distributedProfit) || 0) + shareAmt;
+                actObj.timestamp = tsNow + idx;
+                localStorage.setItem(actKey, JSON.stringify(actObj));
+
+                passbookLogs.push({
+                    memberId: m.memberId,
+                    date: date,
+                    desc: (note ? note + ' - ' : '') + category,
+                    amount: shareAmt,
+                    category: category,
+                    timestamp: tsNow + idx
+                });
+            });
+
+            localStorage.setItem('oikko_passbook_logs', JSON.stringify(passbookLogs));
+
+            let manualTrans = JSON.parse(localStorage.getItem('oikko_manual_trans') || '[]');
+            manualTrans.push({
+                date: date,
+                type: 'OUT',
+                category: category,
+                amount: distAmt,
+                method: 'প্রফিট ফান্ড',
+                note: (note ? note + ' ' : '') + '(' + activeMembers.length + ' জন সদস্য)',
+                timestamp: tsNow + 500
+            });
+            localStorage.setItem('oikko_manual_trans', JSON.stringify(manualTrans));
+            return true;
+        }
+        function loadCashBookData() {
+            let savingsList = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+            let membersList = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+            let repayments = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
+            let manualTrans = JSON.parse(localStorage.getItem('oikko_manual_trans') || '[]');
+            let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
+
+            let rawHistory = [];
+            let seenMemberNames = new Set();
+            let seqCounter = 1;
+
+            membersList.forEach((m) => {
+                let nameKey = (m.fullName || '').trim().toLowerCase();
+                if(nameKey && !seenMemberNames.has(nameKey)) {
+                    seenMemberNames.add(nameKey);
+                    let fee = toNum(m.admissionFee) > 0 ? toNum(m.admissionFee) : 100;
+                    if(fee > 0) {
+                        rawHistory.push({
+                            date: m.admissionDate || '',
+                            seq: parseEntrySequence(m, seqCounter++),
+                            desc: 'সদস্য ভর্তি ফি (' + m.fullName + ')',
+                            type: 'IN',
+                            amount: fee,
+                            cashInAdd: fee,
+                            cashOutAdd: 0,
+                            cashInHandDelta: 0,
+                            loanOutDelta: 0,
+                            totalProfitDelta: fee,
+                            currentProfitDelta: fee
+                        });
+                    }
+                }
+            });
+
+            savingsList.forEach((s) => {
+                let amt = toNum(s.amount);
+                if(amt > 0 && (!s.status || !s.status.includes('বাতিল'))) {
+                    rawHistory.push({
+                        date: s.depositDate || '',
+                        seq: parseEntrySequence(s, seqCounter++),
+                        desc: 'সঞ্চয় জমা (' + (s.memberName || s.memberId) + ' - ' + (s.weekName || '') + ')',
+                        type: 'IN',
+                        amount: amt,
+                        cashInAdd: amt,
+                        cashOutAdd: 0,
+                        cashInHandDelta: amt,
+                        loanOutDelta: 0,
+                        totalProfitDelta: 0,
+                        currentProfitDelta: 0
+                    });
+                }
+            });
+
+            membersList.forEach((m) => {
+                let customActions = JSON.parse(localStorage.getItem('oikko_member_actions_' + m.memberId) || '{}');
+                let reinvestAmt = toNum(customActions.reinvest);
+                if(reinvestAmt > 0) {
+                    let rLog = passbookLogs.find(l => l.memberId === m.memberId && l.category === 'রি-ইনভেস্ট');
+                    rawHistory.push({
+                        date: (rLog && rLog.date) || customActions.reinvestDate || new Date().toISOString().split('T')[0],
+                        seq: parseEntrySequence(rLog || customActions, seqCounter++) + 10,
+                        desc: 'প্রফিট রি-ইনভেস্ট (' + m.fullName + ')',
+                        type: 'IN',
+                        amount: reinvestAmt,
+                        cashInAdd: 0,
+                        cashOutAdd: 0,
+                        cashInHandDelta: reinvestAmt,
+                        loanOutDelta: 0,
+                        totalProfitDelta: 0,
+                        currentProfitDelta: -reinvestAmt
+                    });
+                }
+
+                let withdrawAmt = toNum(customActions.withdraw);
+                if(withdrawAmt > 0) {
+                    let wLog = passbookLogs.find(l => l.memberId === m.memberId && l.category === 'উত্তোলন');
+                    rawHistory.push({
+                        date: (wLog && wLog.date) || customActions.withdrawDate || new Date().toISOString().split('T')[0],
+                        seq: parseEntrySequence(wLog || customActions, seqCounter++) + 20,
+                        desc: 'প্রফিট উত্তোলন (' + m.fullName + ')',
+                        type: 'OUT',
+                        amount: withdrawAmt,
+                        cashInAdd: 0,
+                        cashOutAdd: withdrawAmt,
+                        cashInHandDelta: 0,
+                        loanOutDelta: 0,
+                        totalProfitDelta: 0,
+                        currentProfitDelta: -withdrawAmt
+                    });
+                }
+            });
+
+            loansList.forEach((l) => {
+                let parts = getLoanParts(l);
+                let outAmt = parts.principal > 0 ? parts.principal : parts.totalRec;
+                let fieldAmt = parts.totalRec > 0 ? parts.totalRec : parts.principal;
+                if(outAmt > 0 || fieldAmt > 0) {
+                    rawHistory.push({
+                        date: l.disburseDate || '',
+                        seq: parseEntrySequence(l, seqCounter++),
+                        desc: 'ঋণ বিতরণ / বিনিয়োগ (' + (l.memberName || l.memberId) + ' - মোবাইল: ' + (l.mobile || 'নেই') + ' [ঋণ আইডি: ' + (l.loanId || '') + '])',
+                        type: 'OUT',
+                        amount: outAmt,
+                        cashInAdd: 0,
+                        cashOutAdd: outAmt,
+                        cashInHandDelta: -outAmt,
+                        loanOutDelta: fieldAmt,
+                        totalProfitDelta: 0,
+                        currentProfitDelta: 0
+                    });
+                }
+            });
+
+            repayments.forEach((r) => {
+                let collect = toNum(r.collectAmount) || toNum(r.amount);
+                if(collect <= 0) return;
+
+                let matchedLoan = loansList.find(l =>
+                    (r.loanId && l.loanId === r.loanId) ||
+                    (r.memberId && l.memberId === r.memberId) ||
+                    (r.memberName && l.memberName === r.memberName)
+                );
+
+                let principalReturn = 0;
+                let profitPortion = 0;
+                let advancePortion = 0;
+
+                if(matchedLoan) {
+                    let parts = getLoanParts(matchedLoan);
+                    let totalWeeks = parseInt(matchedLoan.totalWeeks) || 0;
+                    if(parts.totalRec > 0 && parts.principal > 0) {
+                        principalReturn = collect * (parts.principal / parts.totalRec);
+                        profitPortion = collect * (parts.profit / parts.totalRec);
+                        advancePortion = collect * (parts.advance / parts.totalRec);
+                    } else if(totalWeeks > 0 && parts.principal > 0) {
+                        principalReturn = Math.min(collect, parts.principal / totalWeeks);
+                        profitPortion = Math.max(0, collect - principalReturn);
+                    }
+                }
+
+                if(r.principalPart !== undefined && r.principalPart !== null && r.principalPart !== '') {
+                    principalReturn = Math.max(0, toNum(r.principalPart));
+                }
+                if(r.profitPart !== undefined && r.profitPart !== null && r.profitPart !== '') {
+                    profitPortion = Math.max(0, toNum(r.profitPart));
+                }
+                if(r.advancePart !== undefined && r.advancePart !== null && r.advancePart !== '') {
+                    advancePortion = Math.max(0, toNum(r.advancePart));
+                }
+
+                let nonPrincipal = profitPortion + advancePortion;
+                if(principalReturn > Math.max(0, collect - nonPrincipal) && nonPrincipal > 0) {
+                    principalReturn = Math.max(0, collect - nonPrincipal);
+                }
+
+                rawHistory.push({
+                    date: r.payDate || '',
+                    seq: parseEntrySequence(r, seqCounter++),
+                    desc: 'কিস্তি আদায় (' + (r.memberName || r.memberId) + ' - ' + (r.installNo || 'কিস্তি') + ' | আসল: ' + fmtTk(principalReturn) + ', লাভ: ' + fmtTk(profitPortion) + (advancePortion > 0 ? ', অগ্রিম: ' + fmtTk(advancePortion) : '') + ')',
+                    type: 'IN',
+                    amount: collect,
+                    cashInAdd: collect,
+                    cashOutAdd: 0,
+                    cashInHandDelta: principalReturn,
+                    loanOutDelta: -collect,
+                    totalProfitDelta: profitPortion,
+                    currentProfitDelta: profitPortion
+                });
+            });
+
+            manualTrans.forEach((m) => {
+                let isAdmission = (m.category && m.category.includes('ভর্তি')) || (m.note && m.note.includes('ভর্তি'));
+                if(!isAdmission) {
+                    let amt = toNum(m.amount);
+                    if(amt <= 0) return;
+                    if(m.type === 'IN') {
+                        let isProf = (m.category === 'অন্যান্য আয়');
+                        rawHistory.push({
+                            date: m.date || '',
+                            seq: parseEntrySequence(m, seqCounter++),
+                            desc: m.category + (m.note ? ' (' + m.note + ')' : ''),
+                            type: 'IN',
+                            amount: amt,
+                            cashInAdd: amt,
+                            cashOutAdd: 0,
+                            cashInHandDelta: 0,
+                            loanOutDelta: 0,
+                            totalProfitDelta: isProf ? amt : 0,
+                            currentProfitDelta: isProf ? amt : 0
+                        });
+                    } else {
+                        rawHistory.push({
+                            date: m.date || '',
+                            seq: parseEntrySequence(m, seqCounter++),
+                            desc: m.category + (m.note ? ' (' + m.note + ')' : ''),
+                            type: 'OUT',
+                            amount: amt,
+                            cashInAdd: 0,
+                            cashOutAdd: amt,
+                            cashInHandDelta: 0,
+                            loanOutDelta: 0,
+                            totalProfitDelta: 0,
+                            currentProfitDelta: -amt
+                        });
+                    }
+                }
+            });
+
+            let finalCleanHistory = [];
+            let seenSignatures = new Set();
+            rawHistory.forEach(item => {
+                let sig = item.date + '|' + item.desc + '|' + item.type + '|' + item.amount;
+                if(!seenSignatures.has(sig)) {
+                    seenSignatures.add(sig);
+                    finalCleanHistory.push(item);
+                }
+            });
+
+            let totalIn = 0, totalOut = 0, cashInHand = 0, activeLoanOnField = 0, totalEarnedProfit = 0, currentAvailableProfit = 0;
+            finalCleanHistory.forEach(h => {
+                totalIn += h.cashInAdd;
+                totalOut += h.cashOutAdd;
+                cashInHand += h.cashInHandDelta;
+                activeLoanOnField += h.loanOutDelta;
+                totalEarnedProfit += h.totalProfitDelta;
+                currentAvailableProfit += h.currentProfitDelta;
+            });
+
+            if(cashInHand < 0) cashInHand = 0;
+            if(activeLoanOnField < 0) activeLoanOnField = 0;
+            if(totalEarnedProfit < 0) totalEarnedProfit = 0;
+            if(currentAvailableProfit < 0) currentAvailableProfit = 0;
+
+            latestAvailableProfitPool = currentAvailableProfit;
+
+            document.getElementById('boxTotalIn').innerText = fmtTk(totalIn);
+            document.getElementById('boxTotalOut').innerText = fmtTk(totalOut);
+            document.getElementById('boxCashInHand').innerText = fmtTk(cashInHand);
+            document.getElementById('boxLoanOut').innerText = fmtTk(activeLoanOnField);
+            document.getElementById('boxTotalProfit').innerText = fmtTk(totalEarnedProfit);
+            document.getElementById('boxCurrentProfit').innerText = fmtTk(currentAvailableProfit);
+
+            const tbody = document.getElementById('cashbookTableBody');
+            tbody.innerHTML = '';
+
+            if(finalCleanHistory.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="color:#777;">কোনো লেনদেন রেকর্ড পাওয়া যায়নি।</td></tr>`;
+            } else {
+                finalCleanHistory.sort((a,b) => {
+                    let dateDiff = new Date(b.date) - new Date(a.date);
+                    if(dateDiff !== 0) return dateDiff;
+                    return b.seq - a.seq;
+                });
+                finalCleanHistory.forEach(h => {
+                    let tr = document.createElement('tr');
+                    let badgeColor = h.type === 'IN' ? '#198754' : '#dc3545';
+                    let typeText = h.type === 'IN' ? 'জমা (+)' : 'খরচ/উত্তোলন (-)';
+                    tr.innerHTML = `
+                        <td>${h.date}</td>
+                        <td>${h.desc}</td>
+                        <td><span style="color:${badgeColor}; font-weight:bold;">${typeText}</span></td>
+                        <td style="font-weight:bold; color:${badgeColor};">${fmtTk(h.amount)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        function saveManualTrans(event) {
+            event.preventDefault();
+            let date = document.getElementById('transDate').value;
+            let type = document.getElementById('transType').value;
+            let category = document.getElementById('transCategory').value;
+            let amount = parseFloat(document.getElementById('transAmount').value) || 0;
+            let method = document.getElementById('transMethod').value;
+            let note = document.getElementById('transNote').value;
+
+            if(amount <= 0) { alert("দয়া করে সঠিক টাকার পরিমাণ দিন!"); return; }
+
+            if(category === 'সবার মাঝে সমানভাবে বন্টন' || category === 'সকল সদস্যর সঞ্চয় অনুযায়ী বন্টন') {
+                let ok = executeDistributionFromCategory(date, amount, category, note);
+                if(!ok) return;
+                document.getElementById('success-msg').innerText = '✅ "' + category + '" সফলভাবে সম্পন্ন ও অটো-সিঙ্ক হয়েছে!';
+                document.getElementById('success-msg').style.display = 'block';
+                document.getElementById('manualForm').reset();
+                document.getElementById('transDate').value = new Date().toISOString().split('T')[0];
+                loadCashBookData();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                setTimeout(() => { document.getElementById('success-msg').style.display = 'none'; }, 3000);
+                return;
+            }
+
+            if(!confirm("⚠️ কনফার্মেশন: আপনি কি এই লেনদেনটি ক্যাশবুকে যুক্ত করতে চান?")) return;
+
+            let manualTrans = JSON.parse(localStorage.getItem('oikko_manual_trans') || '[]');
+            manualTrans.push({ date: date, type: type, category: category, amount: amount, method: method, note: note, timestamp: Date.now() });
+            localStorage.setItem('oikko_manual_trans', JSON.stringify(manualTrans));
+
+            document.getElementById('success-msg').innerText = 'নতুন লেনদেন সফলভাবে ক্যাশবুকে যোগ হয়েছে!';
+            document.getElementById('success-msg').style.display = 'block';
+            document.getElementById('manualForm').reset();
+            document.getElementById('transDate').value = new Date().toISOString().split('T')[0];
+            loadCashBookData();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setTimeout(() => { document.getElementById('success-msg').style.display = 'none'; }, 3000);
+        }
+    </script>
+
+<script>
+(function(){
+  function n(v){var x=parseFloat(v);return isNaN(x)?0:x;}
+  function arr(k){try{var d=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(d)?d:[];}catch(e){return[];}}
+  function syncAcc(){
+    var total=0;
+    arr('oikko_savings').forEach(function(s){if(s&&(!s.status||String(s.status).indexOf('বাতিল')===-1))total+=n(s.amount||s.savingsAmount||s.depositAmount);});
+    arr('oikko_members').forEach(function(m){var id=m&&(m.memberId||m.id||m.rollNo||'');if(!id)return;try{var ac=JSON.parse(localStorage.getItem('oikko_member_actions_'+id)||'{}');total+=n(ac&&ac.reinvest);}catch(e){}});
+    var loans=arr('oikko_loans');
+    loans.forEach(function(l){if(l)total-=(n(l.purchasePrice)||n(l.loanAmount)||n(l.principalAmount)||n(l.amount));});
+    arr('oikko_repayments').forEach(function(r){if(!r)return;var c=n(r.collectAmount)||n(r.amount)||n(r.installmentAmount);if(c>0&&r.principalPart!==undefined&&r.principalPart!==null&&r.principalPart!=='')total+=Math.max(0,n(r.principalPart));});
+    total=total<0?0:Math.round((total+Number.EPSILON)*100)/100;
+    localStorage.setItem('oikko_synced_cash_in_hand',String(total));
+  }
+  setInterval(syncAcc,1000);window.addEventListener('load',syncAcc);window.addEventListener('storage',syncAcc);syncAcc();
+})();
+</script>
+<script>
+(function(){
+  var bn = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+  function num(v){
+    if(v===null||v===undefined)return 0;
+    var t=String(v).replace(/[০-৯]/g,function(d){return bn[d];}).replace(/[^0-9.-]/g,'');
+    var x=parseFloat(t);
+    return isNaN(x)?0:x;
+  }
+  function arr(k){
+    try{var d=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(d)?d:[];}catch(e){return[];}
+  }
+  function syncAccountingCash(){
+    var savList=arr('oikko_savings');
+    var loanList=arr('oikko_loans');
+    var repList=arr('oikko_repayments');
+
+    var totalCashIn = 0;
+    var advanceFromLoans = 0;
+
+    savList.forEach(function(s){
+      if(!s)return;
+      if(s.status && String(s.status).indexOf('বাতিল')!==-1)return;
+      var amt=num(s.amount || s.savingsAmount || s.depositAmount);
+      if(String(s.type||'').indexOf('অগ্রিম')!==-1 || String(s.note||'').indexOf('অগ্রিম')!==-1){
+        advanceFromLoans += amt;
+        return;
+      }
+      totalCashIn += amt;
+    });
+
+    arr('oikko_members').forEach(function(m){
+      var id=m && (m.memberId || m.id || m.rollNo || '');
+      if(!id)return;
+      try{
+        var ac=JSON.parse(localStorage.getItem('oikko_member_actions_'+id)||'{}');
+        totalCashIn += num(ac && ac.reinvest);
+      }catch(e){}
+    });
+
+    var loanOut = 0;
+    loanList.forEach(function(l){
+      if(!l)return;
+      loanOut += num(l.purchasePrice || l.loanAmount || l.principalAmount || l.amount);
+      advanceFromLoans += num(l.advanceSavings);
+    });
+
+    var principalRepaid = 0;
+    repList.forEach(function(r){
+      if(!r)return;
+      var c=num(r.collectAmount || r.amount || r.installmentAmount);
+      if(c>0 && r.principalPart!==undefined && r.principalPart!==null && r.principalPart!==''){
+        principalRepaid += Math.max(0, num(r.principalPart));
+      }
+    });
+
+    var cashInHand = Math.max(0, Math.round(((totalCashIn + principalRepaid - loanOut) + Number.EPSILON)*100)/100);
+    localStorage.setItem('oikko_synced_cash_in_hand', String(cashInHand));
+    localStorage.setItem('oikko_total_cash_in_display', String(Math.round((totalCashIn + principalRepaid + advanceFromLoans)*100)/100));
+  }
+  setInterval(syncAccountingCash, 1000);
+  window.addEventListener('load', syncAccountingCash);
+  window.addEventListener('storage', syncAccountingCash);
+  syncAccountingCash();
+})();
+</script>
+<script>
+(function(){
+  var bn = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+  function num(v){
+    if(v===null||v===undefined)return 0;
+    var t=String(v).replace(/[০-৯]/g,function(d){return bn[d];}).replace(/[^0-9.-]/g,'');
+    var x=parseFloat(t);
+    return isNaN(x)?0:x;
+  }
+  function arr(k){
+    try{var d=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(d)?d:[];}catch(e){return[];}
+  }
+  function dedupAdmissionAndPassbook(){
+    var sav = arr('oikko_savings');
+    var seenAdm = {}, cleanSav = [];
+    sav.forEach(function(item){
+      if(!item)return;
+      var tp = String(item.type || item.category || item.note || '');
+      var mid = String(item.memberId || item.id || '').trim();
+      var amt = num(item.amount || item.savingsAmount || item.depositAmount);
+      if(tp.indexOf('ভর্তি')!==-1){
+        var k = 'adm_' + mid + '_' + amt;
+        if(mid && seenAdm[k]) return;
+        if(mid) seenAdm[k] = true;
+      }
+      cleanSav.push(item);
+    });
+    if(cleanSav.length !== sav.length){
+      localStorage.setItem('oikko_savings', JSON.stringify(cleanSav));
+    }
+
+    var pbs = arr('oikko_passbooks');
+    var seenPb = {}, cleanPb = [];
+    pbs.forEach(function(pb){
+      if(!pb)return;
+      var m = (pb && pb.member) || pb || {};
+      var pid = String(m.memberId || m.id || m.rollNo || pb.memberId || '').trim();
+      var pname = String(m.fullName || m.name || m.memberName || '').trim().toLowerCase();
+      var key = pid || pname;
+      if(key && seenPb[key]) return;
+      if(key) seenPb[key] = true;
+      cleanPb.push(pb);
+    });
+    if(cleanPb.length !== pbs.length){
+      localStorage.setItem('oikko_passbooks', JSON.stringify(cleanPb));
+    }
+  }
+  dedupAdmissionAndPassbook();
+  setInterval(dedupAdmissionAndPassbook, 1200);
+})();
+</script>
+
+
+
+
+</body>
+</html>

@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - ডিজিটাল সদস্য পাসবুক</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4fbf7; position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+        .watermark { position: fixed; top: 55%; left: 50%; transform: translate(-50%, -50%); width: 70%; max-width: 400px; opacity: 0.25; z-index: -1; pointer-events: none; }
+        .header-container { position: relative; width: 100%; text-align: center; background: linear-gradient(135deg, #093820, #0f5132, #198754, #157347); color: white; padding: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border-bottom: 4px solid #062615; box-sizing: border-box; }
+        .header-title { margin: 0 0 2px 0; font-size: 16px; font-weight: 800; }
+        .header-main { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; }
+        .left-info, .right-info { font-size: 9px; font-weight: bold; }
+        .center-logo { height: 65px; width: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.12); padding: 2px; }
+        .header-address { font-size: 10px; font-weight: 600; opacity: 0.95; }
+        .main-container { width: 96%; max-width: 720px; margin: 12px auto; padding: 12px; background: rgba(255, 255, 255, 0.98); border-radius: 12px; border: 2px solid #198754; box-shadow: 0 4px 15px rgba(25, 135, 84, 0.15); box-sizing: border-box; }
+        .back-btn { display: inline-block; background: #6c757d; color: white; padding: 5px 10px; border-radius: 5px; text-decoration: none; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+        .select-box-section { background: #e9f7ef; border: 1.5px solid #198754; border-radius: 8px; padding: 10px; margin-bottom: 12px; text-align: center; }
+        .select-box-section label { display: block; font-size: 12px; font-weight: bold; color: #0f5132; margin-bottom: 5px; }
+        .select-box-section select { width: 100%; padding: 8px; border: 1px solid #198754; border-radius: 5px; font-size: 13px; font-weight: bold; background: #fff; }
+        .profile-card { background: linear-gradient(135deg, #0f5132, #198754); color: white; border-radius: 10px; padding: 12px; text-align: center; margin-bottom: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.15); display: none; }
+        .profile-card h3 { margin: 0 0 3px 0; font-size: 16px; }
+        .profile-card p { margin: 2px 0; font-size: 11.5px; opacity: 0.95; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; display: none; }
+        .stat-card { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 8px; text-align: center; }
+        .stat-card h4 { margin: 0 0 3px 0; font-size: 10.5px; color: #555; }
+        .stat-card .amount { font-size: 13px; font-weight: bold; color: #0f5132; }
+        .loan-details-box { background: #fff8e1; border: 1.5px solid #ffecb3; border-radius: 8px; padding: 10px; margin-bottom: 10px; display: none; }
+        .loan-details-box h3 { color: #856404; font-size: 12.5px; margin: 0 0 8px 0; border-bottom: 1px dashed #ffeeba; padding-bottom: 3px; }
+        .admin-controls { background: #fff3cd; border: 1px solid #ffeeba; border-radius: 8px; padding: 10px; margin-bottom: 10px; display: none; }
+        .admin-controls h4 { margin: 0 0 6px 0; font-size: 12px; color: #856404; border-bottom: 1px dashed #ffeeba; padding-bottom: 3px; }
+        .admin-btn { background: #ffc107; color: #000; border: none; padding: 6px 10px; font-size: 11px; font-weight: bold; border-radius: 4px; cursor: pointer; margin: 2px; }
+        .admin-btn.danger { background: #dc3545; color: white; }
+        .admin-btn.success { background: #198754; color: white; }
+        .compact-section { background: #f9fdfb; border: 1px solid #c3e6cb; border-radius: 8px; padding: 10px; margin-bottom: 10px; display: none; }
+        .compact-section h3 { color: #198754; font-size: 12.5px; margin: 0 0 8px 0; border-bottom: 1px dashed #b7e4c7; padding-bottom: 3px; }
+        .passbook-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+        .passbook-table th, .passbook-table td { border: 1px solid #c3e6cb; padding: 5px; text-align: center; }
+        .passbook-table th { background: #e9f7ef; color: #0f5132; }
+    </style>
+</head>
+<body>
+    <img src="logo.png" alt="Watermark Logo" class="watermark">
+    <div class="header-container">
+        <h1 class="header-title">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h1>
+        <div class="header-main">
+            <div class="left-info">“একসাথে সঞ্চয়,<br>একসাথে উন্নয়ন”</div>
+            <img src="logo.png" alt="Logo" class="center-logo">
+            <div class="right-info">প্রতিষ্ঠা: ০২/১০/২০২৬</div>
+        </div>
+        <div class="header-address">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+    </div>
+
+    <div class="main-container">
+        <a href="index.html" class="back-btn">← ড্যাশবোর্ডে ফিরে যান</a>
+        
+        <div class="select-box-section">
+            <label>🔍 ডিজিটাল পাসবুক দেখতে সদস্য সিলেক্ট করুন</label>
+            <select id="globalMemberSelect" onchange="loadSelectedMemberPassbook()">
+                <option value="">-- সকল সদস্যের তালিকা থেকে একজন সদস্য সিলেক্ট করুন --</option>
+            </select>
+        </div>
+
+        <div class="profile-card" id="profileCard">
+            <h3 id="pName">--</h3>
+            <p>আইডি: <span id="pId">--</span> | মোবাইল: <span id="pMobile">--</span></p>
+            <p style="background: rgba(255,255,255,0.2); display: inline-block; padding: 2px 8px; border-radius: 4px; margin-top: 4px; font-weight: bold;">
+                📅 সদস্য ভর্তির তারিখ: <span id="pAdmDate">--</span> | জন্ম তারিখ: <span id="pDob">--</span> | স্ট্যাটাস: <span id="pStatus" style="color: #ffeb3b;">সক্রিয়</span>
+            </p>
+        </div>
+
+        <div class="stats-grid" id="statsGridContainer">
+            <div class="stat-card">
+                <h4>১. মোট সাপ্তাহিক সঞ্চয় জমা</h4>
+                <div class="amount" id="boxSavings">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>২. বর্তমান সঞ্চয় ব্যালেন্স</h4>
+                <div class="amount" id="boxBalance" style="color: #198754;">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৩. অর্জিত লভ্যাংশ / প্রফিট ফান্ড</h4>
+                <div class="amount" id="boxProfit">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৪. রি-ইনভেস্টকৃত প্রফিট</h4>
+                <div class="amount" id="boxReinvest">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৫. মোট উত্তোলিত টাকা (Withdraw)</h4>
+                <div class="amount" id="boxWithdraw">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৬. বকেয়া সাপ্তাহিক সঞ্চয়</h4>
+                <div class="amount" id="boxDue" style="color: #dc3545;">০ সপ্তাহ (৳০)</div>
+            </div>
+        </div>
+
+        <div class="loan-details-box" id="loanDetailsContainer">
+            <h3>📉 ঋণ ও বিনিয়োগের বিস্তারিত হিসাব</h3>
+            <div style="font-size: 11.5px; line-height: 1.6;" id="loanDetailsContent"></div>
+        </div>
+
+        <div class="admin-controls" id="adminControlsContainer">
+            <h4>⚙️ অ্যাডমিন কন্ট্রোল প্যানেল (কনফার্মেশন সহ)</h4>
+            <button class="admin-btn success" onclick="payLoanFromProfit()">💳 প্রফিট ফান্ড থেকে কিস্তি পরিশোধ</button>
+            <button class="admin-btn success" onclick="reinvestProfit()">📈 প্রফিট রি-ইনভেস্ট করুন</button>
+            <button class="admin-btn" onclick="withdrawProfit()">💵 প্রফিট উত্তোলন (Withdraw)</button>
+            <button class="admin-btn" onclick="toggleAccountStatus()">🔒 অ্যাকাউন্ট স্ট্যাটাস (বন্ধ/চালু)</button>
+            <button class="admin-btn danger" onclick="deleteMemberData()">🗑️ সদস্য ডিলিট করুন</button>
+            <button class="admin-btn" style="background:#17a2b8; color:white;" onclick="sharePassbookLink()">🔗 শেয়ার লিংক</button>
+        </div>
+
+        <div class="compact-section" id="historySectionContainer">
+            <h3>📜 সাপ্তাহিক সঞ্চয় ও লেনদেন পাসবুক হিস্ট্রি (তারিখ সহ)</h3>
+            <table class="passbook-table">
+                <thead>
+                    <tr>
+                        <th>তারিখ</th>
+                        <th>বিবরণ / সপ্তাহ</th>
+                        <th>পরিমাণ</th>
+                        <th>মাধ্যম / ক্যাটাগরি</th>
+                    </tr>
+                </thead>
+                <tbody id="passbookTableBody">
+                    <tr><td colspan="4" style="color:#777;">কোনো লেনদেন রেকর্ড নেই।</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="loan-details-box" id="loanHistoryContainer" style="display:none; background:#e8f8f0; border-color:#28a745;">
+            <h3 style="color:#0f5132; border-color:#b7e4c7;">📅 ঋণ ও কিস্তি পরিশোধের তারিখভিত্তিক হিস্ট্রি</h3>
+            <table class="passbook-table">
+                <thead>
+                    <tr>
+                        <th>তারিখ</th>
+                        <th>কিস্তি / সপ্তাহ</th>
+                        <th>পরিমাণ</th>
+                        <th>মাধ্যম</th>
+                    </tr>
+                </thead>
+                <tbody id="loanHistoryTableBody">
+                    <tr><td colspan="4" style="color:#777;">কোনো কিস্তি পরিশোধের রেকর্ড নেই।</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+        let currentMemberId = "";
+        let currentMember = null;
+        let availableProfit = 0;
+
+        window.onload = function() {
+            let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            const select = document.getElementById('globalMemberSelect');
+            members.forEach(m => {
+                let opt = document.createElement('option');
+                opt.value = m.memberId;
+                opt.innerText = m.fullName + ' (আইডি: ' + m.memberId + ')';
+                select.appendChild(opt);
+            });
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const idParam = urlParams.get('id');
+            if(idParam) {
+                select.value = idParam;
+                loadSelectedMemberPassbook();
+            }
+        };
+
+        function loadSelectedMemberPassbook() {
+            let memberId = document.getElementById('globalMemberSelect').value;
+            if(!memberId) {
+                document.getElementById('profileCard').style.display = 'none';
+                document.getElementById('statsGridContainer').style.display = 'none';
+                document.getElementById('loanDetailsContainer').style.display = 'none';
+                document.getElementById('loanHistoryContainer').style.display = 'none';
+                document.getElementById('adminControlsContainer').style.display = 'none';
+                document.getElementById('historySectionContainer').style.display = 'none';
+                return;
+            }
+
+            let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+            currentMember = members.find(m => m.memberId === memberId);
+            currentMemberId = memberId;
+
+            if(currentMember) {
+                document.getElementById('profileCard').style.display = 'block';
+                document.getElementById('statsGridContainer').style.display = 'grid';
+                document.getElementById('loanDetailsContainer').style.display = 'block';
+                document.getElementById('adminControlsContainer').style.display = 'block';
+                document.getElementById('historySectionContainer').style.display = 'block';
+
+                document.getElementById('pName').innerText = currentMember.fullName;
+                document.getElementById('pId').innerText = currentMember.memberId;
+                document.getElementById('pMobile').innerText = currentMember.mobile;
+                document.getElementById('pAdmDate').innerText = currentMember.admissionDate || '০২-১০-২০২৬';
+                document.getElementById('pDob').innerText = currentMember.dob || currentMember.birthRegNo || 'প্রযোজ্য নয়';
+                document.getElementById('pStatus').innerText = currentMember.status || 'সক্রিয়';
+
+                let savingsList = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
+                let memberSavings = savingsList.filter(s =>
+                    (s.memberId === currentMember.memberId || (s.memberName && s.memberName === currentMember.fullName)) &&
+                    (!s.status || !s.status.includes('বাতিল'))
+                );
+
+                let totalSav = 0;
+                const tbody = document.getElementById('passbookTableBody');
+                tbody.innerHTML = '';
+
+                let combinedHistory = [];
+                memberSavings.forEach(s => {
+                    let amt = parseFloat(s.amount) || 0;
+                    totalSav += amt;
+                    combinedHistory.push({
+                        date: s.depositDate || 'তারিখ নেই',
+                        desc: s.weekName || 'সঞ্চয় জমা',
+                        amount: '৳' + amt.toLocaleString(),
+                        category: s.collector || s.payMethod || 'ক্যাশিয়ার'
+                    });
+                });
+
+                let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
+                let memberLogs = passbookLogs.filter(l => l.memberId === currentMember.memberId);
+                memberLogs.forEach(l => {
+                    let logAmt = parseFloat(l.amount) || 0;
+                    combinedHistory.push({
+                        date: l.date || 'তারিখ নেই',
+                        desc: l.desc || 'লেনদেন',
+                        amount: '৳' + logAmt.toLocaleString(),
+                        category: l.category || 'পাসবুক'
+                    });
+                });
+
+                if(combinedHistory.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" style="color:#777;">কোনো লেনদেন রেকর্ড পাওয়া যায়নি।</td></tr>`;
+                } else {
+                    combinedHistory.sort((a,b) => new Date(b.date) - new Date(a.date));
+                    combinedHistory.forEach(h => {
+                        let tr = document.createElement('tr');
+                        tr.innerHTML = `<td>${h.date}</td><td>${h.desc}</td><td style="font-weight:bold; color:#198754;">${h.amount}</td><td>${h.category}</td>`;
+                        tbody.appendChild(tr);
+                    });
+                }
+
+                let repayments = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
+                let memberRepays = repayments.filter(r => r.memberId === currentMember.memberId || (r.memberName && r.memberName === currentMember.fullName));
+                let accumulatedAdvanceReturn = 0;
+                memberRepays.forEach(r => {
+                    accumulatedAdvanceReturn += parseFloat(r.advancePart) || 0;
+                });
+
+                let customActions = JSON.parse(localStorage.getItem('oikko_member_actions_' + currentMemberId) || '{"reinvest":0, "withdraw":0, "paidFromProfit":0}');
+                let reinvestAmt = parseFloat(customActions.reinvest) || 0;
+                let withdrawAmt = parseFloat(customActions.withdraw) || 0;
+                let paidFromProfitAmt = parseFloat(customActions.paidFromProfit) || 0;
+
+                availableProfit = Math.round(accumulatedAdvanceReturn - reinvestAmt - withdrawAmt - paidFromProfitAmt);
+                if(availableProfit < 0) availableProfit = 0;
+
+                let currentSavingsBalance = totalSav + reinvestAmt;
+
+                let admDate = new Date(currentMember.admissionDate || '2026-10-02');
+                let today = new Date();
+                let diffWeeks = Math.floor((today - admDate) / (1000 * 60 * 60 * 24 * 7)) + 1;
+                if(diffWeeks < 0) diffWeeks = 0;
+                let paidWeeks = memberSavings.length;
+                let dueWeeks = diffWeeks - paidWeeks;
+                if(dueWeeks < 0) dueWeeks = 0;
+                let weeklyRate = (parseFloat(currentMember.shareCount) || 1) * 50;
+                let dueAmount = dueWeeks * weeklyRate;
+
+                document.getElementById('boxSavings').innerText = '৳' + totalSav.toLocaleString();
+                document.getElementById('boxBalance').innerText = '৳' + currentSavingsBalance.toLocaleString();
+                document.getElementById('boxProfit').innerText = '৳' + availableProfit.toLocaleString();
+                document.getElementById('boxReinvest').innerText = '৳' + reinvestAmt.toLocaleString();
+                document.getElementById('boxWithdraw').innerText = '৳' + withdrawAmt.toLocaleString();
+                document.getElementById('boxDue').innerText = dueWeeks + ' সপ্তাহ (৳' + dueAmount.toLocaleString() + ')';
+
+                let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+                let memberLoan = loansList.find(l => l.memberId === currentMember.memberId || (l.memberName && l.memberName === currentMember.fullName));
+                let loanContainer = document.getElementById('loanDetailsContent');
+                let loanHistoryContainer = document.getElementById('loanHistoryContainer');
+                let loanHistoryTableBody = document.getElementById('loanHistoryTableBody');
+
+                if(!memberLoan) {
+                    loanContainer.innerHTML = `<b>স্ট্যাটাস:</b> এই সদস্যের নামে বর্তমানে কোনো ঋণ বা বিনিয়োগ নেওয়া নেই।`;
+                    loanHistoryContainer.style.display = 'none';
+                } else {
+                    let paidTotal = 0;
+                    memberRepays.forEach(r => { paidTotal += parseFloat(r.collectAmount) || 0; });
+
+                    let totalRec = parseFloat(memberLoan.totalReceivable) || parseFloat(memberLoan.loanAmount) || 0;
+                    let remainingDue = totalRec - paidTotal;
+                    if(remainingDue < 0) remainingDue = 0;
+                    let totalWeeks = parseInt(memberLoan.totalWeeks) || 24;
+                    let weeklyInst = totalWeeks > 0 ? Math.ceil(totalRec / totalWeeks) : 0;
+                    let paidInstallmentsCount = memberRepays.length;
+                    let remainingInstallmentsCount = totalWeeks - paidInstallmentsCount;
+                    if(remainingInstallmentsCount < 0) remainingInstallmentsCount = 0;
+
+                    loanContainer.innerHTML = `
+                        <b>ঋণ আইডি:</b> ${memberLoan.loanId} | <b>পণ্য:</b> ${memberLoan.productName || 'বিনিয়োগ'}<br>
+                        <b>ঋণ গ্রহণের তারিখ:</b> ${memberLoan.disburseDate || 'প্রযোজ্য নয়'}<br>
+                        <b>মোট ঋণ / পাওনা:</b> ৳${totalRec.toLocaleString()}<br>
+                        <b>প্রতি সপ্তাহের কিস্তি:</b> ৳${weeklyInst.toLocaleString()}<br>
+                        <b>পরিশোধিত কিস্তি সংখ্যা:</b> ${paidInstallmentsCount}টি (মোট পরিশোধ: ৳${paidTotal.toLocaleString()})<br>
+                        <b>বাকি কিস্তি সংখ্যা:</b> ${remainingInstallmentsCount}টি<br>
+                        <b>বর্তমানে পরিশোধ করতে হবে (বকেয়া):</b> <span style="color:#d9534f; font-weight:bold;">৳${remainingDue.toLocaleString()}</span>
+                    `;
+
+                    loanHistoryContainer.style.display = 'block';
+                    loanHistoryTableBody.innerHTML = '';
+
+                    if(memberRepays.length === 0) {
+                        loanHistoryTableBody.innerHTML = `<tr><td colspan="4" style="color:#777;">এখনো কোনো কিস্তি পরিশোধ করা হয়নি।</td></tr>`;
+                    } else {
+                        memberRepays.forEach(r => {
+                            let tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td>${r.payDate || 'তারিখ নেই'}</td>
+                                <td><b>${r.installNo || 'কিস্তি'}</b></td>
+                                <td style="color:#198754; font-weight:bold;">৳${parseFloat(r.collectAmount || 0).toLocaleString()}</td>
+                                <td>${r.payMethod || 'নগদ'}</td>
+                            `;
+                            loanHistoryTableBody.appendChild(tr);
+                        });
+                    }
+                }
+            }
+        }
+
+        function payLoanFromProfit() {
+            if(!currentMember) return;
+            let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
+            let memberLoan = loansList.find(l => l.memberId === currentMember.memberId || (l.memberName && l.memberName === currentMember.fullName));
+
+            if(!memberLoan) {
+                alert("⚠️ এই সদস্যের কোনো সক্রিয় ঋণ নেই, তাই কিস্তি পরিশোধের প্রয়োজন নেই!");
+                return;
+            }
+
+            let totalWeeks = parseInt(memberLoan.totalWeeks) || 24;
+            let totalRec = parseFloat(memberLoan.totalReceivable) || parseFloat(memberLoan.loanAmount) || 0;
+            let weeklyInst = Math.ceil(totalRec / totalWeeks);
+
+            if(availableProfit < weeklyInst) {
+                alert("⚠️ পর্যাপ্ত প্রফিট বা ফান্ড নেই! কিস্তি পরিশোধের জন্য অন্তত ৳" + weeklyInst + " প্রয়োজন (বর্তমান প্রফিট ফান্ড: ৳" + availableProfit + ")");
+                return;
+            }
+
+            if(confirm("⚠️ কনফার্মেশন: আপনি কি নিশ্চিতভাবে সদস্যের প্রফিট ফান্ড থেকে ৳" + weeklyInst + " কিস্তি পরিশোধ করতে চান?")) {
+                let repayments = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
+                let memberRepays = repayments.filter(r => r.loanId === memberLoan.loanId);
+                let nextInstallmentNo = memberRepays.length + 1;
+                let todayStr = new Date().toISOString().split('T')[0];
+
+                repayments.push({
+                    loanId: memberLoan.loanId,
+                    memberId: currentMember.memberId,
+                    memberName: currentMember.fullName,
+                    collectAmount: weeklyInst,
+                    profitPart: 0,
+                    advancePart: 0,
+                    installNo: 'সপ্তাহ - ' + nextInstallmentNo,
+                    payDate: todayStr,
+                    payMethod: 'প্রফিট ফান্ড',
+                    sourceModule: 'পাসবুক প্রফিট পেমেন্ট'
+                });
+                localStorage.setItem('oikko_repayments', JSON.stringify(repayments));
+
+                let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
+                passbookLogs.push({
+                    memberId: currentMember.memberId,
+                    date: todayStr,
+                    desc: 'প্রফিট থেকে কিস্তি পরিশোধ (সপ্তাহ - ' + nextInstallmentNo + ')',
+                    amount: weeklyInst,
+                    category: 'কিস্তি পরিশোধ'
+                });
+                localStorage.setItem('oikko_passbook_logs', JSON.stringify(passbookLogs));
+
+                let customActions = JSON.parse(localStorage.getItem('oikko_member_actions_' + currentMemberId) || '{"reinvest":0, "withdraw":0, "paidFromProfit":0}');
+                customActions.paidFromProfit = (parseFloat(customActions.paidFromProfit) || 0) + weeklyInst;
+                localStorage.setItem('oikko_member_actions_' + currentMemberId, JSON.stringify(customActions));
+
+                alert("✅ সফলভাবে প্রফিট ফান্ড থেকে এক সপ্তাহের কিস্তি পরিশোধ করা হয়েছে!");
+                loadSelectedMemberPassbook();
+            }
+        }
+
+        function reinvestProfit() {
+            if(!currentMember || availableProfit <= 0) {
+                alert("⚠️ রি-ইনভেস্ট করার মতো পর্যাপ্ত প্রফিট বা ফান্ড নেই!");
+                return;
+            }
+            if(confirm("⚠️ কনফার্মেশন: আপনি কি নিশ্চিতভাবে ৳" + availableProfit + " প্রফিট রি-ইনভেস্ট করে আসল সঞ্চয়ের সাথে যুক্ত করতে চান?")) {
+                let todayStr = new Date().toISOString().split('T')[0];
+                let customActions = JSON.parse(localStorage.getItem('oikko_member_actions_' + currentMemberId) || '{"reinvest":0, "withdraw":0, "paidFromProfit":0}');
+                customActions.reinvest = (parseFloat(customActions.reinvest) || 0) + availableProfit;
+                localStorage.setItem('oikko_member_actions_' + currentMemberId, JSON.stringify(customActions));
+
+                let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
+                passbookLogs.push({
+                    memberId: currentMember.memberId,
+                    date: todayStr,
+                    desc: 'প্রফিট রি-ইনভেস্ট',
+                    amount: availableProfit,
+                    category: 'রি-ইনভেস্ট'
+                });
+                localStorage.setItem('oikko_passbook_logs', JSON.stringify(passbookLogs));
+
+                alert("✅ সফলভাবে প্রফিট রি-ইনভেস্ট করা হয়েছে!");
+                loadSelectedMemberPassbook();
+            }
+        }
+
+        function withdrawProfit() {
+            if(!currentMember || availableProfit <= 0) {
+                alert("⚠️ উত্তোলনের জন্য পর্যাপ্ত প্রফিট ফান্ড নেই!");
+                return;
+            }
+            let amt = parseFloat(prompt("উত্তোলন করার পরিমাণ লিখুন:"));
+            if(isNaN(amt) || amt <= 0) return;
+
+            if(amt > availableProfit) {
+                alert("⚠️ ত্রুটি: আপনার ফান্ডে পর্যাপ্ত টাকা নেই!");
+                return;
+            }
+
+            if(confirm("⚠️ কনফার্মেশন: আপনি কি ৳" + amt + " প্রফিট ফান্ড থেকে উত্তোলন করতে চান?")) {
+                let todayStr = new Date().toISOString().split('T')[0];
+                let customActions = JSON.parse(localStorage.getItem('oikko_member_actions_' + currentMemberId) || '{"reinvest":0, "withdraw":0, "paidFromProfit":0}');
+                customActions.withdraw = (parseFloat(customActions.withdraw) || 0) + amt;
+                localStorage.setItem('oikko_member_actions_' + currentMemberId, JSON.stringify(customActions));
+
+                let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
+                passbookLogs.push({
+                    memberId: currentMember.memberId,
+                    date: todayStr,
+                    desc: 'প্রফিট উত্তোলন (Withdraw)',
+                    amount: amt,
+                    category: 'উত্তোলন'
+                });
+                localStorage.setItem('oikko_passbook_logs', JSON.stringify(passbookLogs));
+
+                alert("✅ সফলভাবে প্রফিট উত্তোলন করা হয়েছে!");
+                loadSelectedMemberPassbook();
+            }
+        }
+
+        function toggleAccountStatus() {
+            if(!currentMember) return;
+            let newStatus = currentMember.status === 'সাময়িক বন্ধ' ? 'সক্রিয়' : 'সাময়িক বন্ধ';
+            if(confirm("⚠️ কনফার্মেশন: আপনি কি এই সদস্যের অ্যাকাউন্ট স্ট্যাটাস পরিবর্তন করে '" + newStatus + "' করতে চান?")) {
+                let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+                let mIndex = members.findIndex(m => m.memberId === currentMemberId);
+                if(mIndex !== -1) {
+                    members[mIndex].status = newStatus;
+                    localStorage.setItem('oikko_members', JSON.stringify(members));
+                    alert("অ্যাকাউন্ট স্ট্যাটাস আপডেট করা হয়েছে!");
+                    loadSelectedMemberPassbook();
+                }
+            }
+        }
+
+        function deleteMemberData() {
+            if(!currentMember) return;
+            if(confirm("⚠️ চূড়ান্ত সতর্কতা: আপনি কি নিশ্চিতভাবে এই সদস্যকে সিস্টেম থেকে স্থায়ীভাবে ডিলিট করতে চান?")) {
+                let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
+                members = members.filter(m => m.memberId !== currentMemberId);
+                localStorage.setItem('oikko_members', JSON.stringify(members));
+                alert("সদস্য সফলভাবে মুছে ফেলা হয়েছে।");
+                location.reload();
+            }
+        }
+
+        function sharePassbookLink() {
+            if(!currentMember) return;
+            navigator.clipboard.writeText(window.location.origin + window.location.pathname + '?id=' + currentMemberId);
+            alert("🔗 সদস্যের ডিজিটাল পাসবুক লিংক কপি করা হয়েছে!");
+        }
+    </script>
+</body>
+</html>

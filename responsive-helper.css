@@ -1,0 +1,22 @@
+/* রেসপন্সিভ প্রফেশনাল লেআউট হেল্পার */
+@media screen and (min-width: 768px) {
+    .main-container, .dashboard-container {
+        max-width: 900px !important;
+        padding: 25px !important;
+    }
+    .header-container {
+        padding: 15px !important;
+    }
+    .header-title {
+        font-size: 22px !important;
+    }
+    .modules-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 15px !important;
+    }
+    .module-card {
+        font-size: 15px !important;
+        padding: 15px 20px !important;
+    }
+}
