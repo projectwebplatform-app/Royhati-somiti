@@ -207,5 +207,43 @@
             setTimeout(() => { document.getElementById('success-msg').style.display = 'none'; }, 3000);
         }
     </script>
+
+<script>
+(function(){
+  function getShares(m){
+    if(!m) return 1;
+    var raw = m.shares ?? m.shareCount ?? m.totalShares ?? m.numShares ?? m.share ?? 1;
+    var n = parseInt(String(raw).replace(/[^0-9]/g, ""), 10);
+    return (isFinite(n) && n > 0) ? n : 1;
+  }
+  function lockBulkShareAmounts(){
+    var tbody = document.getElementById("bulkMembersBody");
+    if(!tbody) return;
+    var members = [];
+    try{ members = JSON.parse(localStorage.getItem("oikko_members") || "[]") || []; }catch(e){}
+    tbody.querySelectorAll("tr").forEach(function(tr){
+      var inp = tr.querySelector('input[type="number"]');
+      if(!inp) return;
+      var txt = (tr.textContent || "").toLowerCase();
+      var m = members.find(function(x){
+        if(!x) return false;
+        var keys = [x.rollNo, x.memberId, x.id, x.fullName, x.name].filter(Boolean);
+        return keys.some(function(k){ return txt.indexOf(String(k).toLowerCase()) !== -1; });
+      });
+      var due = getShares(m) * 50;
+      if(String(inp.value) !== String(due)) inp.value = due;
+      inp.readOnly = true;
+      inp.setAttribute("readonly", "readonly");
+      inp.style.backgroundColor = "#e9ecef";
+      inp.style.pointerEvents = "none";
+    });
+  }
+  window.addEventListener("load", function(){
+    lockBulkShareAmounts();
+    setInterval(lockBulkShareAmounts, 800);
+  });
+})();
+</script>
+
 </body>
 </html>

@@ -242,5 +242,42 @@
             });
         }
     </script>
+
+<script>
+(function(){
+  function getMemberShares(m){
+    if(!m) return 1;
+    var raw = m.shares ?? m.shareCount ?? m.totalShares ?? m.numShares ?? m.share ?? 1;
+    var n = parseInt(String(raw).replace(/[^0-9]/g, ""), 10);
+    return (isFinite(n) && n > 0) ? n : 1;
+  }
+  function applyShareSavingsLock(){
+    var sel = document.getElementById("memberSelect");
+    var amt = document.getElementById("depositAmount");
+    if(!sel || !amt) return;
+    var members = [];
+    try{ members = JSON.parse(localStorage.getItem("oikko_members") || "[]") || []; }catch(e){}
+    var val = String(sel.value || "");
+    var m = members.find(function(x){
+      if(!x) return false;
+      return String(x.id || "") === val || String(x.memberId || "") === val || String(x.rollNo || "") === val || String(x.fullName || x.name || "") === val;
+    });
+    var shares = getMemberShares(m);
+    amt.value = shares * 50;
+    amt.readOnly = true;
+    amt.setAttribute("readonly", "readonly");
+    amt.style.backgroundColor = "#e9ecef";
+    amt.style.pointerEvents = "none";
+  }
+  document.addEventListener("change", function(e){
+    if(e.target && e.target.id === "memberSelect") setTimeout(applyShareSavingsLock, 30);
+  }, true);
+  window.addEventListener("load", function(){
+    applyShareSavingsLock();
+    setInterval(applyShareSavingsLock, 800);
+  });
+})();
+</script>
+
 </body>
 </html>
