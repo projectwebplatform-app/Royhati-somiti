@@ -447,5 +447,104 @@
 })();
 </script>
 
+
+<script>
+(function(){
+  function pNum(v){
+    var n = parseFloat(String(v || "").replace(/[^0-9.-]/g, ""));
+    return isFinite(n) ? n : 0;
+  }
+  window.updateLoanSchedulePreview = function(){
+    var freqEl = document.getElementById("installmentFreq");
+    var cntEl = document.getElementById("installmentCount");
+    var fullEl = document.getElementById("fullPayoffComplete");
+    var infoEl = document.getElementById("weeklyInstallmentInfo");
+    if(!freqEl || !cntEl || !infoEl) return;
+    var freq = freqEl.value || "weekly";
+    var cnt = Math.max(1, parseInt(cntEl.value || "24", 10) || 24);
+    var totEl = document.getElementById("totalDisbursable");
+    var totalAmt = totEl ? pNum(totEl.value) : 0;
+    var label = freq === "monthly" ? "মাসিক" : "সাপ্তাহিক";
+    var perInst = totalAmt > 0 ? Math.round((totalAmt / cnt) * 100) / 100 : 0;
+    var extra = (fullEl && fullEl.checked) ? " | পূর্ণ পরিশোধে বাকি: ৳0 (Complete)" : "";
+    infoEl.textContent = label + " (" + cnt + " কিস্তি) — আনুমানিক কিস্তি: ৳" + perInst + extra;
+  };
+
+  function syncLoansWithActualPayments(){
+    try{
+      var loans = JSON.parse(localStorage.getItem("oikko_loans") || "[]") || [];
+      var reps = JSON.parse(localStorage.getItem("oikko_repayments") || "[]") || [];
+      var changed = false;
+      loans.forEach(function(l){
+        if(!l || typeof l !== "object") return;
+        var totalDue = pNum(l.totalReceivable || l.totalAmount || l.purchasePrice || l.loanAmount || l.principalAmount);
+        var paid = 0;
+        reps.forEach(function(r){
+          if(!r) return;
+          var match = (l.loanId && r.loanId && String(l.loanId) === String(r.loanId)) ||
+                      (l.memberId && r.memberId && String(l.memberId) === String(r.memberId)) ||
+                      (l.memberName && r.memberName && String(l.memberName) === String(r.memberName));
+          if(match){
+            paid += pNum(r.collectAmount || r.amount);
+          }
+        });
+        var freq = l.installmentFrequency || l.scheduleType || "weekly";
+        var cnt = Math.max(1, parseInt(l.totalInstallments || l.installmentCount || (freq === "monthly" ? 12 : 24), 10) || 24);
+        var remAmt = Math.max(0, Math.round((totalDue - paid) * 100) / 100);
+        var perAmt = totalDue > 0 ? (totalDue / cnt) : 0;
+        var remCnt = (remAmt <= 0 || l.fullPayoffComplete || l.status === "Complete")
+          ? 0
+          : (perAmt > 0 ? Math.max(1, Math.ceil(remAmt / perAmt)) : cnt);
+        var status = (remAmt <= 0 || remCnt === 0 || l.fullPayoffComplete) ? "Complete" : "Active";
+
+        if(l.paidAmount !== paid || l.remainingAmount !== remAmt || l.remainingInstallments !== remCnt || l.status !== status){
+          l.paidAmount = paid;
+          l.remainingAmount = remAmt;
+          l.remainingInstallments = remCnt;
+          l.status = status;
+          changed = true;
+        }
+      });
+      if(changed){
+        localStorage.setItem("oikko_loans", JSON.stringify(loans));
+      }
+    }catch(e){}
+  }
+
+  document.addEventListener("submit", function(ev){
+    if(ev.target && ev.target.id === "loanForm"){
+      setTimeout(function(){
+        try{
+          var loans = JSON.parse(localStorage.getItem("oikko_loans") || "[]") || [];
+          var last = loans[loans.length - 1];
+          var fEl = document.getElementById("installmentFreq");
+          var cEl = document.getElementById("installmentCount");
+          var pEl = document.getElementById("fullPayoffComplete");
+          if(last){
+            last.installmentFrequency = fEl ? fEl.value : "weekly";
+            last.scheduleType = last.installmentFrequency;
+            last.totalInstallments = cEl ? (parseInt(cEl.value || "24", 10) || 24) : 24;
+            last.fullPayoffComplete = !!(pEl && pEl.checked);
+            if(last.fullPayoffComplete){
+              last.remainingInstallments = 0;
+              last.remainingAmount = 0;
+              last.status = "Complete";
+            }
+            localStorage.setItem("oikko_loans", JSON.stringify(loans));
+          }
+          syncLoansWithActualPayments();
+        }catch(e){}
+      }, 120);
+    }
+  }, true);
+
+  window.addEventListener("load", function(){
+    updateLoanSchedulePreview();
+    syncLoansWithActualPayments();
+  });
+  setInterval(syncLoansWithActualPayments, 2000);
+})();
+</script>
+
 </body>
 </html>
