@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>মাস্টার লেনদেন হিস্ট্রি</title>
+<style>
+  body { margin:0; font-family:Arial,sans-serif; background:#f4f8f5; color:#1b2e22; }
+  .hdr { background:linear-gradient(135deg,#093820,#0d5132,#198754); color:#fff; padding:12px; text-align:center; border-bottom:4px solid #ffd43b; }
+  .hdr img { width:44px; height:44px; border-radius:50%; vertical-align:middle; background:#fff; padding:2px; }
+  .box { max-width:960px; margin:12px auto; background:#fff; border-radius:10px; padding:12px; border:1px solid #d1e7dd; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; margin-bottom:10px; }
+  .btn { background:#198754; color:#fff; text-decoration:none; padding:7px 12px; border-radius:8px; font-size:13px; }
+  input, select { padding:7px 9px; border:1px solid #a3cfbb; border-radius:8px; font-size:13px; }
+  .note { background:#e9f7ef; border-left:4px solid #198754; padding:8px 10px; font-size:12px; margin-bottom:10px; }
+  .wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th { background:#0d5132; color:#fff; padding:8px; text-align:left; white-space:nowrap; }
+  td { padding:8px; border-bottom:1px solid #e2ece6; }
+  .id { font-family:monospace; background:#eef5f0; padding:2px 5px; border-radius:4px; }
+  .in { color:#0f6848; font-weight:700; white-space:nowrap; }
+  .out { color:#b02a37; font-weight:700; white-space:nowrap; }
+  .tr { color:#0d5132; font-weight:700; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div class="hdr">
+  <img src="logo.png" onerror="this.style.display='none'">
+  <h2 style="margin:6px 0 2px;font-size:17px;">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h2>
+  <div style="font-size:12px;">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+</div>
+<div class="box">
+  <div class="bar">
+    <a href="index.html" class="btn">← ড্যাশবোর্ড</a>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <select id="typeFilter" onchange="renderMasterHistory()">
+        <option value="ALL">সব লেনদেন</option>
+        <option value="IN">জমা / আয় / ভর্তি / কিস্তি</option>
+        <option value="OUT">উইথড্র / খরচ / ঋণ</option>
+        <option value="TRANSFER">ট্রান্সফার</option>
+      </select>
+      <input type="text" id="searchBox" oninput="renderMasterHistory()" placeholder="খুঁজুন...">
+    </div>
+  </div>
+  <div style="font-size:14px;font-weight:700;color:#0d5132;margin:6px 0 10px;">সকল লেনদেন ও কার্যকলাপের তালিকা</div>
+<div class="wrap">
+    <table>
+      <thead><tr><th>তারিখ ও সময়</th><th>আইডি</th><th>ধরন</th><th>বিবরণ</th><th>পরিমাণ</th></tr></thead>
+      <tbody id="masterHistoryBody"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+function num(v){let n=parseFloat(String(v||"").replace(/[^0-9.-]/g,""));return isFinite(n)?n:0;}
+function tsOf(d,i){let t=d?Date.parse(d):NaN;return !isNaN(t)?t+i:1759363200000+i;}
+function fmtDate(d,ts){if(d&&String(d).trim())return String(d).trim();let x=new Date(ts),p=n=>String(n).padStart(2,"0");return x.getFullYear()+"-"+p(x.getMonth()+1)+"-"+p(x.getDate())+" "+p(x.getHours())+":"+p(x.getMinutes());}
+
+
+function recordDeletedMembersIfAny(){
+  try{
+    let cur = JSON.parse(localStorage.getItem("oikko_members") || "[]") || [];
+    let prev = JSON.parse(localStorage.getItem("oikko_mh_member_snap") || "null");
+    let audit = JSON.parse(localStorage.getItem("oikko_audit_log") || "[]") || [];
+    if(Array.isArray(prev)){
+      let curIds = new Set(cur.map(m => String(m && (m.id || m.rollNo || m.memberId || m.fullName || "")).trim()).filter(Boolean));
+      prev.forEach((m, i) => {
+        if(!m || typeof m !== "object") return;
+        let key = String(m.id || m.rollNo || m.memberId || m.fullName || "").trim();
+        let name = m.fullName || m.name || ("অ্যাকাউন্ট #" + (i+1));
+        if(key && !curIds.has(key)){
+          let tag = "DEL-" + key;
+          if(!audit.some(a => a && a.txId === tag)){
+            audit.push({
+              txId: tag,
+              date: new Date().toISOString().replace("T"," ").slice(0,16),
+              category: "অ্যাকাউন্ট ডিলিট",
+              detail: name + " (" + key + ") মুছে ফেলা হয়েছে",
+              amount: 0,
+              direction: "OUT",
+              sign: "×"
+            });
+          }
+        }
+      });
+      localStorage.setItem("oikko_audit_log", JSON.stringify(audit));
+    }
+    localStorage.setItem("oikko_mh_member_snap", JSON.stringify(cur));
+  }catch(e){}
+}
+
+function collectAll(){
+  recordDeletedMembersIfAny(); let list=[],s=1;
+  (JSON.parse(localStorage.getItem("oikko_members")||"[]")||[]).forEach((m,i)=>{
+    if(!m||typeof m!=="object")return;
+    let f=num(m.admissionFee);if(f<=0)f=100;
+    let d=m.admissionDate||m.date||"",t=tsOf(d,s++);
+    list.push({ts:t,dt:fmtDate(d,t),id:m.txId||m.id||("ADM-"+(m.rollNo||i+1)),dir:"IN",cat:"ভর্তি ফি",det:(m.fullName||"সদস্য")+" ("+(m.rollNo||"")+")",amt:f,sg:"+"});
+  });
+  (JSON.parse(localStorage.getItem("oikko_savings")||"[]")||[]).forEach((x,i)=>{
+    if(!x||typeof x!=="object")return;
+    let a=num(x.amount||x.savingsAmount||x.depositAmount);if(a<=0||JSON.stringify(x).includes("ভর্তি"))return;
+    let d=x.depositDate||x.date||"",t=tsOf(d,s++),txt=JSON.stringify(x);
+    let tr=txt.includes("ট্রান্সফার")||/transfer/i.test(txt),out=txt.includes("উইথড্র")||txt.includes("উত্তোলন")||/withdraw/i.test(txt);
+    let dir=tr?"TRANSFER":(out?"OUT":"IN");
+    list.push({ts:t,dt:fmtDate(d,t),id:x.txId||x.id||("SAV-"+(i+1)),dir:dir,cat:x.category||x.type||"সঞ্চয়",det:(x.memberName||"")+" "+(x.note||x.desc||""),amt:a,sg:dir==="OUT"?"-":(dir==="IN"?"+":"")});
+  });
+  (JSON.parse(localStorage.getItem("oikko_loans")||"[]")||[]).forEach((l,i)=>{
+    if(!l||typeof l!=="object")return;
+    let a=num(l.purchasePrice||l.loanAmount||l.principalAmount||l.totalAmount);if(a<=0)return;
+    let d=l.disburseDate||l.date||"",t=tsOf(d,s++);
+    list.push({ts:t,dt:fmtDate(d,t),id:l.txId||l.loanId||l.id||("LOAN-"+(i+1)),dir:"OUT",cat:"ঋণ বিতরণ",det:(l.memberName||"")+" "+(l.purpose||""),amt:a,sg:"-"});
+  });
+  (JSON.parse(localStorage.getItem("oikko_repayments")||"[]")||[]).forEach((r,i)=>{
+    if(!r||typeof r!=="object")return;
+    let a=num(r.collectAmount||r.amount);if(a<=0)return;
+    let d=r.payDate||r.date||"",t=tsOf(d,s++);
+    list.push({ts:t,dt:fmtDate(d,t),id:r.txId||r.id||("REP-"+(i+1)),dir:"IN",cat:"কিস্তি আদায়",det:(r.memberName||"")+" "+(r.note||""),amt:a,sg:"+"});
+  });
+  (JSON.parse(localStorage.getItem("oikko_manual_trans")||"[]")||[]).forEach((m,i)=>{
+    if(!m||typeof m!=="object")return;
+    let a=num(m.amount);if(a<=0||JSON.stringify(m).includes("ভর্তি"))return;
+    let d=m.date||"",t=tsOf(d,s++),txt=JSON.stringify(m);
+    let tr=txt.includes("ট্রান্সফার")||/transfer/i.test(txt),out=m.type==="ব্যয়"||m.type==="OUT"||txt.includes("খরচ")||txt.includes("উইথড্র");
+    let dir=tr?"TRANSFER":(out?"OUT":"IN");
+    list.push({ts:t,dt:fmtDate(d,t),id:m.txId||m.id||("MAN-"+(i+1)),dir:dir,cat:m.category||(out?"ব্যয়":"আয়"),det:m.desc||m.note||"",amt:a,sg:dir==="OUT"?"-":(dir==="IN"?"+":"")});
+  });
+  (JSON.parse(localStorage.getItem("oikko_passbook_logs")||"[]")||[]).forEach((p,i)=>{
+    if(!p||typeof p!=="object")return;
+    let a=num(p.amount);if(a<=0)return;
+    let d=p.date||"",t=tsOf(d,s++),txt=JSON.stringify(p);
+    let tr=txt.includes("ট্রান্সফার")||/transfer/i.test(txt),out=txt.includes("উইথড্র")||txt.includes("খরচ")||p.type==="OUT";
+    let dir=tr?"TRANSFER":(out?"OUT":"IN");
+    list.push({ts:t,dt:fmtDate(d,t),id:p.txId||p.id||("PB-"+(i+1)),dir:dir,cat:p.category||"পাসবুক",det:(p.memberName||"")+" "+(p.note||""),amt:a,sg:dir==="OUT"?"-":(dir==="IN"?"+":"")});
+  });
+  
+  (JSON.parse(localStorage.getItem("oikko_audit_log")||"[]")||[]).forEach((a,i)=>{
+    if(!a||typeof a!=="object")return;
+    let d=a.date||"",t=tsOf(d,s++);
+    let dir=a.direction||"OUT";
+    list.push({ts:t,dt:fmtDate(d,t),id:a.txId||a.id||("LOG-"+(i+1)),dir:dir,cat:a.category||"কার্যকলাপ",det:a.detail||a.desc||a.note||"",amt:num(a.amount),sg:a.sign||(dir==="OUT"?"-":"+")});
+  });
+  (JSON.parse(localStorage.getItem("oikko_deleted_log")||"[]")||[]).forEach((x,i)=>{
+    if(!x||typeof x!=="object")return;
+    let d=x.date||"",t=tsOf(d,s++);
+    list.push({ts:t,dt:fmtDate(d,t),id:x.txId||x.id||("DEL-"+(i+1)),dir:"OUT",cat:x.category||"ডিলিট হিস্ট্রি",det:x.detail||x.desc||x.name||"",amt:num(x.amount),sg:"×"});
+  });
+
+  return list.sort((a,b)=>b.ts-a.ts);
+}
+
+function renderMasterHistory(){
+  let ft=document.getElementById("typeFilter").value,q=(document.getElementById("searchBox").value||"").trim().toLowerCase();
+  let rows=collectAll().filter(x=>(ft==="ALL"||x.dir===ft)&&(!q||(x.dt+" "+x.id+" "+x.cat+" "+x.det+" "+x.amt).toLowerCase().includes(q)));
+  document.getElementById("masterHistoryBody").innerHTML=rows.length?rows.map(x=>{
+    let c=x.dir==="IN"?"in":(x.dir==="OUT"?"out":"tr");
+    return "<tr><td>"+x.dt+"</td><td><span class='id'>"+x.id+"</span></td><td><b>"+x.cat+"</b></td><td>"+x.det+"</td><td class='"+c+"'>"+x.sg+"৳"+x.amt.toLocaleString()+"</td></tr>";
+  }).join(""):"<tr><td colspan='5' style='text-align:center;padding:14px;'>কোনো লেনদেন পাওয়া যায়নি</td></tr>";
+}
+window.addEventListener("DOMContentLoaded",renderMasterHistory);
+</script></body></html>
