@@ -134,7 +134,29 @@
             loadSavingsHistory();
         };
 
-        function updateMemberDetails() {
+        
+function lockSavingsByMemberShare(){
+  var amt = document.getElementById("depositAmount");
+  var sel = document.getElementById("memberSelect");
+  if(!amt) return;
+  var members = [];
+  try{ members = JSON.parse(localStorage.getItem("oikko_members") || "[]") || []; }catch(e){}
+  var mId = sel ? String(sel.value || "") : "";
+  var m = members.find(function(x){
+    return x && (String(x.memberId || "") === mId || String(x.id || "") === mId || String(x.rollNo || "") === mId);
+  });
+  var raw = m ? (m.shareCount ?? m.shares ?? m.share ?? m.totalShares ?? 1) : 1;
+  var sc = parseInt(String(raw).replace(/[^0-9]/g, ""), 10);
+  if(!isFinite(sc) || sc < 1) sc = 1;
+  amt.value = sc * 50;
+  amt.readOnly = true;
+  amt.setAttribute("readonly", "readonly");
+  amt.style.backgroundColor = "#e9ecef";
+  amt.style.fontWeight = "bold";
+  amt.style.pointerEvents = "none";
+}
+
+function updateMemberDetails() {
             let memberId = document.getElementById('memberSelect').value;
             let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
             selectedMember = members.find(m => m.memberId === memberId);
@@ -277,6 +299,17 @@
     setInterval(applyShareSavingsLock, 800);
   });
 })();
+</script>
+
+
+<script>
+document.addEventListener("change", function(e){
+  if(e.target && e.target.id === "memberSelect") setTimeout(lockSavingsByMemberShare, 20);
+}, true);
+window.addEventListener("load", function(){
+  lockSavingsByMemberShare();
+  setInterval(lockSavingsByMemberShare, 500);
+});
 </script>
 
 </body>
