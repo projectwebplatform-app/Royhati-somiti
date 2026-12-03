@@ -480,5 +480,94 @@
             alert("🔗 সদস্যের ডিজিটাল পাসবুক লিংক কপি করা হয়েছে!");
         }
     </script>
+
+
+
+<script>
+(function(){
+  if(typeof window.loadSelectedMemberPassbook === "function"){
+    var origLoad = window.loadSelectedMemberPassbook;
+    window.loadSelectedMemberPassbook = function(){
+      origLoad.apply(this, arguments);
+      try{
+        var sel = document.getElementById("globalMemberSelect");
+        var mid = sel ? String(sel.value || "").trim() : "";
+        if(!mid) return;
+        var logs = JSON.parse(localStorage.getItem("oikko_passbook_logs") || "[]");
+        var totalDist = 0;
+        logs.forEach(function(l){
+          if(String(l.memberId || "").trim() === mid && (l.category === "প্রফিট বন্টন" || l.type === "profit_distribution" || /বন্টন|বণ্টন/i.test(String(l.category || "")))){
+            totalDist += (parseFloat(l.amount) || 0);
+          }
+        });
+        var act = JSON.parse(localStorage.getItem("oikko_member_actions_" + mid) || '{"reinvest":0,"withdraw":0,"paidFromProfit":0}');
+        var objDist = parseFloat(act.distributedProfit) || 0;
+        var grossProfit = Math.max(totalDist, objDist);
+        var netProfit = Math.max(0, Math.round((grossProfit - (parseFloat(act.reinvest)||0) - (parseFloat(act.withdraw)||0) - (parseFloat(act.paidFromProfit)||0)) * 100) / 100);
+        availableProfit = netProfit;
+        var box = document.getElementById("boxProfit");
+        if(box) box.innerText = "৳" + netProfit.toLocaleString();
+      }catch(e){}
+    };
+    window.loadSelectedMemberPassbook();
+  }
+})();
+</script>
+
+<!-- OIKKO_PASSBOOK_SHARES_V5 -->
+<script>
+(function(){
+  function getShareNum(m){
+    if(!m || typeof m !== "object") return 0;
+    var keys = ["shareCount", "shares", "share", "totalShares", "shareQty", "share_count", "memberShares"];
+    for(var i=0;i<keys.length;i++){
+      if(m[keys[i]] !== undefined && m[keys[i]] !== null && String(m[keys[i]]).trim() !== ""){
+        var n = parseInt(String(m[keys[i]]).replace(/[^0-9]/g, ""), 10);
+        if(isFinite(n) && n >= 0) return n;
+      }
+    }
+    return 1;
+  }
+
+  function renderShareBadge(){
+    var sel = document.getElementById("globalMemberSelect");
+    var mid = sel ? String(sel.value || "").trim() : "";
+    var members = [];
+    try{ members = JSON.parse(localStorage.getItem("oikko_members") || "[]") || []; }catch(e){}
+    var m = members.find(function(x){
+      return String(x.memberId || x.id || x.rollNo || x.roll || "").trim() === mid;
+    }) || members[0];
+    if(!m) return;
+
+    var count = getShareNum(m);
+    var badge = document.getElementById("oikkoMemberShareBadge");
+    if(!badge){
+      badge = document.createElement("div");
+      badge.id = "oikkoMemberShareBadge";
+      badge.style.cssText = "margin-top:6px;padding:6px 10px;background:#ecfdf5;border:1px solid #10b981;border-radius:6px;font-weight:600;color:#065f46;font-size:13px;";
+      var card = document.getElementById("profileCard") || (sel && sel.parentElement) || document.body;
+      card.appendChild(badge);
+    }
+    badge.textContent = "শেয়ার সংখ্যা: " + count + " টি";
+  }
+
+  if(typeof window.loadSelectedMemberPassbook === "function"){
+    var orig = window.loadSelectedMemberPassbook;
+    window.loadSelectedMemberPassbook = function(){
+      orig.apply(this, arguments);
+      renderShareBadge();
+    };
+  }
+  window.addEventListener("load", function(){
+    renderShareBadge();
+    setInterval(renderShareBadge, 600);
+  });
+  document.addEventListener("change", function(){ setTimeout(renderShareBadge, 40); }, true);
+})();
+</script>
 </body>
+</html>
+
+</html>
+
 </html>

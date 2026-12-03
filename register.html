@@ -399,5 +399,167 @@
   }, 600);
 })();
 </script>
+
+<script>
+(function(){
+  function readShares(){
+    var candidates = document.querySelectorAll("select, input[type='number'], input[type='text'], input[type='radio']:checked");
+    for(var i=0;i<candidates.length;i++){
+      var el = candidates[i];
+      var box = el.closest("div, label, p, tr, li, fieldset, td");
+      var ctx = ((el.id||"") + " " + (el.name||"") + " " + (el.placeholder||"") + " " + (box ? box.textContent : "")).slice(0, 220);
+      if(/শেয়ার|শেয়ার|share/i.test(ctx) && !/ভর্তি\s*ফি|admission/i.test(ctx)){
+        var raw = (el.type === "radio") ? ((el.value||"") + " " + (box ? box.textContent : "")) : (el.value||"");
+        var m = String(raw).match(/([0-9]+)/);
+        if(m){
+          var n = parseInt(m[1], 10);
+          if(isFinite(n) && n >= 1) return n;
+        }
+      }
+    }
+    return 1;
+  }
+
+  function findFeeFields(){
+    var found = [];
+    var els = document.querySelectorAll("input, select, textarea");
+    for(var i=0;i<els.length;i++){
+      var el = els[i];
+      if(el.type === "hidden" || el.type === "radio" || el.type === "checkbox") continue;
+      var box = el.closest("div, label, p, tr, li, fieldset, td");
+      var ctx = ((el.id||"") + " " + (el.name||"") + " " + (el.placeholder||"") + " " + (box ? box.textContent : "")).slice(0, 220);
+      if(/ভর্তি|admission/i.test(ctx) && (/ফি|fee|টাকা|amount|admissionfee|admission_fee/i.test(ctx))){
+        found.push(el);
+      }
+    }
+    return found;
+  }
+
+  function lockFee(){
+    var feeVal = String(readShares() * 100);
+    var fields = findFeeFields();
+    for(var i=0;i<fields.length;i++){
+      var el = fields[i];
+      if(el.tagName === "INPUT"){
+        try{
+          var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+          if(desc && desc.set && String(el.value) !== feeVal){
+            desc.set.call(el, feeVal);
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          } else if(String(el.value) !== feeVal){
+            el.value = feeVal;
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        }catch(e){
+          el.value = feeVal;
+        }
+        el.readOnly = true;
+        el.setAttribute("readonly", "readonly");
+        el.setAttribute("aria-readonly", "true");
+        el.style.pointerEvents = "none";
+        el.style.userSelect = "none";
+        el.style.backgroundColor = "#e9ecef";
+        el.onkeydown = function(ev){ ev.preventDefault(); ev.stopPropagation(); return false; };
+        el.onkeypress = function(ev){ ev.preventDefault(); ev.stopPropagation(); return false; };
+        el.onbeforeinput = function(ev){ ev.preventDefault(); ev.stopPropagation(); return false; };
+        el.onpaste = function(ev){ ev.preventDefault(); ev.stopPropagation(); return false; };
+      } else if(el.tagName === "SELECT"){
+        if(String(el.value) !== feeVal){
+          el.value = feeVal;
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        el.style.pointerEvents = "none";
+      }
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", lockFee);
+  window.addEventListener("load", function(){
+    lockFee();
+    setInterval(lockFee, 200);
+  });
+  document.addEventListener("input", function(){ setTimeout(lockFee, 10); }, true);
+  document.addEventListener("change", function(){ setTimeout(lockFee, 10); }, true);
+})();
+</script>
+
+
+<script>
+(function(){
+  if(window.__oikkoStrictFeeLock) return;
+  window.__oikkoStrictFeeLock = true;
+
+  function getShareNum(){
+    var inputs = document.querySelectorAll("input, select");
+    for(var i=0;i<inputs.length;i++){
+      var el = inputs[i];
+      if(!el || el.type === "hidden" || el.type === "radio" || el.type === "checkbox") continue;
+      var wrap = el.closest("div, td, p, li, label, fieldset");
+      var wtxt = wrap ? wrap.textContent : "";
+      if(/শেয়ার\s*সংখ্যা|শেয়ার\s*সংখ্যা|share\s*count|shares/i.test(wtxt) && !/ভর্তি\s*ফি/i.test(wtxt)){
+        var m = String(el.value || "").match(/([0-9]+)/);
+        if(m){
+          var n = parseInt(m[1], 10);
+          if(isFinite(n) && n >= 1) return n;
+        }
+      }
+    }
+    return 1;
+  }
+
+  function getFeeInputs(){
+    var res = [];
+    var inputs = document.querySelectorAll("input");
+    for(var i=0;i<inputs.length;i++){
+      var el = inputs[i];
+      if(!el || el.type === "hidden" || el.type === "radio" || el.type === "checkbox" || el.type === "submit" || el.type === "button") continue;
+      var wrap = el.closest("div, td, p, li, label, fieldset");
+      var wtxt = wrap ? wrap.textContent : "";
+      if(/ভর্তি\s*ফি|admission\s*fee/i.test(wtxt)){
+        res.push(el);
+      }
+    }
+    return res;
+  }
+
+  function enforce(){
+    var targetVal = String(getShareNum() * 100);
+    var feeBoxes = getFeeInputs();
+    for(var i=0;i<feeBoxes.length;i++){
+      var box = feeBoxes[i];
+      if(String(box.value) !== targetVal){
+        box.value = targetVal;
+      }
+      box.readOnly = true;
+      box.setAttribute("readonly", "readonly");
+      box.setAttribute("tabindex", "-1");
+      box.style.backgroundColor = "#e9ecef";
+      box.style.cursor = "not-allowed";
+    }
+  }
+
+  document.addEventListener("focusin", function(e){
+    var el = e.target;
+    if(el && el.tagName === "INPUT"){
+      var wrap = el.closest("div, td, p, li, label, fieldset");
+      var wtxt = wrap ? wrap.textContent : "";
+      if(/ভর্তি\s*ফি|admission\s*fee/i.test(wtxt)){
+        enforce();
+        if(typeof el.blur === "function") el.blur();
+      }
+    }
+  }, true);
+
+  document.addEventListener("input", function(){ enforce(); }, true);
+  document.addEventListener("change", function(){ enforce(); }, true);
+  window.addEventListener("load", function(){
+    enforce();
+    setInterval(enforce, 150);
+  });
+})();
+</script>
+
 </body>
 </html>

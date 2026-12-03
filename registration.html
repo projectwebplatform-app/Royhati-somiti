@@ -328,5 +328,157 @@
             });
         }
     </script>
+
+<script>
+(function(){
+  function getShareCount(){
+    var sel = document.querySelector("select[id*='share' i],select[name*='share' i]");
+    if(sel && sel.value){
+      var n = parseInt(String(sel.value).replace(/[^0-9]/g, ""), 10);
+      if(isFinite(n) && n >= 1) return n;
+    }
+    var inp = document.querySelector("input[id*='share' i],input[name*='share' i]");
+    if(inp && inp.value){
+      var n2 = parseInt(String(inp.value).replace(/[^0-9]/g, ""), 10);
+      if(isFinite(n2) && n2 >= 1) return n2;
+    }
+    var radios = document.querySelectorAll("input[type='radio']:checked");
+    for(var i=0;i<radios.length;i++){
+      var rtxt = (radios[i].value || "") + " " + ((radios[i].parentElement && radios[i].parentElement.textContent) || "");
+      if(/শেয়ার|share/i.test(rtxt)){
+        var m = rtxt.match(/([0-9]+)/);
+        if(m){
+          var n3 = parseInt(m[1], 10);
+          if(isFinite(n3) && n3 >= 1) return n3;
+        }
+      }
+    }
+    return 1;
+  }
+  function findAdmissionFeeInput(){
+    var els = document.querySelectorAll("input,select");
+    for(var i=0;i<els.length;i++){
+      var el = els[i];
+      if(el.type === "radio" || el.type === "checkbox" || el.type === "hidden") continue;
+      var info = ((el.id || "") + " " + (el.name || "") + " " + (el.placeholder || "") + " " + ((el.closest && el.closest("div,label,p,tr,li") && el.closest("div,label,p,tr,li").textContent) || "")).slice(0, 180);
+      if((/admission|ভর্তি/i.test(info) && (/fee|ফি/i.test(info) || /amount|টাকা/i.test(info))) || /admissionfee|admission_fee|vorti_fee/i.test(info)){
+        return el;
+      }
+    }
+    return null;
+  }
+  function syncAdmissionFee(){
+    var shares = getShareCount();
+    var fee = shares * 100;
+    var feeEl = findAdmissionFeeInput();
+    if(feeEl){
+      if(String(feeEl.value) !== String(fee)){
+        feeEl.value = String(fee);
+        feeEl.dispatchEvent(new Event("input", { bubbles: true }));
+        feeEl.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      feeEl.setAttribute("readonly", "readonly");
+      feeEl.setAttribute("aria-readonly", "true");
+      feeEl.style.pointerEvents = "none";
+      feeEl.style.backgroundColor = "#f1f5f9";
+      feeEl.onkeydown = function(e){ e.preventDefault(); return false; };
+      feeEl.onpaste = function(e){ e.preventDefault(); return false; };
+    }
+  }
+  window.addEventListener("load", function(){
+    syncAdmissionFee();
+    setInterval(syncAdmissionFee, 300);
+  });
+  document.addEventListener("change", function(){ setTimeout(syncAdmissionFee, 20); }, true);
+  document.addEventListener("input", function(){ setTimeout(syncAdmissionFee, 20); }, true);
+})();
+</script>
+
+
+<script>
+(function(){
+  function readShares(){
+    var candidates = document.querySelectorAll("select, input[type='number'], input[type='text'], input[type='radio']:checked");
+    for(var i=0;i<candidates.length;i++){
+      var el = candidates[i];
+      var box = el.closest("div, label, p, tr, li, fieldset");
+      var ctx = ((el.id||"") + " " + (el.name||"") + " " + (el.placeholder||"") + " " + (box ? box.textContent : "")).slice(0, 220);
+      if(/শেয়ার|শেয়ার|share/i.test(ctx) && !/ভর্তি\s*ফি|admission/i.test(ctx)){
+        var raw = (el.type === "radio") ? ((el.value||"") + " " + (box ? box.textContent : "")) : (el.value||"");
+        var m = String(raw).match(/([0-9]+)/);
+        if(m){
+          var n = parseInt(m[1], 10);
+          if(isFinite(n) && n >= 1) return n;
+        }
+      }
+    }
+    return 1;
+  }
+
+  function findFeeFields(){
+    var found = [];
+    var els = document.querySelectorAll("input, select, textarea");
+    for(var i=0;i<els.length;i++){
+      var el = els[i];
+      if(el.type === "hidden" || el.type === "radio" || el.type === "checkbox") continue;
+      var box = el.closest("div, label, p, tr, li, fieldset");
+      var ctx = ((el.id||"") + " " + (el.name||"") + " " + (el.placeholder||"") + " " + (box ? box.textContent : "")).slice(0, 220);
+      if(/ভর্তি|admission/i.test(ctx) && (/ফি|fee|টাকা|amount|admissionfee|admission_fee/i.test(ctx))){
+        found.push(el);
+      }
+    }
+    return found;
+  }
+
+  function lockFee(){
+    var feeVal = String(readShares() * 100);
+    var fields = findFeeFields();
+    for(var i=0;i<fields.length;i++){
+      var el = fields[i];
+      if(el.tagName === "INPUT"){
+        try{
+          var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+          if(desc && desc.set && String(el.value) !== feeVal){
+            desc.set.call(el, feeVal);
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          } else if(String(el.value) !== feeVal){
+            el.value = feeVal;
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        }catch(e){
+          el.value = feeVal;
+        }
+        el.readOnly = true;
+        el.setAttribute("readonly", "readonly");
+        el.setAttribute("aria-readonly", "true");
+        el.style.pointerEvents = "none";
+        el.style.userSelect = "none";
+        el.style.backgroundColor = "#e9ecef";
+        el.onkeydown = function(ev){ ev.preventDefault(); ev.stopPropagation(); return false; };
+        el.onkeypress = function(ev){ ev.preventDefault(); ev.stopPropagation(); return false; };
+        el.onbeforeinput = function(ev){ ev.preventDefault(); ev.stopPropagation(); return false; };
+        el.onpaste = function(ev){ ev.preventDefault(); ev.stopPropagation(); return false; };
+      } else if(el.tagName === "SELECT"){
+        if(String(el.value) !== feeVal){
+          el.value = feeVal;
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        el.style.pointerEvents = "none";
+      }
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", lockFee);
+  window.addEventListener("load", function(){
+    lockFee();
+    setInterval(lockFee, 200);
+  });
+  document.addEventListener("input", function(){ setTimeout(lockFee, 10); }, true);
+  document.addEventListener("change", function(){ setTimeout(lockFee, 10); }, true);
+})();
+</script>
+
 </body>
 </html>

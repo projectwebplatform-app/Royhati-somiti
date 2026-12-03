@@ -324,7 +324,13 @@
                 if(isSavingsBased && totalSavingsAll > 0) {
                     shareAmt = distAmt * (memberSavingsMap[m.memberId] / totalSavingsAll);
                 } else {
-                    shareAmt = distAmt / activeMembers.length;
+                    var mSh = parseInt(String(m.shareCount ?? m.shares ?? m.share ?? m.totalShares ?? 1).replace(/[^0-9]/g, ""), 10);
+            if(!isFinite(mSh) || mSh < 1) mSh = 1;
+            var tSh = activeMembers.reduce(function(sum, x){
+                var v = parseInt(String(x.shareCount ?? x.shares ?? x.share ?? x.totalShares ?? 1).replace(/[^0-9]/g, ""), 10);
+                return sum + ((isFinite(v) && v >= 1) ? v : 1);
+            }, 0);
+            shareAmt = tSh > 0 ? (distAmt * (mSh / tSh)) : (distAmt / activeMembers.length);
                 }
                 shareAmt = Math.round((shareAmt + Number.EPSILON) * 100) / 100;
                 if(idx === activeMembers.length - 1) {
@@ -810,5 +816,481 @@
 
 
 
+
+
+
+<!-- OIKKO_CLEAN_START -->
+<script>
+(function(){
+  if(typeof window.executeValidDistributionFromCategory === "function"){
+    var origDist = window.executeValidDistributionFromCategory;
+    window.executeValidDistributionFromCategory = function(date, distAmt, category, note){
+      if(distAmt > latestAvailableProfitPool){
+        alert("দুঃখিত! আপনার হাতে বর্তমানে ৳" + latestAvailableProfitPool.toLocaleString() + " প্রফিট আছে। এর চেয়ে বেশি টাকা বন্টন করা যাবে না।");
+        return;
+      }
+      var members = JSON.parse(localStorage.getItem("oikko_members") || "[]");
+      var activeMembers = members.filter(function(m){ return m && m.status !== "closed" && m.accountStatus !== "closed"; });
+      if(!activeMembers.length){
+        alert("কোনো সক্রিয় সদস্য পাওয়া যায়নি!");
+        return;
+      }
+      var isBalanceBased = /মুনাফা|সঞ্চয়|সঞ্চয়|টাকা/i.test(category || "");
+      var savingsList = JSON.parse(localStorage.getItem("oikko_savings") || "[]");
+      var weights = activeMembers.map(function(m){
+        if(isBalanceBased){
+          var mid = String(m.memberId || m.id || m.rollNo || "");
+          var sum = 0;
+          savingsList.forEach(function(sv){
+            if(String(sv.memberId || sv.id || sv.rollNo || "") === mid){
+              sum += (parseFloat(sv.amount) || 0);
+            }
+          });
+          return sum > 0 ? sum : 0;
+        } else {
+          var sh = parseInt(m.shareCount ?? m.shares ?? m.share ?? 1, 10);
+          return (isFinite(sh) && sh >= 1) ? sh : 1;
+        }
+      });
+      var totalWeight = weights.reduce(function(a, b){ return a + b; }, 0);
+      if(totalWeight <= 0){
+        alert("বণ্টনের জন্য সদস্যদের শেয়ার বা সঞ্চয় ব্যালেন্স শূন্য!");
+        return;
+      }
+      if(!confirm("আপনি কি " + category + " বাবদ ৳" + distAmt.toLocaleString() + " (" + activeMembers.length + " জন সদস্যের মধ্যে) বণ্টন করতে চান?")) return;
+
+      var passbookLogs = JSON.parse(localStorage.getItem("oikko_passbook_logs") || "[]");
+      var allocated = 0;
+      activeMembers.forEach(function(m, idx){
+        var mid = String(m.memberId || m.id || m.rollNo || "");
+        var shareAmt = (idx === activeMembers.length - 1)
+          ? Math.max(0, Math.round((distAmt - allocated) * 100) / 100)
+          : Math.round(((distAmt * weights[idx]) / totalWeight) * 100) / 100;
+        allocated += shareAmt;
+
+        var actKey = "oikko_member_actions_" + mid;
+        var actObj = JSON.parse(localStorage.getItem(actKey) || '{"reinvest":0,"withdraw":0,"paidFromProfit":0}');
+        actObj.distributedProfit = Math.round(((parseFloat(actObj.distributedProfit) || 0) + shareAmt) * 100) / 100;
+        localStorage.setItem(actKey, JSON.stringify(actObj));
+
+        passbookLogs.push({
+          id: "PROF-" + Date.now() + "-" + idx,
+          memberId: mid,
+          memberName: m.fullName || m.name || "",
+          date: date,
+          category: "প্রফিট বন্টন",
+          subCategory: category,
+          type: "profit_distribution",
+          note: (note ? note + " - " : "") + category,
+          amount: shareAmt
+        });
+      });
+      localStorage.setItem("oikko_passbook_logs", JSON.stringify(passbookLogs));
+
+      var manualTrans = JSON.parse(localStorage.getItem("oikko_manual_trans") || "[]");
+      manualTrans.push({
+        id: "DIST-" + Date.now(),
+        date: date,
+        type: "out",
+        category: category,
+        amount: distAmt,
+        method: "প্রফিট ফান্ড",
+        note: (note ? note + " | " : "") + activeMembers.length + " জন সদস্যের মাঝে বণ্টন"
+      });
+      localStorage.setItem("oikko_manual_trans", JSON.stringify(manualTrans));
+
+      if(typeof loadCashbookData === "function") loadCashbookData();
+      alert("সফলভাবে ৳" + distAmt.toLocaleString() + " প্রফিট বণ্টন সম্পন্ন হয়েছে এবং ক্যাশবুকে যুক্ত হয়েছে!");
+    };
+  }
+})();
+</script>
+
+<!-- OIKKO_SHARE_AND_MONEY_DIST_V4 -->
+<script>
+(function(){
+  if(typeof window.executeValidDistributionFromCategory !== "function") return;
+
+  function parseJson(key, fb){
+    try{
+      var v = JSON.parse(localStorage.getItem(key) || "null");
+      return (v === null || v === undefined) ? fb : v;
+    }catch(e){ return fb; }
+  }
+
+  function memberShareWeight(m){
+    var raw = m.shareCount ?? m.shares ?? m.share ?? m.totalShares ?? 1;
+    var n = parseInt(String(raw).replace(/[^0-9]/g, ""), 10);
+    return (isFinite(n) && n >= 1) ? n : 1;
+  }
+
+  function memberMoneyWeight(m, savingsList, passbookLogs){
+    var mid = String(m.memberId || m.id || m.rollNo || m.roll || "").trim();
+    var mname = String(m.fullName || m.name || "").trim();
+    var total = 0;
+
+    if(Array.isArray(savingsList)){
+      savingsList.forEach(function(sv){
+        if(!sv) return;
+        var sid = String(sv.memberId || sv.id || sv.rollNo || "").trim();
+        var sname = String(sv.memberName || sv.name || "").trim();
+        if((mid && sid === mid) || (!mid && mname && sname === mname)){
+          var a = parseFloat(sv.amount ?? sv.depositAmount ?? sv.savingsAmount ?? 0);
+          if(isFinite(a) && a > 0) total += a;
+        }
+      });
+    }
+
+    var act = parseJson("oikko_member_actions_" + mid, {});
+    var reinvest = parseFloat(act.reinvest || act.reinvested || 0) || 0;
+    var withdraw = parseFloat(act.withdraw || act.withdrawn || 0) || 0;
+    total += reinvest;
+
+    if(Array.isArray(passbookLogs)){
+      passbookLogs.forEach(function(lg){
+        if(!lg) return;
+        var lid = String(lg.memberId || lg.id || lg.rollNo || "").trim();
+        if(mid && lid === mid && /সঞ্চয়|সঞ্চয়|savings|reinvest|রি-ইনভেস্ট/i.test(String(lg.category || ""))){
+          var la = parseFloat(lg.amount || 0);
+          if(isFinite(la) && la > 0 && /reinvest|রি-ইনভেস্ট/i.test(String(lg.category || ""))){
+            total += la;
+          }
+        }
+      });
+    }
+
+    total = Math.max(0, total - withdraw);
+    if(total <= 0){
+      var fallback = parseFloat(m.totalSavings ?? m.savingsBalance ?? m.savings ?? m.balance ?? 0);
+      if(isFinite(fallback) && fallback > 0) total = fallback;
+    }
+    return total;
+  }
+
+  window.executeValidDistributionFromCategory = function(date, distAmt, category, note){
+    if(typeof latestAvailableProfitPool !== "undefined" && distAmt > latestAvailableProfitPool){
+      alert("দুঃখিত! আপনার হাতে বর্তমানে ৳" + latestAvailableProfitPool.toLocaleString() + " প্রফিট আছে। এর চেয়ে বেশি টাকা বন্টন করা যাবে না।");
+      return;
+    }
+
+    var members = parseJson("oikko_members", []);
+    var activeMembers = members.filter(function(m){
+      return m && m.status !== "closed" && m.accountStatus !== "closed";
+    });
+    if(!activeMembers.length){
+      alert("কোনো সক্রিয় সদস্য পাওয়া যায়নি!");
+      return;
+    }
+
+    var catStr = String(category || "");
+    var isMoneyBased = /টাকা\s*অনুযায়ী|সঞ্চয়\s*অনুযায়ী|সঞ্চয়\s*অনুযায়ী|মুনাফা/i.test(catStr);
+    var savingsList = parseJson("oikko_savings", []);
+    var passbookLogs = parseJson("oikko_passbook_logs", []);
+
+    var weights = activeMembers.map(function(m){
+      return isMoneyBased
+        ? memberMoneyWeight(m, savingsList, passbookLogs)
+        : memberShareWeight(m);
+    });
+
+    var totalWeight = weights.reduce(function(a, b){ return a + b; }, 0);
+    if(totalWeight <= 0){
+      alert(isMoneyBased
+        ? "সদস্যদের অ্যাকাউন্টে বণ্টনযোগ্য কোনো টাকা পাওয়া যায়নি!"
+        : "সদস্যদের শেয়ার সংখ্যা শূন্য পাওয়া গেছে!");
+      return;
+    }
+
+    var modeLabel = isMoneyBased ? "সদস্য টাকা অনুযায়ী" : "সদস্য শেয়ার অনুযায়ী";
+    if(!confirm("আপনি কি " + modeLabel + " (" + category + ") বাবদ ৳" + distAmt.toLocaleString() + " (" + activeMembers.length + " জন সদস্যের মধ্যে) বণ্টন করতে চান?")) return;
+
+    var allocated = 0;
+    activeMembers.forEach(function(m, idx){
+      var mid = String(m.memberId || m.id || m.rollNo || "").trim();
+      var shareAmt = (idx === activeMembers.length - 1)
+        ? Math.max(0, Math.round((distAmt - allocated) * 100) / 100)
+        : Math.round(((distAmt * weights[idx]) / totalWeight) * 100) / 100;
+      allocated += shareAmt;
+
+      var actKey = "oikko_member_actions_" + mid;
+      var actObj = parseJson(actKey, { reinvest: 0, withdraw: 0, paidFromProfit: 0, distributedProfit: 0 });
+      actObj.distributedProfit = Math.round(((parseFloat(actObj.distributedProfit) || 0) + shareAmt) * 100) / 100;
+      localStorage.setItem(actKey, JSON.stringify(actObj));
+
+      passbookLogs.push({
+        id: "PROF-" + Date.now() + "-" + idx,
+        memberId: mid,
+        memberName: m.fullName || m.name || "",
+        date: date,
+        category: "প্রফিট বন্টন",
+        subCategory: category,
+        mode: isMoneyBased ? "money" : "share",
+        type: "profit_distribution",
+        note: (note ? note + " - " : "") + modeLabel + " (" + category + ")",
+        amount: shareAmt
+      });
+    });
+
+    localStorage.setItem("oikko_passbook_logs", JSON.stringify(passbookLogs));
+
+    var manualTrans = parseJson("oikko_manual_trans", []);
+    manualTrans.push({
+      id: "DIST-" + Date.now(),
+      date: date,
+      type: "out",
+      category: category,
+      amount: distAmt,
+      method: "প্রফিট ফান্ড",
+      note: (note ? note + " | " : "") + modeLabel + " (" + activeMembers.length + " জন সদস্য)"
+    });
+    localStorage.setItem("oikko_manual_trans", JSON.stringify(manualTrans));
+
+    if(typeof loadCashbookData === "function") loadCashbookData();
+    alert("সফলভাবে " + modeLabel + " ৳" + distAmt.toLocaleString() + " প্রফিট বণ্টন সম্পন্ন হয়েছে!");
+  };
+})();
+</script>
+
+<script>
+(function(){
+  if(window.__oikkoFinalShareMoneyHook) return;
+  window.__oikkoFinalShareMoneyHook = true;
+
+  function jget(k, fb){
+    try{
+      var v = JSON.parse(localStorage.getItem(k) || "null");
+      return (v === null || v === undefined) ? fb : v;
+    }catch(e){ return fb; }
+  }
+
+  function jset(k, v){
+    try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){}
+  }
+
+  function shCount(m){
+    var n = parseInt(String(m.shareCount ?? m.shares ?? m.share ?? m.totalShares ?? 1).replace(/[^0-9]/g, ""), 10);
+    return (isFinite(n) && n >= 1) ? n : 1;
+  }
+
+  function moneyAmt(m, savList, pbLogs){
+    var mid = String(m.memberId || m.id || m.rollNo || "").trim();
+    var sum = 0;
+    if(Array.isArray(savList)){
+      savList.forEach(function(r){
+        if(r && String(r.memberId || r.id || r.rollNo || "").trim() === mid){
+          var a = parseFloat(r.amount ?? r.depositAmount ?? r.savingsAmount ?? 0);
+          if(isFinite(a) && a > 0) sum += a;
+        }
+      });
+    }
+    var act = jget("oikko_member_actions_" + mid, {});
+    sum += (parseFloat(act.reinvest || act.reinvested || 0) || 0);
+    sum -= (parseFloat(act.withdraw || act.withdrawn || 0) || 0);
+    if(sum <= 0){
+      var fb = parseFloat(m.totalSavings ?? m.savingsBalance ?? m.savings ?? m.balance ?? 0);
+      if(isFinite(fb) && fb > 0) sum = fb;
+    }
+    return Math.max(0, sum);
+  }
+
+  function doExactDistribute(date, distAmt, category, note){
+    if(typeof latestAvailableProfitPool !== "undefined" && distAmt > latestAvailableProfitPool){
+      alert("দুঃখিত! আপনার হাতে বর্তমানে ৳" + latestAvailableProfitPool.toLocaleString() + " প্রফিট আছে। এর চেয়ে বেশি টাকা বন্টন করা যাবে না।");
+      return;
+    }
+    var members = jget("oikko_members", []);
+    var active = members.filter(function(m){ return m && m.status !== "closed" && m.accountStatus !== "closed"; });
+    if(!active.length){
+      alert("বণ্টন করার মতো কোনো সদস্য পাওয়া যায়নি!");
+      return;
+    }
+    var isMoney = (category === "সকল সদস্যের সঞ্চয় অনুযায়ী বন্টন");
+    var savList = jget("oikko_savings", []);
+    var pbLogs = jget("oikko_passbook_logs", []);
+
+    var weights = active.map(function(m){
+      return isMoney ? moneyAmt(m, savList, pbLogs) : shCount(m);
+    });
+    var totalW = weights.reduce(function(a, b){ return a + b; }, 0);
+    if(totalW <= 0){
+      alert(isMoney ? "সদস্যদের বণ্টনযোগ্য টাকা শূন্য!" : "সদস্যদের শেয়ার সংখ্যা শূন্য!");
+      return;
+    }
+
+    var modeText = isMoney ? "সদস্য টাকা অনুযায়ী" : "সদস্য শেয়ার অনুযায়ী";
+    if(!confirm("আপনি কি " + modeText + " (" + category + ") বাবদ ৳" + distAmt.toLocaleString() + " (" + active.length + " জন সদস্যের মধ্যে) বণ্টন করতে চান?")) return;
+
+    var alloc = 0;
+    active.forEach(function(m, i){
+      var mid = String(m.memberId || m.id || m.rollNo || "").trim();
+      var amt = (i === active.length - 1)
+        ? Math.max(0, Math.round((distAmt - alloc) * 100) / 100)
+        : Math.round(((distAmt * weights[i]) / totalW) * 100) / 100;
+      alloc += amt;
+
+      var aKey = "oikko_member_actions_" + mid;
+      var aObj = jget(aKey, { reinvest: 0, withdraw: 0, paidFromProfit: 0, distributedProfit: 0 });
+      aObj.distributedProfit = Math.round(((parseFloat(aObj.distributedProfit) || 0) + amt) * 100) / 100;
+      jset(aKey, aObj);
+
+      pbLogs.push({
+        id: "PROF-" + Date.now() + "-" + i,
+        memberId: mid,
+        memberName: m.fullName || m.name || "",
+        date: date,
+        category: "প্রফিট বন্টন",
+        subCategory: category,
+        mode: isMoney ? "money" : "share",
+        type: "profit_distribution",
+        note: (note ? note + " - " : "") + modeText + " (" + category + ")",
+        amount: amt
+      });
+    });
+
+    jset("oikko_passbook_logs", pbLogs);
+
+    var mTrans = jget("oikko_manual_trans", []);
+    mTrans.push({
+      id: "DIST-" + Date.now(),
+      date: date,
+      type: "out",
+      category: category,
+      amount: distAmt,
+      method: "প্রফিট ফান্ড",
+      note: (note ? note + " | " : "") + modeText + " (" + active.length + " জন সদস্য)"
+    });
+    jset("oikko_manual_trans", mTrans);
+
+    if(typeof loadCashbookData === "function") loadCashbookData();
+    alert("সফলভাবে " + modeText + " ৳" + distAmt.toLocaleString() + " প্রফিট বণ্টন সম্পন্ন হয়েছে!");
+  }
+
+  window.executeValidDistributionFromCategory = doExactDistribute;
+})();
+</script>
+
+
+<!-- OIKKO_EXACT_SHARE_V5 -->
+<script>
+(function(){
+  function getJ(k, fb){
+    try{ var v = JSON.parse(localStorage.getItem(k) || "null"); return v === null ? fb : v; }
+    catch(e){ return fb; }
+  }
+  function setJ(k, v){
+    try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){}
+  }
+  function extractShares(m){
+    if(!m || typeof m !== "object") return 1;
+    var keys = ["shareCount", "shares", "share", "totalShares", "shareQty", "share_count", "memberShares", "শেয়ার", "শেয়ার"];
+    for(var i=0;i<keys.length;i++){
+      if(m[keys[i]] !== undefined && m[keys[i]] !== null && String(m[keys[i]]).trim() !== ""){
+        var n = parseInt(String(m[keys[i]]).replace(/[^0-9]/g, ""), 10);
+        if(isFinite(n) && n >= 0) return n;
+      }
+    }
+    return 1;
+  }
+  function extractMoney(m, savList){
+    var mid = String((m && (m.memberId || m.id || m.rollNo || m.roll)) || "").trim();
+    var sum = 0;
+    if(Array.isArray(savList)){
+      for(var i=0;i<savList.length;i++){
+        var r = savList[i];
+        if(!r) continue;
+        var rid = String(r.memberId || r.id || r.rollNo || r.roll || "").trim();
+        if(mid && rid === mid){
+          var a = parseFloat(r.amount ?? r.depositAmount ?? r.savingsAmount ?? 0);
+          if(isFinite(a) && a > 0) sum += a;
+        }
+      }
+    }
+    var act = getJ("oikko_member_actions_" + mid, {});
+    sum += (parseFloat(act.reinvest || act.reinvested || 0) || 0);
+    sum -= (parseFloat(act.withdraw || act.withdrawn || 0) || 0);
+    if(sum <= 0 && m){
+      var fb = parseFloat(m.totalSavings ?? m.savingsBalance ?? m.savings ?? m.balance ?? 0);
+      if(isFinite(fb) && fb > 0) sum = fb;
+    }
+    return Math.max(0, sum);
+  }
+
+  window.executeValidDistributionFromCategory = function(date, distAmt, category, note){
+    distAmt = parseFloat(distAmt) || 0;
+    if(distAmt <= 0){ alert("সঠিক টাকার পরিমাণ দিন।"); return; }
+    if(typeof latestAvailableProfitPool !== "undefined" && distAmt > latestAvailableProfitPool){
+      alert("দুঃখিত! আপনার হাতে বর্তমানে ৳" + latestAvailableProfitPool.toLocaleString() + " প্রফিট আছে। এর চেয়ে বেশি টাকা বন্টন করা যাবে না।");
+      return;
+    }
+    var members = getJ("oikko_members", []);
+    var active = members.filter(function(m){ return m && m.status !== "closed" && m.accountStatus !== "closed"; });
+    if(!active.length){ alert("বণ্টন করার মতো কোনো সক্রিয় সদস্য পাওয়া যায়নি!"); return; }
+
+    var isMoneyMode = (category === "সকল সদস্যের সঞ্চয় অনুযায়ী বন্টন") || /টাকা\s*অনুযায়ী|সঞ্চয়\s*অনুযায়ী|সঞ্চয়\s*অনুযায়ী/i.test(String(category || ""));
+    var savList = getJ("oikko_savings", []);
+    var weights = active.map(function(m){
+      return isMoneyMode ? extractMoney(m, savList) : extractShares(m);
+    });
+    var totalW = weights.reduce(function(a, b){ return a + b; }, 0);
+    if(totalW <= 0){
+      alert(isMoneyMode ? "সদস্যদের বণ্টনযোগ্য টাকা শূন্য!" : "সদস্যদের শেয়ার সংখ্যা শূন্য!");
+      return;
+    }
+
+    var modeName = isMoneyMode ? "সদস্য টাকা অনুযায়ী" : "সদস্য শেয়ার অনুযায়ী";
+    if(!confirm("আপনি কি " + modeName + " (" + category + ") বাবদ ৳" + distAmt.toLocaleString() + " বণ্টন করতে চান?")) return;
+
+    var pbLogs = getJ("oikko_passbook_logs", []);
+    var alloc = 0;
+    active.forEach(function(m, idx){
+      var mid = String(m.memberId || m.id || m.rollNo || m.roll || "").trim();
+      var shareAmt = (idx === active.length - 1)
+        ? Math.max(0, Math.round((distAmt - alloc) * 100) / 100)
+        : Math.round(((distAmt * weights[idx]) / totalW) * 100) / 100;
+      alloc += shareAmt;
+
+      var aKey = "oikko_member_actions_" + mid;
+      var aObj = getJ(aKey, { reinvest: 0, withdraw: 0, paidFromProfit: 0, distributedProfit: 0 });
+      aObj.distributedProfit = Math.round(((parseFloat(aObj.distributedProfit) || 0) + shareAmt) * 100) / 100;
+      setJ(aKey, aObj);
+
+      pbLogs.push({
+        id: "PROF-" + Date.now() + "-" + idx,
+        memberId: mid,
+        memberName: m.fullName || m.name || "",
+        date: date,
+        category: "প্রফিট বন্টন",
+        subCategory: category,
+        mode: isMoneyMode ? "money" : "share",
+        type: "profit_distribution",
+        note: (note ? note + " - " : "") + modeName + " (" + category + ")",
+        amount: shareAmt
+      });
+    });
+    setJ("oikko_passbook_logs", pbLogs);
+
+    var mTrans = getJ("oikko_manual_trans", []);
+    mTrans.push({
+      id: "DIST-" + Date.now(),
+      date: date,
+      type: "out",
+      category: category,
+      amount: distAmt,
+      method: "প্রফিট ফান্ড",
+      note: (note ? note + " | " : "") + modeName + " (" + active.length + " জন সদস্য)"
+    });
+    setJ("oikko_manual_trans", mTrans);
+
+    if(typeof loadCashbookData === "function") loadCashbookData();
+    alert("সফলভাবে " + modeName + " ৳" + distAmt.toLocaleString() + " প্রফিট বণ্টন সম্পন্ন হয়েছে!");
+  };
+})();
+</script>
 </body>
+</html>
+
+</html>
+
+</html>
+
 </html>

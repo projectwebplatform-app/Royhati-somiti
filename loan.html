@@ -102,6 +102,45 @@
                     <div class="form-group col">
                         <label>মোট কিস্তির সংখ্যা (সপ্তাহ) *</label>
                         <input type="number" id="totalWeeks" value="24" required min="1" oninput="calculateTotal()">
+<div id="oikkoScheduleBox" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+  <select id="oikkoScheduleType" onchange="oikkoApplyScheduleUI()" style="padding:6px;border:1px solid #2e7d32;border-radius:4px;background:#fff;font-size:13px;">
+    <option value="week">সপ্তাহ</option>
+    <option value="month">মাস</option>
+    <option value="6month">৬ মাস</option>
+    <option value="manual">ম্যানুয়াল</option>
+  </select>
+  <input type="number" id="oikkoManualCount" min="1" placeholder="ম্যানুয়াল সংখ্যা লিখুন" oninput="oikkoApplyScheduleUI()" style="display:none;width:140px;padding:6px;border:1px solid #2e7d32;border-radius:4px;background:#fff;font-size:13px;">
+</div>
+<script>
+function oikkoApplyScheduleUI(){
+  var sel = document.getElementById("oikkoScheduleType");
+  var man = document.getElementById("oikkoManualCount");
+  var tot = document.getElementById("totalWeeks");
+  if(!sel || !tot) return;
+  var mode = sel.value;
+  if(mode === "manual"){
+    if(man) man.style.display = "inline-block";
+    var mVal = man ? parseInt(man.value, 10) : NaN;
+    if(!isNaN(mVal) && mVal > 0){
+      tot.value = mVal;
+    }
+  } else if(mode === "6month"){
+    if(man) man.style.display = "none";
+    tot.value = 6;
+  } else if(mode === "month"){
+    if(man) man.style.display = "none";
+    var cur = parseInt(tot.value, 10) || 24;
+    tot.value = Math.max(1, Math.round(cur / 4));
+  } else {
+    if(man) man.style.display = "none";
+    var w = parseInt(tot.value, 10);
+    if(isNaN(w) || w <= 0) tot.value = 24;
+  }
+  if(typeof calculateTotal === "function"){
+    try{ calculateTotal(); }catch(e){}
+  }
+}
+</script>
                     </div>
                     <div class="form-group col">
                         <label>নির্ধারিত মোট পাওনা (ঋণ+লাভ+সঞ্চয়)</label>
@@ -546,5 +585,122 @@
 })();
 </script>
 
+
+<!-- OIKKO_LOAN_SCHEDULE_DROPDOWN -->
+<script>
+(function(){
+  var totalInp = document.getElementById("totalWeeks");
+  if(!totalInp) return;
+
+  if(!document.getElementById("oikkoScheduleWrap")){
+    var wrap = document.createElement("div");
+    wrap.id = "oikkoScheduleWrap";
+    wrap.style.cssText = "margin:8px 0;padding:8px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;";
+    wrap.innerHTML =
+      '<label for="oikkoScheduleMode" style="display:block;font-weight:600;margin-bottom:4px;">কিস্তির ধরন ও মেয়াদ (সপ্তাহ / মাস / ৬ মাস / ম্যানুয়াল):</label>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+        '<select id="oikkoScheduleMode" style="padding:6px 8px;border:1px solid #16a34a;border-radius:5px;background:#fff;">' +
+          '<option value="week">সপ্তাহ</option>' +
+          '<option value="month">মাস</option>' +
+          '<option value="6month">৬ মাস</option>' +
+          '<option value="manual">ম্যানুয়াল (নিজে লিখুন)</option>' +
+        '</select>' +
+        '<input type="number" id="oikkoCustomPeriod" min="1" placeholder="কয় মাস/সপ্তাহ (যেমন ২, ৪, ৬)" style="display:none;flex:1;min-width:140px;padding:6px 8px;border:1px solid #16a34a;border-radius:5px;background:#fff;">' +
+      '</div>' +
+      '<small id="oikkoScheduleHint" style="display:block;margin-top:4px;color:#166534;">সপ্তাহ অনুযায়ী কিস্তি হিসাব হবে</small>';
+    totalInp.parentNode.insertBefore(wrap, totalInp);
+  }
+
+  var modeSel = document.getElementById("oikkoScheduleMode");
+  var customInp = document.getElementById("oikkoCustomPeriod");
+  var hintEl = document.getElementById("oikkoScheduleHint");
+
+  function syncSchedule(){
+    var mode = modeSel.value;
+    var disp = document.getElementById("weeklyInstallmentDisp");
+    var totalEl = document.getElementById("totalReceivable");
+    var totalRec = 0;
+    if(totalEl){
+      totalRec = parseFloat(String(totalEl.value || totalEl.innerText || "0").replace(/[^0-9.]/g, "")) || 0;
+    }
+    if(totalRec <= 0 && typeof calculateTotal === "function"){
+      try{ calculateTotal(); }catch(e){}
+      if(totalEl){
+        totalRec = parseFloat(String(totalEl.value || totalEl.innerText || "0").replace(/[^0-9.]/g, "")) || 0;
+      }
+    }
+
+    if(mode === "manual"){
+      customInp.style.display = "inline-block";
+      var customVal = parseInt(customInp.value || "0", 10);
+      var count = (isFinite(customVal) && customVal > 0) ? customVal : (parseInt(totalInp.value || "1", 10) || 1);
+      totalInp.value = count;
+      hintEl.textContent = "ম্যানুয়াল মোড: মোট " + count + " টি কিস্তি হিসেবে হিসাব হবে";
+      if(disp && totalRec > 0){
+        disp.textContent = "কিস্তির প্রতি হার (ম্যানুয়াল " + count + " কিস্তি): ৳" + (totalRec / count).toFixed(2);
+      }
+    } else if(mode === "6month"){
+      customInp.style.display = "none";
+      var mCount = 6;
+      totalInp.value = mCount;
+      hintEl.textContent = "৬ মাস মোড: ৬ টি মাসিক কিস্তি হিসেবে হিসাব হবে";
+      if(disp && totalRec > 0){
+        disp.textContent = "মাসিক কিস্তির হার (৬ মাস): ৳" + (totalRec / mCount).toFixed(2);
+      }
+    } else if(mode === "month"){
+      customInp.style.display = "none";
+      var curW = parseInt(totalInp.value || "24", 10);
+      var months = Math.max(1, Math.round((isFinite(curW) && curW > 0 ? curW : 24) / 4));
+      totalInp.value = months;
+      hintEl.textContent = "মাস মোড: প্রতি মাসে ১টি করে মোট " + months + " টি কিস্তি হিসাব হবে";
+      if(disp && totalRec > 0){
+        disp.textContent = "মাসিক কিস্তির হার: ৳" + (totalRec / months).toFixed(2);
+      }
+    } else {
+      customInp.style.display = "none";
+      var wCount = parseInt(totalInp.value || "24", 10);
+      if(!isFinite(wCount) || wCount <= 0) wCount = 24;
+      totalInp.value = wCount;
+      hintEl.textContent = "সপ্তাহ মোড: প্রতি সপ্তাহে ১টি করে মোট " + wCount + " টি কিস্তি হিসাব হবে";
+      if(disp && totalRec > 0){
+        disp.textContent = "সাপ্তাহিক কিস্তির হার: ৳" + (totalRec / wCount).toFixed(2);
+      }
+    }
+    totalInp.setAttribute("data-schedule-mode", mode);
+  }
+
+  modeSel.addEventListener("change", syncSchedule);
+  customInp.addEventListener("input", syncSchedule);
+  totalInp.addEventListener("input", function(){
+    if(modeSel.value !== "manual") syncSchedule();
+  });
+  ["purchasePrice", "loanAmount", "profitAmount", "advanceSavings"].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el) el.addEventListener("input", function(){ setTimeout(syncSchedule, 30); });
+  });
+
+  if(typeof window.saveLoan === "function"){
+    var origSaveLoan = window.saveLoan;
+    window.saveLoan = function(ev){
+      syncSchedule();
+      var res = origSaveLoan.apply(this, arguments);
+      try{
+        var loans = JSON.parse(localStorage.getItem("oikko_loans") || "[]");
+        if(Array.isArray(loans) && loans.length){
+          var last = loans[loans.length - 1];
+          last.scheduleMode = modeSel.value;
+          last.customPeriod = parseInt(customInp.value || "0", 10) || null;
+          localStorage.setItem("oikko_loans", JSON.stringify(loans));
+        }
+      }catch(e){}
+      return res;
+    };
+  }
+
+  setTimeout(syncSchedule, 100);
+})();
+</script>
 </body>
+</html>
+
 </html>

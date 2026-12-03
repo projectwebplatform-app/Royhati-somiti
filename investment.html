@@ -102,6 +102,262 @@
                     <div class="form-group col">
                         <label>মোট কিস্তির সংখ্যা (সপ্তাহ) *</label>
                         <input type="number" id="totalWeeks" value="24" required min="1" oninput="calculateTotal()">
+<div id="oikkoScheduleBox" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+  <select id="oikkoScheduleType" onchange="oikkoApplyScheduleUI()" style="padding:6px;border:1px solid #2e7d32;border-radius:4px;background:#fff;font-size:13px;">
+    <option value="week">সপ্তাহ</option>
+    <option value="month">মাস</option>
+    <option value="manual">ম্যানুয়াল (ঐচ্ছিক)</option>
+  </select>
+  <select id="oikkoWeekSelect" onchange="oikkoApplyScheduleUI()" style="padding:6px;border:1px solid #2e7d32;border-radius:4px;background:#fff;font-size:13px;">
+    <option value="1">1সপ্তাহ</option>
+    <option value="2">2সপ্তাহ</option>
+    <option value="3">3সপ্তাহ</option>
+    <option value="4">4সপ্তাহ</option>
+    <option value="5">5সপ্তাহ</option>
+    <option value="6">6সপ্তাহ</option>
+    <option value="7">7সপ্তাহ</option>
+    <option value="8">8সপ্তাহ</option>
+    <option value="9">9সপ্তাহ</option>
+    <option value="10">10সপ্তাহ</option>
+    <option value="11">11সপ্তাহ</option>
+    <option value="12">12সপ্তাহ</option>
+    <option value="13">13সপ্তাহ</option>
+    <option value="14">14সপ্তাহ</option>
+    <option value="15">15সপ্তাহ</option>
+    <option value="16">16সপ্তাহ</option>
+    <option value="17">17সপ্তাহ</option>
+    <option value="18">18সপ্তাহ</option>
+    <option value="19">19সপ্তাহ</option>
+    <option value="20">20সপ্তাহ</option>
+    <option value="21">21সপ্তাহ</option>
+    <option value="22">22সপ্তাহ</option>
+    <option value="23">23সপ্তাহ</option>
+    <option value="24">24সপ্তাহ</option>
+    <option value="25">25সপ্তাহ</option>
+    <option value="26">26সপ্তাহ</option>
+    <option value="27">27সপ্তাহ</option>
+    <option value="28">28সপ্তাহ</option>
+    <option value="29">29সপ্তাহ</option>
+    <option value="30">30সপ্তাহ</option>
+    <option value="31">31সপ্তাহ</option>
+    <option value="32">32সপ্তাহ</option>
+    <option value="33">33সপ্তাহ</option>
+    <option value="34">34সপ্তাহ</option>
+    <option value="35">35সপ্তাহ</option>
+    <option value="36">36সপ্তাহ</option>
+    <option value="37">37সপ্তাহ</option>
+    <option value="38">38সপ্তাহ</option>
+    <option value="39">39সপ্তাহ</option>
+    <option value="40">40সপ্তাহ</option>
+    <option value="41">41সপ্তাহ</option>
+    <option value="42">42সপ্তাহ</option>
+    <option value="43">43সপ্তাহ</option>
+    <option value="44">44সপ্তাহ</option>
+    <option value="45">45সপ্তাহ</option>
+    <option value="46">46সপ্তাহ</option>
+    <option value="47">47সপ্তাহ</option>
+    <option value="48">48সপ্তাহ</option>
+    <option value="49">49সপ্তাহ</option>
+    <option value="50">50সপ্তাহ</option>
+    <option value="51">51সপ্তাহ</option>
+    <option value="52">52সপ্তাহ</option>
+    <option value="53">53সপ্তাহ</option>
+    <option value="54">54সপ্তাহ</option>
+    <option value="55">55সপ্তাহ</option>
+    <option value="56">56সপ্তাহ</option>
+    <option value="57">57সপ্তাহ</option>
+    <option value="58">58সপ্তাহ</option>
+    <option value="59">59সপ্তাহ</option>
+    <option value="60">60সপ্তাহ</option>
+    <option value="61">61সপ্তাহ</option>
+    <option value="62">62সপ্তাহ</option>
+    <option value="63">63সপ্তাহ</option>
+    <option value="64">64সপ্তাহ</option>
+    <option value="65">65সপ্তাহ</option>
+    <option value="66">66সপ্তাহ</option>
+    <option value="67">67সপ্তাহ</option>
+    <option value="68">68সপ্তাহ</option>
+    <option value="69">69সপ্তাহ</option>
+    <option value="70">70সপ্তাহ</option>
+    <option value="71">71সপ্তাহ</option>
+    <option value="72">72সপ্তাহ</option>
+    <option value="73">73সপ্তাহ</option>
+    <option value="74">74সপ্তাহ</option>
+    <option value="75">75সপ্তাহ</option>
+    <option value="76">76সপ্তাহ</option>
+    <option value="77">77সপ্তাহ</option>
+    <option value="78">78সপ্তাহ</option>
+    <option value="79">79সপ্তাহ</option>
+    <option value="80">80সপ্তাহ</option>
+    <option value="81">81সপ্তাহ</option>
+    <option value="82">82সপ্তাহ</option>
+    <option value="83">83সপ্তাহ</option>
+    <option value="84">84সপ্তাহ</option>
+    <option value="85">85সপ্তাহ</option>
+    <option value="86">86সপ্তাহ</option>
+    <option value="87">87সপ্তাহ</option>
+    <option value="88">88সপ্তাহ</option>
+    <option value="89">89সপ্তাহ</option>
+    <option value="90">90সপ্তাহ</option>
+    <option value="91">91সপ্তাহ</option>
+    <option value="92">92সপ্তাহ</option>
+    <option value="93">93সপ্তাহ</option>
+    <option value="94">94সপ্তাহ</option>
+    <option value="95">95সপ্তাহ</option>
+    <option value="96">96সপ্তাহ</option>
+    <option value="97">97সপ্তাহ</option>
+    <option value="98">98সপ্তাহ</option>
+    <option value="99">99সপ্তাহ</option>
+    <option value="100">100সপ্তাহ</option>
+    <option value="101">101সপ্তাহ</option>
+    <option value="102">102সপ্তাহ</option>
+    <option value="103">103সপ্তাহ</option>
+    <option value="104">104সপ্তাহ</option>
+  </select>
+  <select id="oikkoMonthSelect" onchange="oikkoApplyScheduleUI()" style="display:none;padding:6px;border:1px solid #2e7d32;border-radius:4px;background:#fff;font-size:13px;">
+    <option value="1">1মাস</option>
+    <option value="2">2মাস</option>
+    <option value="3">3মাস</option>
+    <option value="4">4মাস</option>
+    <option value="5">5মাস</option>
+    <option value="6">6মাস</option>
+    <option value="7">7মাস</option>
+    <option value="8">8মাস</option>
+    <option value="9">9মাস</option>
+    <option value="10">10মাস</option>
+    <option value="11">11মাস</option>
+    <option value="12">12মাস</option>
+    <option value="13">13মাস</option>
+    <option value="14">14মাস</option>
+    <option value="15">15মাস</option>
+    <option value="16">16মাস</option>
+    <option value="17">17মাস</option>
+    <option value="18">18মাস</option>
+    <option value="19">19মাস</option>
+    <option value="20">20মাস</option>
+    <option value="21">21মাস</option>
+    <option value="22">22মাস</option>
+    <option value="23">23মাস</option>
+    <option value="24">24মাস</option>
+  </select>
+  <input type="text" id="oikkoManualCount" placeholder="ঐচ্ছিক: সংখ্যা ও সপ্তাহ/মাস লিখুন" oninput="oikkoApplyScheduleUI()" style="display:none;width:185px;padding:6px;border:1px solid #2e7d32;border-radius:4px;background:#fff;font-size:13px;">
+</div>
+<!-- OIKKO_LOAN_SCHEDULE_DROPDOWN -->
+<script>
+(function(){
+  var bnMap = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+  function parseBnNum(txt){
+    if(!txt) return NaN;
+    var norm = String(txt).replace(/[০-৯]/g, function(ch){ return bnMap[ch] || ch; });
+    var m = norm.match(/\d+/);
+    return m ? parseInt(m[0], 10) : NaN;
+  }
+
+  function updateTotalLabel(unit){
+    var tot = document.getElementById("totalWeeks");
+    if(!tot) return;
+    var grp = tot.closest(".form-group") || tot.parentNode;
+    if(!grp) return;
+    var lbl = grp.querySelector("label");
+    if(!lbl) return;
+    if(unit === "month"){
+      lbl.textContent = "মোট কিস্তির সংখ্যা (মাস)";
+    } else {
+      lbl.textContent = "মোট কিস্তির সংখ্যা (সপ্তাহ)";
+    }
+  }
+
+  window.oikkoApplyScheduleUI = function(){
+    var sel = document.getElementById("oikkoScheduleType");
+    var mSel = document.getElementById("oikkoMonthSelect");
+    var wSel = document.getElementById("oikkoWeekSelect");
+    var man = document.getElementById("oikkoManualCount");
+    var tot = document.getElementById("totalWeeks");
+    if(!sel || !tot) return;
+
+    var mode = sel.value;
+    var resolvedUnit = "week";
+    var count = parseInt(tot.value, 10) || 1;
+
+    if(mode === "month"){
+      resolvedUnit = "month";
+      if(mSel) mSel.style.display = "inline-block";
+      if(wSel) wSel.style.display = "none";
+      if(man) man.style.display = "none";
+      count = mSel ? (parseInt(mSel.value, 10) || 1) : 1;
+      tot.value = count;
+    } else if(mode === "week"){
+      resolvedUnit = "week";
+      if(mSel) mSel.style.display = "none";
+      if(wSel) wSel.style.display = "inline-block";
+      if(man) man.style.display = "none";
+      count = wSel ? (parseInt(wSel.value, 10) || 1) : 1;
+      tot.value = count;
+    } else {
+      if(mSel) mSel.style.display = "none";
+      if(wSel) wSel.style.display = "none";
+      if(man) man.style.display = "inline-block";
+      var raw = man ? man.value.trim() : "";
+      if(/মাস|month/i.test(raw)) resolvedUnit = "month";
+      else if(/সপ্তাহ|week/i.test(raw)) resolvedUnit = "week";
+      else resolvedUnit = tot.getAttribute("data-schedule-unit") || "week";
+      var parsed = parseBnNum(raw);
+      if(!isNaN(parsed) && parsed > 0){
+        count = parsed;
+        tot.value = count;
+      }
+    }
+
+    updateTotalLabel(resolvedUnit);
+    tot.setAttribute("data-schedule-mode", mode);
+    tot.setAttribute("data-schedule-unit", resolvedUnit);
+    tot.setAttribute("data-installment-count", String(count));
+
+    if(typeof calculateTotal === "function"){
+      try{ calculateTotal(); }catch(e){}
+    }
+    if(typeof calcLoanAuto === "function"){
+      try{ calcLoanAuto(); }catch(e){}
+    }
+  };
+
+  function attachSaveHook(){
+    if(typeof window.saveLoan === "function" && !window.saveLoan._oikkoWrapped){
+      var orig = window.saveLoan;
+      var wrapped = function(ev){
+        window.oikkoApplyScheduleUI();
+        var res = orig.apply(this, arguments);
+        try{
+          var sel = document.getElementById("oikkoScheduleType");
+          var tot = document.getElementById("totalWeeks");
+          var man = document.getElementById("oikkoManualCount");
+          var loans = JSON.parse(localStorage.getItem("oikko_loans") || "[]");
+          if(Array.isArray(loans) && loans.length){
+            var last = loans[loans.length - 1];
+            last.scheduleType = sel ? sel.value : "week";
+            last.scheduleUnit = tot ? (tot.getAttribute("data-schedule-unit") || "week") : "week";
+            last.installmentCount = tot ? (parseInt(tot.value, 10) || 1) : 1;
+            last.manualScheduleText = man ? man.value : "";
+            localStorage.setItem("oikko_loans", JSON.stringify(loans));
+          }
+        }catch(e){}
+        return res;
+      };
+      wrapped._oikkoWrapped = true;
+      window.saveLoan = wrapped;
+    }
+  }
+
+  setTimeout(function(){
+    var wSel = document.getElementById("oikkoWeekSelect");
+    if(wSel) wSel.value = "24";
+    attachSaveHook();
+    window.oikkoApplyScheduleUI();
+  }, 120);
+})();
+</script>
+
+
                     </div>
                     <div class="form-group col">
                         <label>নির্ধারিত মোট পাওনা (ঋণ+লাভ+সঞ্চয়)</label>
