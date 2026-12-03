@@ -565,7 +565,62 @@
   document.addEventListener("change", function(){ setTimeout(renderShareBadge, 40); }, true);
 })();
 </script>
+
+<!-- OIKKO_PASSBOOK_ADV_PROF_SYNC -->
+<script>
+(function(){
+  function syncPassbookAdvProf(){
+    try{
+      var reps = JSON.parse(localStorage.getItem("oikko_repayments") || "[]");
+      var loans = JSON.parse(localStorage.getItem("oikko_loans") || "[]");
+      var members = JSON.parse(localStorage.getItem("oikko_members") || "[]");
+      if(!Array.isArray(reps)) return;
+
+      var loanMap = {};
+      (Array.isArray(loans) ? loans : []).forEach(function(ln){
+        var k = String(ln.loanId || ln.id || "");
+        if(k) loanMap[k] = ln;
+      });
+
+      var advByMember = {}, profByMember = {};
+      reps.forEach(function(r){
+        var ln = loanMap[String(r.loanId || r.id || "")] || {};
+        var mNum = String(r.memberNumber || ln.memberNumber || "").trim();
+        var mName = String(r.memberName || ln.memberName || "").trim();
+        var key = mNum || mName;
+        if(!key) return;
+        var adv = parseFloat(r.advancePart || 0) || 0;
+        var prf = parseFloat(r.profitPart || 0) || 0;
+        advByMember[key] = (advByMember[key] || 0) + adv;
+        profByMember[key] = (profByMember[key] || 0) + prf;
+        if(mNum && mName && mNum !== mName){
+          advByMember[mName] = (advByMember[mName] || 0) + adv;
+          profByMember[mName] = (profByMember[mName] || 0) + prf;
+        }
+      });
+
+      (Array.isArray(members) ? members : []).forEach(function(m){
+        var mid = String(m.memberNumber || m.id || m.memberId || "").trim();
+        var mnm = String(m.memberName || m.name || "").trim();
+        var k = mid || mnm;
+        if(!k) return;
+        var actKey = "oikko_member_actions_" + (mid || mnm);
+        var act = {};
+        try{ act = JSON.parse(localStorage.getItem(actKey) || "{}"); }catch(e){ act = {}; }
+        act.advanceSavings = Math.round(((advByMember[mid] || advByMember[mnm] || 0)) * 100) / 100;
+        act.memberProfit = Math.round(((profByMember[mid] || profByMember[mnm] || 0)) * 100) / 100;
+        localStorage.setItem(actKey, JSON.stringify(act));
+      });
+    }catch(e){}
+  }
+
+  window.addEventListener("storage", syncPassbookAdvProf);
+  setTimeout(syncPassbookAdvProf, 180);
+})();
+</script>
 </body>
+</html>
+
 </html>
 
 </html>

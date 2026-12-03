@@ -398,7 +398,147 @@
   setTimeout(boot, 500);
 })();
 </script>
+
+<!-- OIKKO_FULL_SETTLEMENT_SYNC -->
+<script>
+(function(){
+  function syncSettlements(){
+    try{
+      var loans = JSON.parse(localStorage.getItem("oikko_loans") || "[]");
+      var reps = JSON.parse(localStorage.getItem("oikko_repayments") || "[]");
+      var txns = JSON.parse(localStorage.getItem("oikko_transactions") || "[]");
+      if(!Array.isArray(loans)) return;
+      var changed = false;
+      loans.forEach(function(ln){
+        var lid = String(ln.loanId || ln.id || "");
+        var totalRec = parseFloat(ln.totalReceivable || ln.totalAmount || ln.loanAmount || ln.principalAmount || 0) || 0;
+        var paidSum = 0;
+        if(Array.isArray(reps)){
+          reps.forEach(function(r){
+            var rid = String(r.loanId || r.id || "");
+            if(lid && rid === lid){
+              paidSum += parseFloat(r.collectAmount || r.amount || r.installmentAmount || 0) || 0;
+            }
+          });
+        }
+        var due = Math.max(0, totalRec - paidSum);
+        if(totalRec > 0 && paidSum >= totalRec - 0.01){
+          if(ln.status !== "paid" || ln.settled !== true){
+            ln.status = "paid";
+            ln.settled = true;
+            ln.dueAmount = 0;
+            changed = true;
+            var tag = "FULL_SETTLED_" + lid;
+            var exists = Array.isArray(txns) && txns.some(function(t){ return t && t.refTag === tag; });
+            if(!exists && Array.isArray(txns)){
+              txns.unshift({
+                id: Date.now() + Math.floor(Math.random()*999),
+                refTag: tag,
+                date: new Date().toLocaleDateString("bn-BD"),
+                memberNumber: ln.memberNumber || "",
+                memberName: ln.memberName || "",
+                type: "ঋণ পূর্ণ পরিশোধ",
+                note: "বকেয়া ছিল, একবারে সম্পূর্ণ ঋণ পরিশোধ করেছেন (লোন আইডি: " + lid + ")",
+                amount: paidSum
+              });
+              localStorage.setItem("oikko_transactions", JSON.stringify(txns));
+            }
+          }
+        } else {
+          ln.dueAmount = due;
+        }
+      });
+      if(changed){
+        localStorage.setItem("oikko_loans", JSON.stringify(loans));
+      }
+    }catch(e){}
+  }
+  window.addEventListener("storage", syncSettlements);
+  document.addEventListener("submit", function(){ setTimeout(syncSettlements, 150); }, true);
+  setTimeout(syncSettlements, 120);
+})();
+</script>
+
+<!-- OIKKO_PROPORTIONAL_SPLIT_SYNC -->
+<script>
+(function(){
+  function splitRepayments(){
+    try{
+      var loans = JSON.parse(localStorage.getItem("oikko_loans") || "[]");
+      var reps = JSON.parse(localStorage.getItem("oikko_repayments") || "[]");
+      if(!Array.isArray(loans) || !Array.isArray(reps)) return;
+      var changed = false;
+
+      var byLoan = {};
+      reps.forEach(function(r, idx){
+        var lid = String(r.loanId || r.id || "");
+        if(!byLoan[lid]) byLoan[lid] = [];
+        byLoan[lid].push({ r: r, idx: idx });
+      });
+
+      loans.forEach(function(ln){
+        var lid = String(ln.loanId || ln.id || "");
+        var list = byLoan[lid] || [];
+        if(!list.length) return;
+
+        var prinTot = parseFloat(ln.loanAmount || ln.principalAmount || ln.purchasePrice || 0) || 0;
+        var profTot = parseFloat(ln.profitAmount || 0) || 0;
+        var advTot = parseFloat(ln.advanceSavings || ln.savingsAmount || 0) || 0;
+        var totPay = parseFloat(ln.totalReceivable || ln.totalAmount || (prinTot + profTot + advTot) || 0) || 0;
+        if(totPay <= 0) totPay = prinTot + profTot + advTot;
+        if(totPay <= 0) return;
+
+        var cumPrin = 0, cumProf = 0, cumAdv = 0;
+        list.forEach(function(entry, i){
+          var r = entry.r;
+          var amt = parseFloat(r.collectAmount || r.amount || r.installmentAmount || 0) || 0;
+          if(amt < 0) amt = 0;
+          var pPart, fPart, aPart;
+          if(i === list.length - 1 && Math.abs(amt - totPay) < 0.02){
+            pPart = Math.max(0, Math.round((prinTot - cumPrin) * 100) / 100);
+            fPart = Math.max(0, Math.round((profTot - cumProf) * 100) / 100);
+            aPart = Math.max(0, Math.round((amt - pPart - fPart) * 100) / 100);
+          } else {
+            pPart = Math.round(((amt * prinTot) / totPay) * 100) / 100;
+            fPart = Math.round(((amt * profTot) / totPay) * 100) / 100;
+            aPart = Math.max(0, Math.round((amt - pPart - fPart) * 100) / 100);
+          }
+          cumPrin += pPart; cumProf += fPart; cumAdv += aPart;
+          if(r.principalPart !== pPart || r.profitPart !== fPart || r.advancePart !== aPart){
+            r.principalPart = pPart;
+            r.profitPart = fPart;
+            r.advancePart = aPart;
+            changed = true;
+          }
+        });
+
+        var due = Math.max(0, Math.round((totPay - (cumPrin + cumProf + cumAdv)) * 100) / 100);
+        if(due <= 0.01){
+          ln.status = "paid";
+          ln.settled = true;
+          ln.dueAmount = 0;
+        } else {
+          ln.dueAmount = due;
+        }
+      });
+
+      if(changed){
+        localStorage.setItem("oikko_repayments", JSON.stringify(reps));
+        localStorage.setItem("oikko_loans", JSON.stringify(loans));
+        window.dispatchEvent(new Event("storage"));
+      }
+    }catch(e){}
+  }
+
+  document.addEventListener("submit", function(){ setTimeout(splitRepayments, 120); }, true);
+  setTimeout(splitRepayments, 150);
+})();
+</script>
 </body>
+</html>
+
+</html>
+
 </html>
 <script>
 (function() {

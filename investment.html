@@ -869,5 +869,60 @@
   }, 1000);
 })();
 </script>
+
+<!-- OIKKO_FRESH_MEMBER_AFTER_SETTLE -->
+<script>
+(function(){
+  function refreshActiveLoanCheck(){
+    try{
+      var loans = JSON.parse(localStorage.getItem("oikko_loans") || "[]");
+      var reps = JSON.parse(localStorage.getItem("oikko_repayments") || "[]");
+      if(!Array.isArray(loans)) return;
+      var updated = false;
+      loans.forEach(function(ln){
+        var lid = String(ln.loanId || ln.id || "");
+        var totalRec = parseFloat(ln.totalReceivable || ln.totalAmount || ln.loanAmount || ln.principalAmount || 0) || 0;
+        var paidSum = 0;
+        if(Array.isArray(reps)){
+          reps.forEach(function(r){
+            if(lid && String(r.loanId || r.id || "") === lid){
+              paidSum += parseFloat(r.collectAmount || r.amount || r.installmentAmount || 0) || 0;
+            }
+          });
+        }
+        if(totalRec > 0 && paidSum >= totalRec - 0.01 && ln.status !== "paid"){
+          ln.status = "paid";
+          ln.settled = true;
+          ln.dueAmount = 0;
+          updated = true;
+        }
+      });
+      if(updated){
+        localStorage.setItem("oikko_loans", JSON.stringify(loans));
+      }
+      if(typeof window.checkMemberActiveLoan === "function" && !window.checkMemberActiveLoan._oikkoClean){
+        var origCheck = window.checkMemberActiveLoan;
+        var cleanCheck = function(){
+          var allLoans = JSON.parse(localStorage.getItem("oikko_loans") || "[]");
+          var activeOnly = (Array.isArray(allLoans) ? allLoans : []).filter(function(x){
+            var st = String(x.status || "").toLowerCase();
+            var due = (x.dueAmount !== undefined) ? parseFloat(x.dueAmount) : 1;
+            return st !== "paid" && st !== "settled" && st !== "closed" && due > 0;
+          });
+          localStorage.setItem("oikko_loans", JSON.stringify(activeOnly));
+          var res = origCheck.apply(this, arguments);
+          localStorage.setItem("oikko_loans", JSON.stringify(allLoans));
+          return res;
+        };
+        cleanCheck._oikkoClean = true;
+        window.checkMemberActiveLoan = cleanCheck;
+      }
+    }catch(e){}
+  }
+  setTimeout(refreshActiveLoanCheck, 140);
+})();
+</script>
 </body>
+</html>
+
 </html>
