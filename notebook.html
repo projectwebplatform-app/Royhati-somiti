@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>সমিতির খাতা ও মিটিং রেজিস্টার</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f4fbf6; color: #1b2e22; }
+  .top-bar { background: #1b5e20; color: #fff; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; }
+  .top-bar a { color: #dcedc8; text-decoration: none; font-size: 13px; font-weight: 600; background: rgba(255,255,255,0.14); padding: 5px 10px; border-radius: 6px; }
+  .wrap { max-width: 840px; margin: 14px auto; padding: 0 12px 45px; }
+  .card { background: #fff; border: 1px solid #c8e6c9; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  label.lbl { display: block; font-size: 13px; font-weight: 700; color: #1b5e20; margin-bottom: 5px; }
+  select.main-select, .filter-bar select { width: 100%; padding: 10px; border: 1.5px solid #2e7d32; border-radius: 8px; background: #f9fdf9; font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+  .title-input { width: 100%; box-sizing: border-box; font-size: 18px; font-weight: 700; padding: 9px 10px; border: 1px solid #a5d6a7; border-radius: 8px; margin-bottom: 10px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .field-box label { display: block; font-size: 12px; font-weight: 600; color: #2e7d32; margin-bottom: 3px; }
+  .field-box input { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #a5d6a7; border-radius: 7px; font-size: 13.5px; }
+  .body-input { width: 100%; box-sizing: border-box; font-size: 14px; line-height: 1.6; min-height: 110px; padding: 10px; border: 1px solid #a5d6a7; border-radius: 8px; margin-bottom: 8px; }
+  .sheet-wrap { overflow-x: auto; margin-bottom: 10px; border: 1px solid #a5d6a7; border-radius: 8px; }
+  table.excel-grid, .view-table { width: 100%; border-collapse: collapse; min-width: 460px; }
+  table.excel-grid th, table.excel-grid td, .view-table th, .view-table td { border: 1px solid #c8e6c9; padding: 5px 7px; text-align: left; }
+  table.excel-grid th, .view-table th { background: #e8f5e9; color: #1b5e20; }
+  table.excel-grid input { width: 100%; box-sizing: border-box; border: none; padding: 4px; background: transparent; font-size: 13px; }
+  .sheet-tools, .row-actions, .note-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .btn-sm { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: 600; }
+  .btn-save { background: #2e7d32; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .btn-print { background: #1565c0; color: #fff; border: none; padding: 8px 13px; border-radius: 7px; font-weight: 600; cursor: pointer; font-size: 13px; }
+  .btn-clear { background: #eceff1; color: #37474f; border: none; padding: 10px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .note-list { display: grid; gap: 10px; margin-top: 10px; }
+  .note-card { background: #fff; border-left: 5px solid #2e7d32; border-radius: 8px; padding: 12px 14px; border-top: 1px solid #e0f2f1; border-right: 1px solid #e0f2f1; border-bottom: 1px solid #e0f2f1; }
+  .note-meta { display: flex; justify-content: space-between; font-size: 12px; color: #546e7a; margin-bottom: 6px; }
+  .note-title { font-size: 18px; font-weight: 700; margin: 0 0 6px; color: #1b5e20; }
+  .kv-line { font-size: 13px; margin: 2px 0; }
+  .note-body { font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; margin: 8px 0 10px; }
+  .btn-edit { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; padding: 6px 11px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: 600; }
+  .btn-del { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; padding: 6px 11px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="top-bar"><strong>সমিতির খাতা ও মিটিং রেজিস্টার</strong><a href="index.html">ড্যাশবোর্ড</a></div>
+  <div class="wrap">
+    <div class="card">
+      <input type="hidden" id="editId">
+      <label class="lbl" for="noteCategory">খাতা বা ফরম নির্বাচন করুন:</label>
+      <select id="noteCategory" class="main-select" onchange="onCategoryChange()">
+        <option value="সাপ্তাহিক ও মাসিক মিটিং খাতা">সাপ্তাহিক ও মাসিক মিটিং খাতা (উপস্থিতি, সাইন ও আলোচনা)</option>
+        <option value="নোটপ্যাড ও রাফ খাতা">নোটপ্যাড ও রাফ খাতা</option>
+        <option value="সদস্য ভর্তি ও রেজিস্ট্রি খাতা">সদস্য ভর্তি ও রেজিস্ট্রি খাতা</option>
+        <option value="কিস্তি আদায় খাতা">কিস্তি আদায় খাতা</option>
+        <option value="বকেয়া ও ঋণ খাতা">বকেয়া ও ঋণ খাতা</option>
+        <option value="এক্সেল হিসাব শিট">এক্সেল হিসাব শিট</option>
+        <option value="ডকুমেন্ট ও কাগজপত্র">ডকুমেন্ট ও কাগজপত্র</option>
+      </select>
+      <input type="text" id="noteTitle" class="title-input" placeholder="খাতা বা মিটিংয়ের বড় শিরোনাম লিখুন...">
+      <div id="dynamicFields" class="grid-2"></div>
+      <div id="tableBox" style="display:none;">
+        <div class="sheet-tools">
+          <button type="button" class="btn-sm" onclick="addRow()">+ সারি যোগ</button>
+          <button type="button" class="btn-sm" id="btnAddCol" onclick="addCol()">+ কলাম যোগ</button>
+          <button type="button" class="btn-sm" id="btnSum" onclick="calcSum()">যোগফল</button>
+        </div>
+        <div class="sheet-wrap"><table class="excel-grid" id="gridTable"></table></div>
+        <div id="sumDisp" style="font-size:13px;font-weight:700;color:#1b5e20;"></div>
+      </div>
+      <div id="noteBox"><textarea id="noteBody" class="body-input" placeholder="বিস্তারিত লেখা লিখুন..."></textarea></div>
+      <div class="row-actions">
+        <button type="button" class="btn-save" onclick="saveEntry()">সেভ করুন</button>
+        <button type="button" class="btn-print" onclick="printDraft()">প্রিন্ট করুন</button>
+        <button type="button" class="btn-clear" onclick="clearForm()">ফাঁকা করুন</button>
+      </div>
+    </div>
+    <div class="filter-bar">
+      <select id="filterSelect" onchange="renderList()">
+        <option value="সব">সব খাতার সেভ করা লেখা</option>
+        <option value="সাপ্তাহিক ও মাসিক মিটিং খাতা">সাপ্তাহিক ও মাসিক মিটিং খাতা</option>
+        <option value="নোটপ্যাড ও রাফ খাতা">নোটপ্যাড ও রাফ খাতা</option>
+        <option value="সদস্য ভর্তি ও রেজিস্ট্রি খাতা">সদস্য ভর্তি ও রেজিস্ট্রি খাতা</option>
+        <option value="কিস্তি আদায় খাতা">কিস্তি আদায় খাতা</option>
+        <option value="বকেয়া ও ঋণ খাতা">বকেয়া ও ঋণ খাতা</option>
+        <option value="এক্সেল হিসাব শিট">এক্সেল হিসাব শিট</option>
+        <option value="ডকুমেন্ট ও কাগজপত্র">ডকুমেন্ট ও কাগজপত্র</option>
+      </select>
+    </div>
+    <div class="note-list" id="entryList"></div>
+  </div>
+<script>
+const KEY="oikko_notebook_v3";
+const TPL={
+  "সাপ্তাহিক ও মাসিক মিটিং খাতা":{
+    fields:[["mType","মিটিংয়ের ধরন (সাপ্তাহিক/মাসিক)"],["mDate","তারিখ ও সময়"],["mPlace","স্থান"],["mPresider","সভাপতি / সঞ্চালক"]],
+    hasTable:true,addCol:true,hasBody:true,
+    ph:"উপস্থাপিত বিষয়:\n-\n\nআলোচনার বিষয় ও গৃহীত সিদ্ধান্ত:\n-",
+    h:["ক্রমিক","উপস্থিত সদস্যের নাম","রোল / পদবি","সাইন / স্বাক্ষর"],
+    r:[["১","","",""],["২","","",""],["৩","","",""],["৪","","",""]]
+  },
+  "নোটপ্যাড ও রাফ খাতা":{fields:[],hasTable:false,hasBody:true,ph:"ছোট নোট বা হিসাবের রাফ লিখুন..."},
+  "সদস্য ভর্তি ও রেজিস্ট্রি খাতা":{fields:[["memberName","সদস্যের নাম"],["nidOrAge","বয়স / জাতীয় পরিচয়পত্র"],["phone","মোবাইল"],["address","ঠিকানা"],["shareFee","শেয়ার / ভর্তি ফি"],["admDate","ভর্তির তারিখ"]],hasTable:false,hasBody:true,ph:"নমিনির তথ্য বা রেজিস্ট্রি নোট..."},
+  "কিস্তি আদায় খাতা":{fields:[["member","সদস্যের নাম ও রোল"],["instNo","কিস্তি নম্বর / সপ্তাহ বা মাস"],["amount","আদায়কৃত কিস্তি"],["dueLeft","অবশিষ্ট বকেয়া"],["payDate","তারিখ"]],hasTable:true,addCol:false,hasBody:true,ph:"কিস্তি আদায় সংক্রান্ত নোট...",h:["ক্রমিক","সদস্যের নাম","কিস্তির টাকা","মন্তব্য"],r:[["১","","",""],["২","","",""]]},
+  "বকেয়া ও ঋণ খাতা":{fields:[["borrower","ঋণগ্রহীতার নাম"],["loanAmt","মোট ঋণ"],["paidAmt","পরিশোধিত টাকা"],["dueAmt","বকেয়া টাকা"]],hasTable:true,addCol:true,hasBody:true,ph:"বকেয়া ও কিস্তির শর্ত...",h:["ক্রমিক","সদস্যের নাম","ঋণের টাকা","বকেয়া টাকা"],r:[["১","","",""],["২","","",""]]},
+  "এক্সেল হিসাব শিট":{fields:[["sheetDate","তারিখ / মাস"]],hasTable:true,addCol:true,hasBody:false,ph:"",h:["ক্রমিক","বিবরণ","টাকা","মন্তব্য"],r:[["১","","",""],["২","","",""],["৩","","",""]]},
+  "ডকুমেন্ট ও কাগজপত্র":{fields:[["docRef","বিষয় / স্মারক"],["docDate","তারিখ"]],hasTable:false,hasBody:true,ph:"সমিতির আবেদন, নোটিশ বা কাগজপত্রের পূর্ণ লেখা লিখুন..."}
+};
+let grid={h:[],r:[]}, fVals={};
+const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const load=()=>JSON.parse(localStorage.getItem(KEY)||"[]");
+const saveAll=d=>localStorage.setItem(KEY,JSON.stringify(d));
+
+function onCategoryChange(keep){
+  const t=TPL[document.getElementById("noteCategory").value]||TPL["সাপ্তাহিক ও মাসিক মিটিং খাতা"];
+  document.getElementById("noteBox").style.display=t.hasBody?"block":"none";
+  document.getElementById("noteBody").placeholder=t.ph||"";
+  document.getElementById("tableBox").style.display=t.hasTable?"block":"none";
+  document.getElementById("btnAddCol").style.display=t.addCol?"inline-block":"none";
+  if(!keep) fVals={};
+  document.getElementById("dynamicFields").innerHTML=(t.fields||[]).map(([k,l])=>`<div class="field-box"><label>${esc(l)}</label><input type="text" data-k="${esc(k)}" value="${esc(fVals[k]||"")}" oninput="fVals['${esc(k)}']=this.value"></div>`).join("");
+  if(t.hasTable){ if(!keep){ grid={h:t.h.slice(),r:t.r.map(x=>x.slice())}; } renderGrid(); }
+}
+
+function renderGrid(){
+  let h="<thead><tr>"+grid.h.map((x,i)=>`<th><input value="${esc(x)}" oninput="grid.h[${i}]=this.value"></th>`).join("")+"</tr></thead><tbody>";
+  h+=grid.r.map((row,ri)=>"<tr>"+row.map((c,ci)=>`<td><input value="${esc(c)}" oninput="grid.r[${ri}][${ci}]=this.value"></td>`).join("")+"</tr>").join("")+"</tbody>";
+  document.getElementById("gridTable").innerHTML=h;
+}
+function addRow(){ grid.r.push(grid.h.map((_,i)=>i===0?String(grid.r.length+1):"")); renderGrid(); }
+function addCol(){ grid.h.push("কলাম "+(grid.h.length+1)); grid.r.forEach(x=>x.push("")); renderGrid(); }
+function calcSum(){
+  const bn={"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+  let sum=0;
+  grid.r.forEach(row=>row.slice(1).forEach(v=>{ const n=parseFloat(String(v||"").replace(/[০-৯]/g,c=>bn[c]||c).replace(/,/g,"")); if(!isNaN(n)) sum+=n; }));
+  document.getElementById("sumDisp").textContent="মোট যোগফল: "+sum.toLocaleString("bn-BD");
+}
+function clearForm(){ document.getElementById("editId").value=""; document.getElementById("noteTitle").value=""; document.getElementById("noteBody").value=""; document.getElementById("sumDisp").textContent=""; onCategoryChange(false); }
+
+function collect(){
+  const cat=document.getElementById("noteCategory").value, t=TPL[cat]||TPL["সাপ্তাহিক ও মাসিক মিটিং খাতা"], fields={};
+  document.querySelectorAll("#dynamicFields input[data-k]").forEach(el=>{ fields[el.dataset.k]={label:el.previousElementSibling.textContent,value:el.value.trim()}; });
+  return { id:document.getElementById("editId").value?Number(document.getElementById("editId").value):Date.now(), category:cat, title:document.getElementById("noteTitle").value.trim()||cat, fields, hasTable:t.hasTable, grid:t.hasTable?JSON.parse(JSON.stringify(grid)):null, body:document.getElementById("noteBody").value.trim(), updatedAt:new Date().toLocaleString("bn-BD") };
+}
+function saveEntry(){
+  const item=collect(), list=load(), eid=document.getElementById("editId").value;
+  if(eid){ const i=list.findIndex(x=>String(x.id)===String(eid)); if(i!==-1) list[i]=item; } else list.unshift(item);
+  saveAll(list); clearForm(); renderList();
+}
+function editEntry(id){
+  const item=load().find(x=>String(x.id)===String(id)); if(!item) return;
+  document.getElementById("editId").value=item.id; document.getElementById("noteCategory").value=item.category;
+  fVals={}; Object.keys(item.fields||{}).forEach(k=>fVals[k]=item.fields[k].value||"");
+  grid=item.grid?JSON.parse(JSON.stringify(item.grid)):{h:[],r:[]};
+  onCategoryChange(true); document.getElementById("noteTitle").value=item.title||""; document.getElementById("noteBody").value=item.body||"";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function deleteEntry(id){ if(!confirm("ডিলিট করবেন?")) return; saveAll(load().filter(x=>String(x.id)!==String(id))); renderList(); }
+
+function bodyHtml(item){
+  let o=Object.values(item.fields||{}).filter(f=>f.value).map(f=>`<div class="kv-line"><strong>${esc(f.label)}:</strong> ${esc(f.value)}</div>`).join("");
+  if(item.hasTable&&item.grid) o+='<div style="overflow-x:auto;"><table class="view-table"><thead><tr>'+item.grid.h.map(h=>`<th>${esc(h)}</th>`).join("")+'</tr></thead><tbody>'+item.grid.r.map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join("")+'</tr>').join("")+'</tbody></table></div>';
+  if(item.body) o+=`<p class="note-body">${esc(item.body)}</p>`;
+  return o;
+}
+function openPrint(item){
+  const w=window.open("","_blank");
+  const html=`<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><title>${esc(item.title)}</title><style>body{font-family:system-ui,sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #333;padding:6px;text-align:left}th{background:#f0f0f0}.note-body{white-space:pre-wrap}</style></head><body><div style="font-size:12px;color:#555">${esc(item.category)} • ${esc(item.updatedAt)}</div><h1>${esc(item.title)}</h1>${bodyHtml(item)}<script>window.onload=()=>window.print();<\/script></body></html>`;
+  if(!w){window.print();return;} w.document.open(); w.document.write(html); w.document.close();
+}
+const printDraft=()=>openPrint(collect());
+const printSaved=id=>{ const x=load().find(i=>String(i.id)===String(id)); if(x) openPrint(x); };
+
+function renderList(){
+  const f=document.getElementById("filterSelect").value, list=load().filter(x=>f==="সব"||x.category===f);
+  document.getElementById("entryList").innerHTML=list.length?list.map(i=>`<div class="note-card"><div class="note-meta"><span><strong>${esc(i.category)}</strong></span><span>${esc(i.updatedAt||"")}</span></div><h3 class="note-title">${esc(i.title)}</h3>${bodyHtml(i)}<div class="note-btns"><button class="btn-print" onclick="printSaved('${i.id}')">প্রিন্ট করুন</button><button class="btn-edit" onclick="editEntry('${i.id}')">এডিট</button><button class="btn-del" onclick="deleteEntry('${i.id}')">ডিলিট</button></div></div>`).join(""):'<div class="note-card"><p class="note-body">কোনো লেখা নেই।</p></div>';
+}
+onCategoryChange(false); renderList();
+</script>
+</body></html>
