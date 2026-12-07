@@ -255,7 +255,9 @@
                 let withdrawAmt = parseFloat(customActions.withdraw) || 0;
                 let paidFromProfitAmt = parseFloat(customActions.paidFromProfit) || 0;
 
-                availableProfit = Math.round(accumulatedAdvanceReturn - reinvestAmt - withdrawAmt - paidFromProfitAmt);
+                var advReturnFromAct = parseFloat((customActions && customActions.advanceSavings) || 0) || 0;
+                var effectiveAdvReturn = Math.max(accumulatedAdvanceReturn, advReturnFromAct);
+                availableProfit = Math.round(effectiveAdvReturn - reinvestAmt - withdrawAmt - paidFromProfitAmt);
                 if(availableProfit < 0) availableProfit = 0;
 
                 let currentSavingsBalance = totalSav + reinvestAmt;
@@ -618,6 +620,428 @@
   setTimeout(syncPassbookAdvProf, 180);
 })();
 </script>
+
+<!-- OIKKO_ADVANCE_TO_PROFIT_AND_INSTALLMENT_LABEL_FIX -->
+<script>
+(function(){
+  function num(v){
+    var n = parseFloat(String(v === undefined || v === null ? 0 : v).replace(/[^0-9.-]/g, ""));
+    return isNaN(n) ? 0 : n;
+  }
+  function arr(k){
+    try { var v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; }
+    catch(e){ return []; }
+  }
+  function obj(k){
+    try { var v = JSON.parse(localStorage.getItem(k) || "{}"); return (v && typeof v === "object") ? v : {}; }
+    catch(e){ return {}; }
+  }
+
+  function getCurMember(){
+    var members = arr("oikko_members");
+    var sel = document.getElementById("globalMemberSelect");
+    var mid = "";
+    try { if (typeof currentMemberId !== "undefined" && currentMemberId) mid = String(currentMemberId).trim(); } catch(e){}
+    if (!mid && sel && sel.value) mid = String(sel.value).trim();
+    var m = null;
+    if (mid && members.length){
+      m = members.find(function(x){
+        return String(x.memberId || x.id || x.rollNo || "").trim() === mid;
+      });
+    }
+    if (!m){
+      try { if (typeof currentMember !== "undefined" && currentMember) m = currentMember; } catch(e){}
+    }
+    return m || null;
+  }
+
+  function detectInstallmentLabel(memberLoan){
+    var rawText = "";
+    if (memberLoan && typeof memberLoan === "object"){
+      rawText = [
+        memberLoan.loanType, memberLoan.type, memberLoan.installmentType,
+        memberLoan.paymentType, memberLoan.mode, memberLoan.scheduleType, memberLoan.termType
+      ].filter(Boolean).join(" ").toLowerCase();
+      var weeks = parseInt(memberLoan.totalWeeks || memberLoan.weeks || 0);
+      var months = parseInt(memberLoan.totalMonths || memberLoan.months || 0);
+      if (rawText.indexOf("monthly") !== -1 || rawText.indexOf("মাস") !== -1 || (months > 0 && !weeks)){
+        return "মাসিক কিস্তি";
+      }
+      if (rawText.indexOf("weekly") !== -1 || rawText.indexOf("সপ্তাহ") !== -1 || weeks > 0){
+        return "সাপ্তাহিক কিস্তি";
+      }
+    }
+    // Check visible text inside loan/investment detail container for monthly hints
+    var pageTxt = (document.body && document.body.innerText) ? document.body.innerText : "";
+    if (pageTxt.indexOf("মাসিক") !== -1 && pageTxt.indexOf("সাপ্তাহিক কিস্তি") !== -1){
+      var loanSection = Array.from(document.querySelectorAll("div, section, table")).find(function(el){
+        var t = el.innerText || "";
+        return t.indexOf("ঋণ") !== -1 && t.indexOf("সাপ্তাহিক কিস্তি") !== -1 && t.length < 2500;
+      });
+      if (loanSection && (loanSection.innerText || "").indexOf("মাসিক") !== -1){
+        return "মাসিক কিস্তি";
+      }
+    }
+    return "সাপ্তাহিক কিস্তি";
+  }
+
+  function updateInstallmentLabels(memberLoan){
+    var targetLabel = detectInstallmentLabel(memberLoan);
+    var oppositeLabel = (targetLabel === "মাসিক কিস্তি") ? "সাপ্তাহিক কিস্তি" : "মাসিক কিস্তি";
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var node;
+    while ((node = walker.nextNode())){
+      if (!node.nodeValue || node.nodeValue.indexOf(oppositeLabel) === -1) continue;
+      var parentEl = node.parentElement;
+      if (!parentEl) continue;
+      var secTxt = parentEl.closest ? ((parentEl.closest("div, section, tr, li") || parentEl).innerText || "") : "";
+      if (targetLabel === "মাসিক কিস্তি"){
+        if (secTxt.indexOf("ঋণ") !== -1 || secTxt.indexOf("বিনিয়োগ") !== -1 || secTxt.indexOf("কিস্তি") !== -1){
+          node.nodeValue = node.nodeValue.replace(/সাপ্তাহিক কিস্তি/g, "মাসিক কিস্তি");
+        }
+      }
+    }
+  }
+
+  function applyAdvanceToProfitAndLabels(){
+    var m = getCurMember();
+    if (!m) return;
+    var mid = String(m.memberId || m.id || m.rollNo || "").trim();
+    var mName = String(m.fullName || m.name || "").trim();
+
+    var loans = arr("oikko_loans");
+    var memberLoans = loans.filter(function(ln){
+      if (!ln || typeof ln !== "object") return false;
+      var lid = String(ln.memberId || ln.id || "").trim();
+      var lnm = String(ln.memberName || "").trim();
+      return (mid && lid && lid === mid) || (!lid && mName && lnm && lnm === mName);
+    });
+    var loanIdSet = {};
+    memberLoans.forEach(function(ln){
+      if (ln.loanId) loanIdSet[String(ln.loanId).trim()] = true;
+    });
+
+    var reps = arr("oikko_repayments");
+    var advTotal = 0;
+    reps.forEach(function(rp){
+      if (!rp || typeof rp !== "object") return;
+      var rid = String(rp.memberId || rp.id || "").trim();
+      var rnm = String(rp.memberName || "").trim();
+      var rLoanId = String(rp.loanId || "").trim();
+      var match = (mid && rid && rid === mid) || (!rid && mName && rnm && rnm === mName) || (rLoanId && loanIdSet[rLoanId]);
+      if (match){
+        advTotal += num(rp.advancePart || rp.advanceReturn || rp.advanceAmount);
+      }
+    });
+
+    var act = obj("oikko_member_actions_" + mid);
+    var reinvestUsed = num(act.reinvest);
+    var withdrawUsed = num(act.withdraw);
+    var paidLoanUsed = num(act.paidFromProfit);
+
+    var profitEl = document.getElementById("netProfit") || document.getElementById("availableProfitBox");
+    var currentShownProfit = profitEl ? num(profitEl.innerText) : 0;
+    var baseAvail = (typeof availableProfit !== "undefined") ? num(availableProfit) : currentShownProfit;
+
+    var finalProfit = Math.max(0, Math.round(Math.max(baseAvail, currentShownProfit + advTotal) - reinvestUsed - withdrawUsed - paidLoanUsed));
+    if (advTotal > 0 && finalProfit < Math.round(advTotal)){
+      finalProfit = Math.round(advTotal - reinvestUsed - withdrawUsed - paidLoanUsed);
+      if (finalProfit < 0) finalProfit = 0;
+    }
+
+    try { availableProfit = finalProfit; } catch(e){}
+    if (profitEl){
+      profitEl.innerText = "৳" + finalProfit.toLocaleString("en-BD");
+    }
+
+    updateInstallmentLabels(memberLoans[0] || null);
+  }
+
+  window.addEventListener("load", function(){ setTimeout(applyAdvanceToProfitAndLabels, 150); });
+  document.addEventListener("change", function(e){
+    if (e && e.target && e.target.id === "globalMemberSelect"){
+      setTimeout(applyAdvanceToProfitAndLabels, 150);
+    }
+  });
+  if (typeof window.loadSelectedMemberPassbook === "function" && !window.loadSelectedMemberPassbook.__advProfitHook){
+    var prevFn = window.loadSelectedMemberPassbook;
+    var nextFn = function(){
+      var res = prevFn.apply(this, arguments);
+      setTimeout(applyAdvanceToProfitAndLabels, 100);
+      return res;
+    };
+    nextFn.__advProfitHook = true;
+    window.loadSelectedMemberPassbook = nextFn;
+  }
+})();
+</script>
+<!-- /OIKKO_ADVANCE_TO_PROFIT_AND_INSTALLMENT_LABEL_FIX -->
+
+
+<!-- OIKKO_PROFIT_ADVANCE_AND_INSTALLMENT_MODE_FIX -->
+<script>
+(function(){
+  function num(v){
+    var n = parseFloat(String(v === undefined || v === null ? 0 : v).replace(/[^0-9.-]/g, ""));
+    return isNaN(n) ? 0 : n;
+  }
+  function getArr(k){
+    try { var v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; }
+    catch(e){ return []; }
+  }
+  function getObj(k){
+    try { var v = JSON.parse(localStorage.getItem(k) || "{}"); return (v && typeof v === "object") ? v : {}; }
+    catch(e){ return {}; }
+  }
+  function curMem(){
+    var members = getArr("oikko_members");
+    var sel = document.getElementById("globalMemberSelect");
+    var mid = "";
+    try { if (typeof currentMemberId !== "undefined" && currentMemberId) mid = String(currentMemberId).trim(); } catch(e){}
+    if (!mid && sel && sel.value) mid = String(sel.value).trim();
+    if (mid && members.length){
+      var f = members.find(function(x){ return String(x.memberId || x.id || x.rollNo || "").trim() === mid; });
+      if (f) return f;
+    }
+    try { if (typeof currentMember !== "undefined" && currentMember) return currentMember; } catch(e){}
+    return null;
+  }
+
+  function applyFixes(){
+    var m = curMem();
+    if (!m) return;
+    var mid = String(m.memberId || m.id || m.rollNo || "").trim();
+    var mName = String(m.fullName || m.name || "").trim();
+
+    var loans = getArr("oikko_loans");
+    var mLoans = loans.filter(function(ln){
+      if (!ln || typeof ln !== "object") return false;
+      var lid = String(ln.memberId || ln.id || "").trim();
+      var lnm = String(ln.memberName || "").trim();
+      return (mid && lid && lid === mid) || (!lid && mName && lnm && lnm === mName);
+    });
+    var loanMap = {};
+    mLoans.forEach(function(ln){ if (ln.loanId) loanMap[String(ln.loanId).trim()] = ln; });
+
+    var reps = getArr("oikko_repayments");
+    var advSum = 0;
+    reps.forEach(function(rp){
+      if (!rp || typeof rp !== "object") return;
+      var rid = String(rp.memberId || rp.id || "").trim();
+      var rnm = String(rp.memberName || "").trim();
+      var rLid = String(rp.loanId || "").trim();
+      if ((mid && rid && rid === mid) || (!rid && mName && rnm && rnm === mName) || (rLid && loanMap[rLid])){
+        advSum += num(rp.advancePart || rp.advanceReturn || rp.advanceAmount);
+      }
+    });
+
+    var act = getObj("oikko_member_actions_" + mid);
+    var actAdv = num(act.advanceSavings);
+    var totalAdv = Math.max(advSum, actAdv);
+    var reinv = num(act.reinvest);
+    var withd = num(act.withdraw);
+    var paidFromP = num(act.paidFromProfit);
+
+    var pBox = document.getElementById("boxProfit") || document.getElementById("netProfit");
+    var shownP = pBox ? num(pBox.innerText) : 0;
+    var curAvail = (typeof availableProfit !== "undefined") ? num(availableProfit) : shownP;
+    var finalP = Math.max(0, Math.round(Math.max(curAvail, shownP, totalAdv - reinv - withd - paidFromP)));
+    if (totalAdv > 0 && finalP < Math.round(totalAdv - reinv - withd - paidFromP)){
+      finalP = Math.max(0, Math.round(totalAdv - reinv - withd - paidFromP));
+    }
+    try { availableProfit = finalP; } catch(e){}
+    if (pBox) pBox.innerText = "৳" + finalP.toLocaleString("en-BD");
+
+    // Detect monthly vs weekly loan type for detail section
+    var isMonthly = false;
+    mLoans.forEach(function(ln){
+      var t = [ln.loanType, ln.type, ln.installmentType, ln.mode, ln.paymentType, ln.scheduleType].filter(Boolean).join(" ").toLowerCase();
+      if (t.indexOf("monthly") !== -1 || t.indexOf("মাস") !== -1) isMonthly = true;
+    });
+
+    var container = document.getElementById("rawLoanDetailContent");
+    if (container){
+      var txt = container.innerHTML || "";
+      if (isMonthly && txt.indexOf("সাপ্তাহিক কিস্তি") !== -1){
+        container.innerHTML = txt.replace(/সাপ্তাহিক কিস্তি/g, "মাসিক কিস্তি");
+      } else if (!isMonthly && txt.indexOf("মাসিক কিস্তি") !== -1){
+        container.innerHTML = txt.replace(/মাসিক কিস্তি/g, "সাপ্তাহিক কিস্তি");
+      }
+    }
+  }
+
+  window.addEventListener("load", function(){ setTimeout(applyFixes, 140); });
+  document.addEventListener("change", function(e){
+    if (e && e.target && e.target.id === "globalMemberSelect") setTimeout(applyFixes, 140);
+  });
+  if (typeof window.loadSelectedMemberPassbook === "function" && !window.loadSelectedMemberPassbook.__fixedAdvMode){
+    var orig = window.loadSelectedMemberPassbook;
+    var wrapped = function(){
+      var r = orig.apply(this, arguments);
+      setTimeout(applyFixes, 90);
+      return r;
+    };
+    wrapped.__fixedAdvMode = true;
+    window.loadSelectedMemberPassbook = wrapped;
+  }
+})();
+</script>
+<!-- /OIKKO_PROFIT_ADVANCE_AND_INSTALLMENT_MODE_FIX -->
+
+
+<!-- OIKKO_SHARE_LINK_STRICT_READONLY_LOCK -->
+<script>
+(function(){
+  function getSharedId(){
+    try {
+      var params = new URLSearchParams(window.location.search || "");
+      var qid = params.get("id") || params.get("memberId") || params.get("roll");
+      if (qid && String(qid).trim()) return String(qid).trim();
+    } catch(e){}
+    var h = String(window.location.hash || "");
+    var m = h.match(/(?:id|memberId)=([^&]+)/i);
+    return m ? decodeURIComponent(m[1]).trim() : "";
+  }
+
+  var sharedId = getSharedId();
+  if (!sharedId) return;
+
+  function lockToSharedMember(){
+    var sel = document.getElementById("globalMemberSelect");
+    var members = [];
+    try { members = JSON.parse(localStorage.getItem("oikko_members") || "[]"); } catch(e){}
+
+    var targetMember = members.find(function(x){
+      return String(x.memberId || x.id || x.rollNo || "").trim().toLowerCase() === sharedId.toLowerCase();
+    });
+    var exactId = targetMember ? String(targetMember.memberId || targetMember.id || targetMember.rollNo || "").trim() : sharedId;
+
+    if (sel){
+      // Keep only the shared member option if possible, or force exactId
+      Array.from(sel.options || []).forEach(function(opt){
+        var ov = String(opt.value || "").trim().toLowerCase();
+        var ot = String(opt.textContent || "").trim().toLowerCase();
+        var matchOpt = (ov === exactId.toLowerCase()) || (ot.indexOf(exactId.toLowerCase()) !== -1);
+        if (!matchOpt && ov !== ""){
+          opt.disabled = true;
+          opt.hidden = true;
+          if (opt.parentNode) opt.parentNode.removeChild(opt);
+        }
+      });
+      if (sel.value !== exactId){
+        sel.value = exactId;
+      }
+      sel.disabled = true;
+      sel.style.pointerEvents = "none";
+      sel.style.backgroundColor = "#eef2f0";
+      sel.style.opacity = "0.85";
+      if (sel.parentElement && sel.parentElement.tagName !== "BODY"){
+        sel.parentElement.style.display = "none";
+      }
+    }
+
+    try { currentMemberId = exactId; window.currentMemberId = exactId; } catch(e){}
+    if (targetMember){
+      try { currentMember = targetMember; window.currentMember = targetMember; } catch(e){}
+    }
+
+    // Lock all admin/edit/action buttons and inputs to Read-Only
+    var actionNames = ["payLoanFromProfit", "reinvestProfit", "withdrawProfit", "toggleAccountStatus", "deleteMemberData"];
+    actionNames.forEach(function(fn){
+      window[fn] = function(){
+        alert("🔒 এই শেয়ার লিংকটি শুধু দেখার জন্য (Read-Only)। কোনো তথ্য বা লেনদেন পরিবর্তন করা যাবে না।");
+        return false;
+      };
+    });
+
+    document.querySelectorAll("button, input, select, textarea").forEach(function(el){
+      if (!el || el.tagName === "HTML" || el.tagName === "BODY") return;
+      var oc = String(el.getAttribute("onclick") || "");
+      var txt = String(el.innerText || el.value || "");
+      var isActionBtn = actionNames.some(function(fn){ return oc.indexOf(fn) !== -1; }) ||
+                        txt.indexOf("কিস্তি পরিশোধ") !== -1 ||
+                        txt.indexOf("রি-ইনভেস্ট") !== -1 ||
+                        txt.indexOf("উত্তোলন") !== -1 ||
+                        txt.indexOf("বন্ধ") !== -1 ||
+                        txt.indexOf("ডিলিট") !== -1;
+      if (isActionBtn){
+        el.disabled = true;
+        el.setAttribute("disabled", "disabled");
+        el.style.pointerEvents = "none";
+        el.style.opacity = "0.45";
+        el.style.cursor = "not-allowed";
+      } else if (el.tagName === "INPUT" || el.tagName === "TEXTAREA"){
+        el.readOnly = true;
+        el.disabled = true;
+      }
+    });
+
+    // Add a subtle Read-Only badge once
+    if (!document.getElementById("oikkoReadOnlyBanner")){
+      var badge = document.createElement("div");
+      badge.id = "oikkoReadOnlyBanner";
+      badge.innerText = "🔒 শুধুমাত্র দেখার মোড (Read-Only) — সদস্য: " + exactId;
+      badge.style.cssText = "position:fixed;bottom:10px;right:10px;z-index:9999;background:#14532d;color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;box-shadow:0 2px 6px rgba(0,0,0,0.25);";
+      document.body.appendChild(badge);
+    }
+  }
+
+  // Block any attempt to switch member or mutate state via UI events
+  document.addEventListener("change", function(e){
+    if (e && e.target && e.target.id === "globalMemberSelect"){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      lockToSharedMember();
+      return false;
+    }
+  }, true);
+
+  document.addEventListener("click", function(e){
+    var target = e.target;
+    if (!target) return;
+    if (target.id === "globalMemberSelect" || (target.closest && target.closest("#globalMemberSelect"))){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      lockToSharedMember();
+      return false;
+    }
+    var btn = target.closest ? target.closest("button, a") : null;
+    if (btn){
+      var oc = String(btn.getAttribute("onclick") || "");
+      var txt = String(btn.innerText || "");
+      if (["payLoanFromProfit", "reinvestProfit", "withdrawProfit", "toggleAccountStatus", "deleteMemberData"].some(function(fn){ return oc.indexOf(fn) !== -1; }) ||
+          txt.indexOf("কিস্তি পরিশোধ") !== -1 || txt.indexOf("রি-ইনভেস্ট") !== -1 ||
+          txt.indexOf("উত্তোলন") !== -1 || txt.indexOf("বন্ধ") !== -1 || txt.indexOf("ডিলিট") !== -1){
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        alert("🔒 এই শেয়ার লিংকটি শুধু দেখার জন্য (Read-Only)। কোনো পরিবর্তন অনুমোদিত নয়।");
+        return false;
+      }
+    }
+  }, true);
+
+  if (typeof window.loadSelectedMemberPassbook === "function" && !window.loadSelectedMemberPassbook.__sharedLocked){
+    var origLoad = window.loadSelectedMemberPassbook;
+    window.loadSelectedMemberPassbook = function(){
+      var sel = document.getElementById("globalMemberSelect");
+      if (sel && sel.value !== sharedId) sel.value = sharedId;
+      try { currentMemberId = sharedId; } catch(e){}
+      var res = origLoad.apply(this, arguments);
+      setTimeout(lockToSharedMember, 60);
+      return res;
+    };
+    window.loadSelectedMemberPassbook.__sharedLocked = true;
+  }
+
+  window.addEventListener("load", function(){
+    lockToSharedMember();
+    setTimeout(lockToSharedMember, 150);
+  });
+  setInterval(lockToSharedMember, 700);
+})();
+</script>
+<!-- /OIKKO_SHARE_LINK_STRICT_READONLY_LOCK -->
+
 </body>
 </html>
 

@@ -534,6 +534,171 @@
   setTimeout(splitRepayments, 150);
 })();
 </script>
+
+<!-- OIKKO_HIDE_SETTLED_LOAN_AND_PREVENT_OVERPAY -->
+<script>
+(function(){
+  function num(v){
+    var n = parseFloat(String(v === undefined || v === null ? 0 : v).replace(/[^0-9.-]/g, ""));
+    return isNaN(n) ? 0 : n;
+  }
+  function getList(k){
+    try { var v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; }
+    catch(e){ return []; }
+  }
+
+  function getLoanLimitAndPaid(loan){
+    if (!loan || typeof loan !== "object") return { limit: 0, paid: 0, due: 0, settled: false };
+    var lid = String(loan.loanId || loan.id || "").trim();
+    var mId = String(loan.memberId || "").trim();
+    var mName = String(loan.memberName || "").trim();
+
+    // Designated loan amount given to member (e.g., 50000)
+    var givenLoan = num(loan.loanAmount || loan.principalAmount || loan.purchasePrice || loan.amount);
+    var totalRec = num(loan.totalReceivable || loan.totalAmount || givenLoan);
+    var limit = givenLoan > 0 ? givenLoan : totalRec;
+
+    var reps = getList("oikko_repayments");
+    var paid = 0;
+    reps.forEach(function(r){
+      if (!r || typeof r !== "object") return;
+      var rLid = String(r.loanId || "").trim();
+      var rMid = String(r.memberId || "").trim();
+      var rNm = String(r.memberName || "").trim();
+      var match = (lid && rLid && rLid === lid) || (!lid && ((mId && rMid && rMid === mId) || (mName && rNm && rNm === mName)));
+      if (match){
+        paid += num(r.collectAmount || r.amount || r.installmentAmount);
+      }
+    });
+
+    var statusStr = String(loan.status || "").toLowerCase();
+    var settled = (loan.settled === true) ||
+                    (statusStr === "paid" || statusStr === "settled" || statusStr.indexOf("পরিশোধ") !== -1) ||
+                    (limit > 0 && paid >= limit - 0.01) ||
+                    (totalRec > 0 && paid >= totalRec - 0.01);
+
+    var due = Math.max(0, Math.round((limit > 0 ? limit : totalRec) - paid));
+    if (settled) due = 0;
+    return { limit: limit, paid: paid, due: due, settled: settled };
+  }
+
+  function filterSettledLoansFromUI(){
+    var loans = getList("oikko_loans");
+    var settledKeys = {};
+    var settledNames = {};
+
+    loans.forEach(function(ln){
+      var info = getLoanLimitAndPaid(ln);
+      if (info.settled){
+        var lid = String(ln.loanId || ln.id || "").trim();
+        var mid = String(ln.memberId || "").trim();
+        var nm = String(ln.memberName || "").trim();
+        if (lid) settledKeys[lid] = true;
+        if (mid) settledKeys[mid] = true;
+        if (nm) settledNames[nm] = true;
+      }
+    });
+
+    // Hide settled loans from select dropdowns
+    document.querySelectorAll("select").forEach(function(sel){
+      Array.from(sel.options || []).forEach(function(opt){
+        var val = String(opt.value || "").trim();
+        var txt = String(opt.textContent || "").trim();
+        if (!val) return;
+        var isSet = !!settledKeys[val];
+        if (!isSet){
+          Object.keys(settledNames).forEach(function(nm){
+            if (nm && (txt.indexOf(nm) !== -1 || val.indexOf(nm) !== -1)) isSet = true;
+          });
+        }
+        if (isSet){
+          opt.disabled = true;
+          opt.hidden = true;
+          if (opt.parentNode) opt.parentNode.removeChild(opt);
+        }
+      });
+    });
+
+    // Hide rows/cards showing settled loan entries
+    document.querySelectorAll("tr, .loan-row, .member-row, .card, li").forEach(function(el){
+      if (!el || el.tagName === "HTML" || el.tagName === "BODY") return;
+      if (el.querySelector("table, select")) return;
+      var t = String(el.innerText || "").trim();
+      if (!t || t.length > 600) return;
+      var hit = false;
+      Object.keys(settledKeys).forEach(function(k){ if (k && t.indexOf(k) !== -1) hit = true; });
+      if (!hit){
+        Object.keys(settledNames).forEach(function(nm){ if (nm && t.indexOf(nm) !== -1 && t.indexOf("কিস্তি") !== -1) hit = true; });
+      }
+      if (hit){
+        el.style.display = "none";
+      }
+    });
+  }
+
+  function guardInstallmentCollection(e){
+    var amtInput = document.getElementById("collectAmount");
+    var amt = amtInput ? num(amtInput.value) : 0;
+    var loans = getList("oikko_loans");
+
+    // Check currently selected loan/member in dropdowns or text
+    var selectedVals = [];
+    document.querySelectorAll("select").forEach(function(sel){
+      if (sel.value) selectedVals.push(String(sel.value).trim());
+    });
+
+    var targetLoan = null;
+    for (var i = 0; i < loans.length; i++){
+      var ln = loans[i];
+      var lid = String(ln.loanId || ln.id || "").trim();
+      var mid = String(ln.memberId || "").trim();
+      if ((lid && selectedVals.indexOf(lid) !== -1) || (mid && selectedVals.indexOf(mid) !== -1)){
+        targetLoan = ln;
+        break;
+      }
+    }
+
+    if (targetLoan){
+      var info = getLoanLimitAndPaid(targetLoan);
+      if (info.settled || info.due <= 0){
+        alert("⚠️ এই সদস্যের নির্ধারিত ঋণ (৳" + info.limit + ") সম্পূর্ণ পরিশোধ হয়ে গেছে! আর কোনো কিস্তি আদায় করা যাবে না।");
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
+        filterSettledLoansFromUI();
+        return false;
+      }
+      if (amt > info.due + 0.01){
+        alert("⚠️ নির্ধারিত ঋণের অবশিষ্ট বকেয়া ৳" + info.due + "। এর বেশি (৳" + amt + ") কিস্তি আদায় করা যাবে না!");
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  document.addEventListener("submit", function(e){
+    if (!guardInstallmentCollection(e)) return false;
+  }, true);
+
+  document.addEventListener("click", function(e){
+    var btn = e.target && e.target.closest ? e.target.closest("button, input[type='submit']") : null;
+    if (!btn) return;
+    var txt = String(btn.innerText || btn.value || "");
+    if (txt.indexOf("আদায়") !== -1 || txt.indexOf("পরিশোধ") !== -1 || txt.indexOf("সংরক্ষণ") !== -1 || btn.type === "submit"){
+      if (!guardInstallmentCollection(e)) return false;
+    }
+  }, true);
+
+  window.addEventListener("load", function(){
+    filterSettledLoansFromUI();
+    setTimeout(filterSettledLoansFromUI, 150);
+  });
+  setInterval(filterSettledLoansFromUI, 800);
+})();
+</script>
+<!-- /OIKKO_HIDE_SETTLED_LOAN_AND_PREVENT_OVERPAY -->
+
 </body>
 </html>
 
