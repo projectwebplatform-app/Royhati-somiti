@@ -906,6 +906,49 @@
   var sharedId = getSharedId();
   if (!sharedId) return;
 
+  function hideAdminPanelAndBanner(){
+    // 1. Remove Read-Only bottom badge if present
+    var badge = document.getElementById("oikkoReadOnlyBanner");
+    if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
+
+    // 2. Hide Admin Control Panel container & its buttons for shared member view
+    var actionNames = ["payLoanFromProfit", "reinvestProfit", "withdrawProfit", "toggleAccountStatus", "deleteMemberData", "sharePassbookLink"];
+    document.querySelectorAll("div, section, fieldset, aside").forEach(function(box){
+      if (!box || box.tagName === "HTML" || box.tagName === "BODY") return;
+      var txt = String(box.innerText || "");
+      var hasAdminTitle = txt.indexOf("অ্যাডমিন কন্ট্রোল প্যানেল") !== -1;
+      var hasActionBtn = Array.from(box.querySelectorAll("button")).some(function(b){
+        var oc = String(b.getAttribute("onclick") || "");
+        var bt = String(b.innerText || "");
+        return actionNames.some(function(fn){ return oc.indexOf(fn) !== -1; }) ||
+               bt.indexOf("প্রফিট ফান্ড থেকে কিস্তি") !== -1 ||
+               bt.indexOf("প্রফিট রি-ইনভেস্ট") !== -1 ||
+               bt.indexOf("প্রফিট উত্তোলন") !== -1 ||
+               bt.indexOf("অ্যাকাউন্ট স্ট্যাটাস") !== -1 ||
+               bt.indexOf("সদস্য ডিলিট") !== -1 ||
+               bt.indexOf("শেয়ার লিংক") !== -1;
+      });
+      if ((hasAdminTitle || hasActionBtn) && txt.length < 1800 && !box.querySelector("table")){
+        box.style.display = "none";
+      }
+    });
+
+    document.querySelectorAll("button").forEach(function(b){
+      var oc = String(b.getAttribute("onclick") || "");
+      var bt = String(b.innerText || "");
+      if (actionNames.some(function(fn){ return oc.indexOf(fn) !== -1; }) ||
+          bt.indexOf("প্রফিট ফান্ড থেকে কিস্তি") !== -1 ||
+          bt.indexOf("প্রফিট রি-ইনভেস্ট") !== -1 ||
+          bt.indexOf("প্রফিট উত্তোলন") !== -1 ||
+          bt.indexOf("অ্যাকাউন্ট স্ট্যাটাস") !== -1 ||
+          bt.indexOf("সদস্য ডিলিট") !== -1 ||
+          bt.indexOf("শেয়ার লিংক") !== -1){
+        b.style.display = "none";
+        b.disabled = true;
+      }
+    });
+  }
+
   function lockToSharedMember(){
     var sel = document.getElementById("globalMemberSelect");
     var members = [];
@@ -917,7 +960,6 @@
     var exactId = targetMember ? String(targetMember.memberId || targetMember.id || targetMember.rollNo || "").trim() : sharedId;
 
     if (sel){
-      // Keep only the shared member option if possible, or force exactId
       Array.from(sel.options || []).forEach(function(opt){
         var ov = String(opt.value || "").trim().toLowerCase();
         var ot = String(opt.textContent || "").trim().toLowerCase();
@@ -928,13 +970,9 @@
           if (opt.parentNode) opt.parentNode.removeChild(opt);
         }
       });
-      if (sel.value !== exactId){
-        sel.value = exactId;
-      }
+      if (sel.value !== exactId) sel.value = exactId;
       sel.disabled = true;
       sel.style.pointerEvents = "none";
-      sel.style.backgroundColor = "#eef2f0";
-      sel.style.opacity = "0.85";
       if (sel.parentElement && sel.parentElement.tagName !== "BODY"){
         sel.parentElement.style.display = "none";
       }
@@ -945,48 +983,16 @@
       try { currentMember = targetMember; window.currentMember = targetMember; } catch(e){}
     }
 
-    // Lock all admin/edit/action buttons and inputs to Read-Only
-    var actionNames = ["payLoanFromProfit", "reinvestProfit", "withdrawProfit", "toggleAccountStatus", "deleteMemberData"];
-    actionNames.forEach(function(fn){
+    ["payLoanFromProfit", "reinvestProfit", "withdrawProfit", "toggleAccountStatus", "deleteMemberData"].forEach(function(fn){
       window[fn] = function(){
-        alert("🔒 এই শেয়ার লিংকটি শুধু দেখার জন্য (Read-Only)। কোনো তথ্য বা লেনদেন পরিবর্তন করা যাবে না।");
+        alert("🔒 এই লিংকটি শুধু দেখার জন্য। কোনো পরিবর্তন করা যাবে না।");
         return false;
       };
     });
 
-    document.querySelectorAll("button, input, select, textarea").forEach(function(el){
-      if (!el || el.tagName === "HTML" || el.tagName === "BODY") return;
-      var oc = String(el.getAttribute("onclick") || "");
-      var txt = String(el.innerText || el.value || "");
-      var isActionBtn = actionNames.some(function(fn){ return oc.indexOf(fn) !== -1; }) ||
-                        txt.indexOf("কিস্তি পরিশোধ") !== -1 ||
-                        txt.indexOf("রি-ইনভেস্ট") !== -1 ||
-                        txt.indexOf("উত্তোলন") !== -1 ||
-                        txt.indexOf("বন্ধ") !== -1 ||
-                        txt.indexOf("ডিলিট") !== -1;
-      if (isActionBtn){
-        el.disabled = true;
-        el.setAttribute("disabled", "disabled");
-        el.style.pointerEvents = "none";
-        el.style.opacity = "0.45";
-        el.style.cursor = "not-allowed";
-      } else if (el.tagName === "INPUT" || el.tagName === "TEXTAREA"){
-        el.readOnly = true;
-        el.disabled = true;
-      }
-    });
-
-    // Add a subtle Read-Only badge once
-    if (!document.getElementById("oikkoReadOnlyBanner")){
-      var badge = document.createElement("div");
-      badge.id = "oikkoReadOnlyBanner";
-      badge.innerText = "🔒 শুধুমাত্র দেখার মোড (Read-Only) — সদস্য: " + exactId;
-      badge.style.cssText = "position:fixed;bottom:10px;right:10px;z-index:9999;background:#14532d;color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;box-shadow:0 2px 6px rgba(0,0,0,0.25);";
-      document.body.appendChild(badge);
-    }
+    hideAdminPanelAndBanner();
   }
 
-  // Block any attempt to switch member or mutate state via UI events
   document.addEventListener("change", function(e){
     if (e && e.target && e.target.id === "globalMemberSelect"){
       e.preventDefault();
@@ -1014,7 +1020,7 @@
           txt.indexOf("উত্তোলন") !== -1 || txt.indexOf("বন্ধ") !== -1 || txt.indexOf("ডিলিট") !== -1){
         e.preventDefault();
         e.stopImmediatePropagation();
-        alert("🔒 এই শেয়ার লিংকটি শুধু দেখার জন্য (Read-Only)। কোনো পরিবর্তন অনুমোদিত নয়।");
+        alert("🔒 এই লিংকটি শুধু দেখার জন্য। কোনো পরিবর্তন অনুমোদিত নয়।");
         return false;
       }
     }
