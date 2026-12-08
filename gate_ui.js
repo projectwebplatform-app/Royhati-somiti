@@ -86,80 +86,143 @@
 
 
 
-/* royhati_oikko_mount_auth_v1 */
-(function () {
-  function setDashboardLocked(locked) {
-    var styleId = "royhati_gate_visibility_style";
-    var st = document.getElementById(styleId);
-    if (!st) {
-      st = document.createElement("style");
-      st.id = styleId;
-      document.head.appendChild(st);
-    }
-    if (locked) {
-      st.textContent = "body > :not(#secGateBox):not(script):not(style) { visibility: hidden !important; } #secGateBox { visibility: visible !important; display: flex !important; position: fixed !important; inset: 0 !important; z-index: 999999 !important; }";
-    } else {
-      st.textContent = "#secGateBox { z-index: 999999 !important; }";
-    }
-  }
 
-  function hasValidSession() {
-    var S = window.OikkoSecurity;
-    if (!S || typeof S.getActiveSession !== "function") return false;
+/* royhati_strict_gate_v2 */
+(function () {
+  var S = window.OikkoSecurity;
+  var root = document.documentElement;
+
+  function hasOwnerExists() {
+    if (!S || typeof S.getState !== "function") return false;
     try {
-      var sess = S.getActiveSession();
-      if (!sess || typeof sess !== "object") return false;
-      if (sess.ok === false || sess.valid === false || sess.loggedIn === false) return false;
-      return Boolean(
-        sess.loggedIn === true ||
-        sess.authenticated === true ||
-        sess.uid ||
-        sess.id ||
-        sess.userId ||
-        sess.username ||
-        sess.user ||
-        sess.nid ||
-        sess.role ||
-        (sess.admin && (sess.admin.uid || sess.admin.role || sess.admin.username))
-      );
+      var st = S.getState();
+      var list = (st && st.admins) || [];
+      return list.some(function (a) {
+        return a && a.role === "OWNER" && a.status === "APPROVED";
+      });
     } catch (e) {
       return false;
     }
   }
 
-  function runGateSync() {
-    var valid = hasValidSession();
+  function hasValidApprovedSession() {
+    if (!S || typeof S.getActiveSession !== "function") return false;
+    try {
+      var sess = S.getActiveSession();
+      if (!sess || typeof sess !== "object") return false;
+      var role = sess.role || (sess.admin && sess.admin.role);
+      var status = sess.status || (sess.admin && sess.admin.status);
+      var id = sess.uid || sess.id || sess.adminId || sess.mobile || (sess.admin && (sess.admin.adminId || sess.admin.mobile));
+      if (!id) return false;
+      if (role === "OWNER" && status === "APPROVED") return true;
+      return status === "APPROVED";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function enhanceGateForm() {
+    var box = document.getElementById("secGateBox");
+    if (!box) return;
+    var invInput = document.getElementById("rIv");
+    var regForm = document.getElementById("fRg");
+    var msgBox = document.getElementById("gMsg");
+    var ownerExists = hasOwnerExists();
+
+    if (invInput && invInput.parentElement) {
+      if (!ownerExists) {
+        invInput.required = false;
+        invInput.placeholder = "প্রথম মেইন অ্যাডমিনের জন্য ইনভিটেশন কোড লাগবে না";
+        invInput.parentElement.style.display = "none";
+      } else {
+        invInput.required = true;
+        invInput.placeholder = "ইনভিটেশন কোড লিখুন";
+        invInput.parentElement.style.display = "block";
+      }
+    }
+
+    if (regForm && !regForm.dataset.strictBound) {
+      regForm.dataset.strictBound = "1";
+      regForm.addEventListener("submit", function (e) {
+        var pwEl = document.getElementById("rPw");
+        var nidEl = document.getElementById("rNd");
+        var nameEl = document.getElementById("rNm");
+        var dobEl = document.getElementById("rDb");
+        var pw = pwEl ? pwEl.value : "";
+
+        // কঠিন পাসওয়ার্ড যাচাই (কমপক্ষে ৮ অক্ষর, বড় হাতের অক্ষর, ছোট হাতের অক্ষর, সংখ্যা ও বিশেষ চিহ্ন)
+        var strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*d)(?=.*[^A-Za-z0-9]).{8,}$/;
+        if (!strongRegex.test(pw)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (msgBox) {
+            msgBox.style.display = "block";
+            msgBox.style.background = "#fee2e2";
+            msgBox.style.color = "#991b1b";
+            msgBox.innerText = "কঠিন পাসওয়ার্ড দিন: অন্তত ৮ অক্ষর, ১টি বড় হাতের অক্ষর, ১টি ছোট হাতের অক্ষর, ১টি সংখ্যা ও ১টি চিহ্ন (@, #, $ ইত্যাদি) থাকতে হবে।";
+          }
+          return;
+        }
+
+        // প্রথম মেইন অ্যাডমিন ছাড়া বাকিদের ক্ষেত্রে NID রেজিস্ট্রি ও ইনভিটেশন কোড বাধ্যতামূলক
+        if (hasOwnerExists()) {
+          var ivVal = invInput ? invInput.value.trim() : "";
+          var nidVal = nidEl ? nidEl.value.trim() : "";
+          var st = S && typeof S.getState === "function" ? S.getState() : {};
+          var regList = st.nidRegistry || [];
+          var nidMatched = regList.some(function (item) {
+            if (typeof item === "string") return item.trim() === nidVal;
+            var recNid = String((item && (item.nid || item.number || item.id)) || "").trim();
+            var recName = String((item && (item.fullName || item.name)) || "").trim();
+            var recDob = String((item && item.dob) || "").trim();
+            var nameOk = !recName || !nameEl || recName === nameEl.value.trim();
+            var dobOk = !recDob || !dobEl || recDob === dobEl.value.trim();
+            return recNid === nidVal && nameOk && dobOk;
+          });
+
+          if (!ivVal || !nidMatched) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (msgBox) {
+              msgBox.style.display = "block";
+              msgBox.style.background = "#fee2e2";
+              msgBox.style.color = "#991b1b";
+              msgBox.innerText = "রেজিস্ট্রেশন ব্যর্থ: বৈধ ইনভিটেশন কোড এবং মেইন অ্যাডমিনের NID তালিকায় নিবন্ধিত NID নম্বর আবশ্যক।";
+            }
+          }
+        }
+      }, true);
+    }
+  }
+
+  function syncStrictAuth() {
+    var valid = hasValidApprovedSession();
     if (!valid) {
-      setDashboardLocked(true);
+      root.classList.add("royhati-sec-locked");
       if (typeof window.__mountAuthGate === "function") {
         window.__mountAuthGate(function () {
-          runGateSync();
+          syncStrictAuth();
         });
       }
-      var box = document.getElementById("secGateBox");
-      if (box) {
-        box.style.display = "flex";
-        box.style.visibility = "visible";
-        box.style.zIndex = "999999";
-      }
+      enhanceGateForm();
     } else {
-      setDashboardLocked(false);
-      var box = document.getElementById("secGateBox");
-      if (box) box.remove();
+      root.classList.remove("royhati-sec-locked");
+      var g = document.getElementById("secGateBox");
+      if (g) g.remove();
       if (typeof window.__mountOwnerBar === "function") {
         try {
-          var sess = window.OikkoSecurity.getActiveSession();
-          window.__mountOwnerBar(sess, runGateSync);
+          var sess = S.getActiveSession();
+          window.__mountOwnerBar(sess, syncStrictAuth);
         } catch (e) {}
       }
     }
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", runGateSync);
+    document.addEventListener("DOMContentLoaded", syncStrictAuth);
   } else {
-    runGateSync();
+    syncStrictAuth();
   }
-  window.addEventListener("load", runGateSync);
-  setInterval(runGateSync, 600);
+  window.addEventListener("load", syncStrictAuth);
+  setInterval(syncStrictAuth, 500);
 })();
