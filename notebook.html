@@ -160,7 +160,12 @@ function bodyHtml(item){
 }
 function openPrint(item){
   const w=window.open("","_blank");
-  const html=`<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><title>${esc(item.title)}</title><style>body{font-family:system-ui,sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #333;padding:6px;text-align:left}th{background:#f0f0f0}.note-body{white-space:pre-wrap}</style></head><body><div style="font-size:12px;color:#555">${esc(item.category)} • ${esc(item.updatedAt)}</div><h1>${esc(item.title)}</h1>${bodyHtml(item)}<script>window.onload=()=>window.print();<\/script></body></html>`;
+  const html=`<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><title>${esc(item.title)}</title><style>body{font-family:system-ui,sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #333;padding:6px;text-align:left}th{background:#f0f0f0}.note-body{white-space:pre-wrap}</style></head><body><div style="font-size:12px;color:#555">${esc(item.category)} • ${esc(item.updatedAt)}</div><h1>${esc(item.title)}</h1>${bodyHtml(item)}<script>window.onload=()=>window.print();<\/script>
+<script src="security-system.js"></script>
+<script src="gate_ui.js"></script>
+<script src="owner_ui.js"></script>
+<script src="security-gate.js"></script>
+</body></html>`;
   if(!w){window.print();return;} w.document.open(); w.document.write(html); w.document.close();
 }
 const printDraft=()=>openPrint(collect());
