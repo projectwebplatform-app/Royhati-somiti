@@ -536,6 +536,66 @@ window.addEventListener("load",sync);setInterval(sync,400);
   }
 })();
 </script>
+<script>
+/* royhati_passbook_guest_v1 */
+(function(){
+  function isPassbookLink(){
+    var href = String(window.location.href || "");
+    var search = String(window.location.search || "");
+    var hash = String(window.location.hash || "");
+    var path = String(window.location.pathname || "");
+    return /passbook/i.test(href) ||
+           /[?&](member|roll|passbook|view|id|code|osus)=/i.test(search) ||
+           /passbook|member|roll|osus/i.test(hash) ||
+           /passbook.html/i.test(path);
+  }
+
+  function unlockPassbookView(){
+    if(!isPassbookLink()) return;
+
+    var allEls = document.querySelectorAll("div, section, modal, dialog, form, overlay, main");
+    allEls.forEach(function(el){
+      var idOrCls = ((el.id || "") + " " + (el.className || "")).toLowerCase();
+      var txt = (el.innerText || "").toLowerCase();
+      var isAuthGate =
+        idOrCls.includes("login") ||
+        idOrCls.includes("register") ||
+        idOrCls.includes("auth") ||
+        idOrCls.includes("gate") ||
+        idOrCls.includes("adminmodal") ||
+        ((txt.includes("লগইন") || txt.includes("রেজিস্ট্রেশন") || txt.includes("ইনভিটেশন কোড") || txt.includes("অ্যাডমিন")) &&
+         !txt.includes("পাসবুক") &&
+         !txt.includes("সঞ্চয়") &&
+         !txt.includes("সঞ্চয়") &&
+         el.offsetHeight > 180);
+
+      if(isAuthGate){
+        el.style.setProperty("display", "none", "important");
+        el.style.setProperty("visibility", "hidden", "important");
+        el.style.setProperty("pointer-events", "none", "important");
+      }
+    });
+
+    if(document.body){
+      document.body.style.overflow = "auto";
+      document.body.classList.remove("locked", "auth-locked", "modal-open");
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function(){
+    unlockPassbookView();
+    setTimeout(unlockPassbookView, 250);
+    setTimeout(unlockPassbookView, 900);
+  });
+
+  window.addEventListener("load", function(){
+    unlockPassbookView();
+    setTimeout(unlockPassbookView, 500);
+  });
+
+  setInterval(unlockPassbookView, 1200);
+})();
+</script>
 </body>
 </html>
 
