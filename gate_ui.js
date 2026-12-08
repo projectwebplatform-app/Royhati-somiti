@@ -85,6 +85,7 @@
 
 
 
+
 /* royhati_oikko_mount_auth_v1 */
 (function () {
   function setDashboardLocked(locked) {
@@ -96,9 +97,9 @@
       document.head.appendChild(st);
     }
     if (locked) {
-      st.textContent = "body > :not(#secSatellite):not(script):not(style) { visibility: hidden !important; } #secSatellite { visibility: visible !important; display: flex !important; position: fixed !important; inset: 0 !important; z-index: 999999 !important; }";
+      st.textContent = "body > :not(#secGateBox):not(script):not(style) { visibility: hidden !important; } #secGateBox { visibility: visible !important; display: flex !important; position: fixed !important; inset: 0 !important; z-index: 999999 !important; }";
     } else {
-      st.textContent = "#secSatellite { z-index: 999999 !important; }";
+      st.textContent = "#secGateBox { z-index: 999999 !important; }";
     }
   }
 
@@ -130,12 +131,12 @@
     var valid = hasValidSession();
     if (!valid) {
       setDashboardLocked(true);
-      if (typeof window.__mountAuthBox === "function") {
-        window.__mountAuthBox(function () {
+      if (typeof window.__mountAuthGate === "function") {
+        window.__mountAuthGate(function () {
           runGateSync();
         });
       }
-      var box = document.getElementById("secSatellite");
+      var box = document.getElementById("secGateBox");
       if (box) {
         box.style.display = "flex";
         box.style.visibility = "visible";
@@ -143,7 +144,7 @@
       }
     } else {
       setDashboardLocked(false);
-      var box = document.getElementById("secSatellite");
+      var box = document.getElementById("secGateBox");
       if (box) box.remove();
       if (typeof window.__mountOwnerBar === "function") {
         try {
@@ -154,18 +155,11 @@
     }
   }
 
-  if (typeof window.__mountAuthGate !== "function") {
-    window.__mountAuthGate = function (cb) {
-      runGateSync();
-      if (typeof cb === "function") cb();
-    };
-  }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", runGateSync);
   } else {
     runGateSync();
   }
   window.addEventListener("load", runGateSync);
-  setInterval(runGateSync, 500);
+  setInterval(runGateSync, 600);
 })();
