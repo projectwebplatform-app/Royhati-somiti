@@ -431,3 +431,6 @@
   };
 })();
 
+
+/* ROYHATI_STRICT_INVITE_AND_NID_V1 */
+(function(){if(!window.OdhikSecurity||!window.__SecCore)return;const {K,rj,seedNid}=window.__SecCore;const origReg=window.OdhikSecurity.register;function normNid(v){return String(v||"").replace(/[^0-9]/g,"").trim();}function hasValidInvite(code){const clean=String(code||"").trim().toUpperCase();if(!clean)return false;try{const raw=localStorage.getItem("odhik_sec_unique_invites_v1");if(raw){const arr=JSON.parse(raw);if(Array.isArray(arr)){const found=arr.find(x=>x&&String(x.code||"").trim().toUpperCase()===clean&&!x.used);if(found)return true;}}}catch(e){}return false;}function isListedNid(nid){const n=normNid(nid);if(!n)return false;const list=Array.isArray(seedNid())?seedNid():[];return list.some(r=>normNid(r&&r.nid)===n);}window.OdhikSecurity.register=function(payload){const admins=rj(K.ADMINS,[]);const hasOwner=admins.some(a=>a.role==="OWNER"&&a.status==="APPROVED");if(!hasOwner)return origReg.apply(this,arguments);const p=payload||{};const inv=(p.inviteCode||p.invCode||"").trim();if(!hasValidInvite(inv)){return {ok:false,message:"বৈধ ও অব্যবহৃত ইনভিটেশন কোড ছাড়া অ্যাডমিন রেজিস্ট্রেশন সম্ভব নয়।"};}if(!isListedNid(p.nid)){return {ok:false,message:"এই NID আগে থেকে অনুমোদিত তালিকায় এন্ট্রি করা নেই।"};}return origReg.apply(this,arguments);};})();
