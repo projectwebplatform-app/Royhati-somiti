@@ -84,62 +84,88 @@
 })();
 
 
+
 /* royhati_oikko_mount_auth_v1 */
 (function () {
-  function isSessionValid(sess) {
-    if (!sess || typeof sess !== "object") return false;
-    if (sess.ok === false || sess.valid === false || sess.loggedIn === false) return false;
-    return Boolean(
-      sess.loggedIn === true ||
-      sess.authenticated === true ||
-      sess.uid ||
-      sess.id ||
-      sess.userId ||
-      sess.username ||
-      sess.user ||
-      sess.nid ||
-      sess.role ||
-      (sess.admin && (sess.admin.uid || sess.admin.role || sess.admin.username))
-    );
+  function setDashboardLocked(locked) {
+    var styleId = "royhati_gate_visibility_style";
+    var st = document.getElementById(styleId);
+    if (!st) {
+      st = document.createElement("style");
+      st.id = styleId;
+      document.head.appendChild(st);
+    }
+    if (locked) {
+      st.textContent = "body > :not(#secSatellite):not(script):not(style) { visibility: hidden !important; } #secSatellite { visibility: visible !important; display: flex !important; position: fixed !important; inset: 0 !important; z-index: 999999 !important; }";
+    } else {
+      st.textContent = "#secSatellite { z-index: 999999 !important; }";
+    }
   }
 
-  function ensureOikkoAuthMount() {
+  function hasValidSession() {
     var S = window.OikkoSecurity;
-    if (typeof window.__mountAuthBox !== "function") return;
-    var active = null;
+    if (!S || typeof S.getActiveSession !== "function") return false;
     try {
-      if (S && typeof S.getActiveSession === "function") {
-        active = S.getActiveSession();
-      }
+      var sess = S.getActiveSession();
+      if (!sess || typeof sess !== "object") return false;
+      if (sess.ok === false || sess.valid === false || sess.loggedIn === false) return false;
+      return Boolean(
+        sess.loggedIn === true ||
+        sess.authenticated === true ||
+        sess.uid ||
+        sess.id ||
+        sess.userId ||
+        sess.username ||
+        sess.user ||
+        sess.nid ||
+        sess.role ||
+        (sess.admin && (sess.admin.uid || sess.admin.role || sess.admin.username))
+      );
     } catch (e) {
-      active = null;
+      return false;
     }
+  }
 
-    if (!isSessionValid(active)) {
-      window.__mountAuthBox(false);
+  function runGateSync() {
+    var valid = hasValidSession();
+    if (!valid) {
+      setDashboardLocked(true);
+      if (typeof window.__mountAuthBox === "function") {
+        window.__mountAuthBox(function () {
+          runGateSync();
+        });
+      }
       var box = document.getElementById("secSatellite");
       if (box) {
         box.style.display = "flex";
+        box.style.visibility = "visible";
         box.style.zIndex = "999999";
       }
     } else {
-      var existing = document.getElementById("secSatellite");
-      if (existing) existing.remove();
+      setDashboardLocked(false);
+      var box = document.getElementById("secSatellite");
+      if (box) box.remove();
       if (typeof window.__mountOwnerBar === "function") {
         try {
-          window.__mountOwnerBar(active, function () {
-            ensureOikkoAuthMount();
-          });
+          var sess = window.OikkoSecurity.getActiveSession();
+          window.__mountOwnerBar(sess, runGateSync);
         } catch (e) {}
       }
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", ensureOikkoAuthMount);
-  } else {
-    ensureOikkoAuthMount();
+  if (typeof window.__mountAuthGate !== "function") {
+    window.__mountAuthGate = function (cb) {
+      runGateSync();
+      if (typeof cb === "function") cb();
+    };
   }
-  window.addEventListener("load", ensureOikkoAuthMount);
-  setInterval(ensureOikkoAuthMount, 800);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runGateSync);
+  } else {
+    runGateSync();
+  }
+  window.addEventListener("load", runGateSync);
+  setInterval(runGateSync, 500);
 })();
