@@ -381,94 +381,180 @@ window.addEventListener("load",sync);setInterval(sync,400);
 <script>
 
 <script>
-/* royhati_fb_shared_v1 */
+
+<script>
+/* royhati_cross_phone_v3 */
 (function(){
   var baseUrl = "YOUR_FIREBASE_DATABASE_URL".trim().replace(/\/+$/, "");
   var apiKey = "YOUR_FIREBASE_API_KEY".trim();
-  var hasUrl = baseUrl && !baseUrl.includes("YOUR_FIREBASE");
+  var cloudOk = Boolean(baseUrl && !baseUrl.includes("YOUR_FIREBASE"));
   var authQ = (apiKey && !apiKey.includes("YOUR_FIREBASE")) ? "?auth=" + encodeURIComponent(apiKey) : "";
+  var busySync = false;
 
-  function toKey(s){ return String(s || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_"); }
-  function objToArr(o){
+  function toKey(s){
+    return String(s || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+  }
+
+  function objToList(o){
     if(!o || typeof o !== "object") return [];
+    if(Array.isArray(o)) return o.filter(Boolean);
     return Object.keys(o).map(function(k){ return o[k]; }).filter(Boolean);
   }
 
-  async function getP(p){
-    if(!hasUrl) return null;
+  async function fbGet(path){
+    if(!cloudOk) return null;
     try{
-      var r = await fetch(baseUrl + "/" + p + ".json" + authQ, { cache: "no-store" });
-      return r.ok ? await r.json() : null;
-    }catch(e){ return null; }
+      var r = await fetch(baseUrl + "/" + path + ".json" + authQ, { cache: "no-store" });
+      if(!r.ok) return null;
+      return await r.json();
+    }catch(e){
+      return null;
+    }
   }
 
-  async function putP(p, v){
-    if(!hasUrl) return false;
+  async function fbPut(path, val){
+    if(!cloudOk) return false;
     try{
-      var r = await fetch(baseUrl + "/" + p + ".json" + authQ, {
+      var r = await fetch(baseUrl + "/" + path + ".json" + authQ, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(v)
+        body: JSON.stringify(val)
       });
       return r.ok;
-    }catch(e){ return false; }
-  }
-
-  async function syncAllToCloud(){
-    if(!hasUrl) return;
-    var users = JSON.parse(localStorage.getItem("royhati_samiti_users_v2") || "[]");
-    var nids = JSON.parse(localStorage.getItem("royhati_samiti_nids_v2") || "[]");
-    var logs = JSON.parse(localStorage.getItem("royhati_samiti_logs_v2") || "[]");
-    var inv = (localStorage.getItem("royhati_samiti_active_invite_v2") || "").trim();
-
-    var uMap = {};
-    users.forEach(function(u, idx){
-      var k = toKey(u.mobile) || ("u_" + idx);
-      uMap[k] = u;
-    });
-
-    var nMap = {};
-    nids.forEach(function(n, idx){
-      var k = toKey(n.nid) || ("n_" + idx);
-      nMap[k] = n;
-    });
-
-    await putP("users", uMap);
-    await putP("nids", nMap);
-    if(inv){
-      await putP("activeInvite", inv);
-      await putP("invites/" + toKey(inv), { code: inv, active: true, used: false, ts: Date.now() });
+    }catch(e){
+      return false;
     }
-    await putP("logs", logs.slice(0, 60));
   }
 
   async function pullFromCloud(){
-    if(!hasUrl) return;
-    var uObj = await getP("users");
-    var nObj = await getP("nids");
-    var cloudInv = await getP("activeInvite");
-    var lArr = await getP("logs");
+    if(!cloudOk || busySync) return;
+    busySync = true;
+    try{
+      var uRaw = await fbGet("users");
+      var nRaw = await fbGet("nids");
+      var invRaw = await fbGet("activeInvite");
+      var lRaw = await fbGet("logs");
 
-    if(uObj) localStorage.setItem("royhati_samiti_users_v2", JSON.stringify(objToArr(uObj)));
-    if(nObj) localStorage.setItem("royhati_samiti_nids_v2", JSON.stringify(objToArr(nObj)));
-    if(typeof cloudInv === "string" && cloudInv.trim()){
-      localStorage.setItem("royhati_samiti_active_invite_v2", cloudInv.trim());
+      if(uRaw !== null){
+        localStorage.setItem("royhati_samiti_users_v2", JSON.stringify(objToList(uRaw)));
+      }
+      if(nRaw !== null){
+        localStorage.setItem("royhati_samiti_nids_v2", JSON.stringify(objToList(nRaw)));
+      }
+      if(typeof invRaw === "string"){
+        localStorage.setItem("royhati_samiti_active_invite_v2", invRaw.trim());
+      }
+      if(lRaw !== null){
+        var lList = objToList(lRaw).slice(0, 60);
+        localStorage.setItem("royhati_samiti_logs_v2", JSON.stringify(lList));
+      }
+    }finally{
+      busySync = false;
     }
-    if(Array.isArray(lArr)) localStorage.setItem("royhati_samiti_logs_v2", JSON.stringify(lArr));
   }
 
-  window.RoyhatiCloud = { push: syncAllToCloud, pull: pullFromCloud, ready: hasUrl };
+  async function pushToCloud(){
+    if(!cloudOk) return;
+    busySync = true;
+    try{
+      var users = JSON.parse(localStorage.getItem("royhati_samiti_users_v2") || "[]");
+      var nids = JSON.parse(localStorage.getItem("royhati_samiti_nids_v2") || "[]");
+      var logs = JSON.parse(localStorage.getItem("royhati_samiti_logs_v2") || "[]");
+      var inv = (localStorage.getItem("royhati_samiti_active_invite_v2") || "").trim();
 
-  if(hasUrl){
-    pullFromCloud();
-    setInterval(pullFromCloud, 3000);
-    document.addEventListener("click", function(e){
-      if(e.target && e.target.closest("button")){
-        setTimeout(syncAllToCloud, 250);
+      var uMap = {};
+      users.forEach(function(u, idx){
+        if(!u || !u.mobile) return;
+        var k = toKey(u.mobile) || ("u_" + idx);
+        uMap[k] = u;
+      });
+
+      var nMap = {};
+      nids.forEach(function(n, idx){
+        if(!n || !n.nid) return;
+        var k = toKey(n.nid) || ("n_" + idx);
+        nMap[k] = n;
+      });
+
+      await fbPut("users", uMap);
+      await fbPut("nids", nMap);
+      await fbPut("activeInvite", inv);
+      if(inv){
+        await fbPut("invites/" + toKey(inv), { code: inv, updatedAt: Date.now() });
       }
-    }, true);
-    document.addEventListener("submit", function(){
-      setTimeout(syncAllToCloud, 250);
+      await fbPut("logs", logs.slice(0, 60));
+    }finally{
+      busySync = false;
+    }
+  }
+
+  window.RoyhatiCloud = {
+    pull: pullFromCloud,
+    push: pushToCloud,
+    enabled: cloudOk
+  };
+
+  function wrapFormsWithCloudRefresh(){
+    var fr = document.getElementById("royhatiRegisterForm");
+    var fl = document.getElementById("royhatiLoginForm");
+
+    if(fr && !fr.dataset.cloudWrapped){
+      fr.dataset.cloudWrapped = "1";
+      fr.addEventListener("submit", function(e){
+        if(!cloudOk || fr.dataset.cloudReady === "1") return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pullFromCloud().then(function(){
+          fr.dataset.cloudReady = "1";
+          if(typeof fr.requestSubmit === "function") fr.requestSubmit();
+          else fr.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+          setTimeout(function(){
+            fr.dataset.cloudReady = "0";
+            pushToCloud();
+          }, 400);
+        });
+      }, true);
+    }
+
+    if(fl && !fl.dataset.cloudWrapped){
+      fl.dataset.cloudWrapped = "1";
+      fl.addEventListener("submit", function(e){
+        if(!cloudOk || fl.dataset.cloudReady === "1") return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pullFromCloud().then(function(){
+          fl.dataset.cloudReady = "1";
+          if(typeof fl.requestSubmit === "function") fl.requestSubmit();
+          else fl.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+          setTimeout(function(){
+            fl.dataset.cloudReady = "0";
+            pushToCloud();
+          }, 400);
+        });
+      }, true);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function(){
+    wrapFormsWithCloudRefresh();
+    if(cloudOk) pullFromCloud();
+  });
+
+  window.addEventListener("load", function(){
+    wrapFormsWithCloudRefresh();
+    if(cloudOk) pullFromCloud();
+  });
+
+  if(cloudOk){
+    setInterval(function(){
+      wrapFormsWithCloudRefresh();
+      pullFromCloud();
+    }, 3000);
+
+    document.addEventListener("click", function(e){
+      if(e.target && e.target.closest("#royhatiAdminModal button, #royhatiLogoutBtn")){
+        setTimeout(pushToCloud, 250);
+      }
     }, true);
   }
 })();
