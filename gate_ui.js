@@ -82,3 +82,32 @@
     fRc.onsubmit = e => { e.preventDefault(); const r = S.recoverOwnerAccount(cKy.value, cPw.value); say(r.ok, r.message); if (r.ok) setTimeout(()=>{ box.remove(); onDone(); }, 400); };
   };
 })();
+
+/* royhati_auto_mount_auth_v1 */
+(function () {
+  function ensureAuthMount() {
+    var S = window.RSHB_Security;
+    if (!S || typeof window.__mountAuthBox !== "function") return;
+    var active = null;
+    try {
+      active = typeof S.getActiveSession === "function" ? S.getActiveSession() : null;
+    } catch (e) {
+      active = null;
+    }
+    var valid = !!(active && (active.uid || active.user || active.role || active.loggedIn));
+    if (!valid) {
+      window.__mountAuthBox(false);
+    } else {
+      var existing = document.getElementById("secSatellite");
+      if (existing) existing.remove();
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ensureAuthMount);
+  } else {
+    ensureAuthMount();
+  }
+  window.addEventListener("load", ensureAuthMount);
+  setInterval(ensureAuthMount, 1200);
+})();
