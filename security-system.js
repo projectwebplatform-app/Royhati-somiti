@@ -375,3 +375,59 @@
     return origReg.apply(this, arguments);
   };
 })();
+
+// OIKKO_ADMIN_MGMT_AND_NID_LIST
+(function(){
+  if (!window.OikkoSecurity || !window.__SecCore) return;
+  const { K, rJ, wJ, seedNid } = window.__SecCore;
+
+  window.OikkoSecurity.getAdminsList = function(){
+    return rJ(K.ADMINS, []);
+  };
+
+  window.OikkoSecurity.toggleSuspendAdmin = function(adminId){
+    const sess = window.OikkoSecurity.getActiveSession();
+    if (!sess || sess.admin.role !== "OWNER") return { ok:false, message:"শুধুমাত্র Owner এই কাজ করতে পারবেন।" };
+    if (adminId === sess.admin.adminId) return { ok:false, message:"নিজের Owner অ্যাকাউন্ট বন্ধ করা যাবে না।" };
+    const list = rJ(K.ADMINS, []);
+    const adm = list.find(a => a.adminId === adminId);
+    if (!adm) return { ok:false, message:"অ্যাডমিন পাওয়া যায়নি।" };
+    const oldS = adm.status;
+    adm.status = (adm.status === "SUSPENDED") ? "APPROVED" : "SUSPENDED";
+    wJ(K.ADMINS, list);
+    if (adm.status === "SUSPENDED"){
+      const devs = rJ(K.DEVICES, []);
+      devs.forEach(d => { if (d.adminId === adminId) d.tokenHash = null; });
+      wJ(K.DEVICES, devs);
+    }
+    window.OikkoSecurity.getState();
+    return { ok:true, status: adm.status, prev: oldS };
+  };
+
+  window.OikkoSecurity.deleteAdminAccount = function(adminId){
+    const sess = window.OikkoSecurity.getActiveSession();
+    if (!sess || sess.admin.role !== "OWNER") return { ok:false, message:"শুধুমাত্র Owner অ্যাকাউন্ট ডিলিট করতে পারবেন।" };
+    if (adminId === sess.admin.adminId) return { ok:false, message:"নিজের Owner অ্যাকাউন্ট ডিলিট করা যাবে না।" };
+    const list = rJ(K.ADMINS, []);
+    const next = list.filter(a => a.adminId !== adminId);
+    if (next.length === list.length) return { ok:false, message:"অ্যাডমিন পাওয়া যায়নি।" };
+    wJ(K.ADMINS, next);
+    const devs = rJ(K.DEVICES, []).filter(d => d.adminId !== adminId);
+    wJ(K.DEVICES, devs);
+    return { ok:true };
+  };
+
+  window.OikkoSecurity.getNidList = function(){
+    return seedNid();
+  };
+
+  window.OikkoSecurity.removeNidEntry = function(nidVal){
+    const sess = window.OikkoSecurity.getActiveSession();
+    if (!sess || sess.admin.role !== "OWNER") return { ok:false, message:"শুধুমাত্র Owner NID মুছতে পারবেন।" };
+    const clean = String(nidVal || "").replace(/[^0-9]/g, "").trim();
+    const list = seedNid().filter(r => String(r.nid || "").replace(/[^0-9]/g, "").trim() !== clean);
+    wJ(K.NID_DB, list);
+    return { ok:true };
+  };
+})();
+
