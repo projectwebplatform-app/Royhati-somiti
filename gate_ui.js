@@ -83,31 +83,63 @@
   };
 })();
 
-/* royhati_auto_mount_auth_v1 */
+
+/* royhati_oikko_mount_auth_v1 */
 (function () {
-  function ensureAuthMount() {
-    var S = window.RSHB_Security;
-    if (!S || typeof window.__mountAuthBox !== "function") return;
+  function isSessionValid(sess) {
+    if (!sess || typeof sess !== "object") return false;
+    if (sess.ok === false || sess.valid === false || sess.loggedIn === false) return false;
+    return Boolean(
+      sess.loggedIn === true ||
+      sess.authenticated === true ||
+      sess.uid ||
+      sess.id ||
+      sess.userId ||
+      sess.username ||
+      sess.user ||
+      sess.nid ||
+      sess.role ||
+      (sess.admin && (sess.admin.uid || sess.admin.role || sess.admin.username))
+    );
+  }
+
+  function ensureOikkoAuthMount() {
+    var S = window.OikkoSecurity;
+    if (typeof window.__mountAuthBox !== "function") return;
     var active = null;
     try {
-      active = typeof S.getActiveSession === "function" ? S.getActiveSession() : null;
+      if (S && typeof S.getActiveSession === "function") {
+        active = S.getActiveSession();
+      }
     } catch (e) {
       active = null;
     }
-    var valid = !!(active && (active.uid || active.user || active.role || active.loggedIn));
-    if (!valid) {
+
+    if (!isSessionValid(active)) {
       window.__mountAuthBox(false);
+      var box = document.getElementById("secSatellite");
+      if (box) {
+        box.style.display = "flex";
+        box.style.zIndex = "999999";
+      }
     } else {
       var existing = document.getElementById("secSatellite");
       if (existing) existing.remove();
+      if (typeof window.__mountOwnerBar === "function") {
+        try {
+          window.__mountOwnerBar(active, function () {
+            ensureOikkoAuthMount();
+          });
+        } catch (e) {}
+      }
     }
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", ensureAuthMount);
+    document.addEventListener("DOMContentLoaded", ensureOikkoAuthMount);
   } else {
-    ensureAuthMount();
+    ensureOikkoAuthMount();
   }
-  window.addEventListener("load", ensureAuthMount);
-  setInterval(ensureAuthMount, 1200);
+  window.addEventListener("load", ensureOikkoAuthMount);
+  setInterval(ensureOikkoAuthMount, 800);
 })();
