@@ -378,6 +378,117 @@ document.addEventListener("submit",function(e){var u=curUser();if(u&&e.target&&e
 window.addEventListener("load",sync);setInterval(sync,400);
 })();
 </script>
+<script>
+/* royhati_fb_shared_v1 */
+(function(){
+  var baseUrl = "YOUR_FIREBASE_DATABASE_URL".replace(/\/$/, "");
+  var apiKey = "YOUR_FIREBASE_API_KEY";
+  var ready = baseUrl && !baseUrl.includes("YOUR_FIREBASE");
+  var q = apiKey && !apiKey.includes("YOUR_FIREBASE") ? "?auth=" + encodeURIComponent(apiKey) : "";
+
+  async function fbGet(path){
+    if(!ready) return null;
+    try{
+      var r = await fetch(baseUrl + "/" + path + ".json" + q);
+      if(!r.ok) return null;
+      return await r.json();
+    }catch(e){ return null; }
+  }
+
+  async function fbSet(path, val){
+    if(!ready) return false;
+    try{
+      var r = await fetch(baseUrl + "/" + path + ".json" + q, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(val)
+      });
+      return r.ok;
+    }catch(e){ return false; }
+  }
+
+  function objToList(obj){
+    if(!obj || typeof obj !== "object") return [];
+    return Object.keys(obj).map(function(k){
+      var v = obj[k];
+      return (v && typeof v === "object") ? Object.assign({ _key: k }, v) : { _key: k, val: v };
+    });
+  }
+
+  async function pullSharedState(){
+    if(!ready) return;
+    var usersObj = await fbGet("users");
+    var nidsObj = await fbGet("nids");
+    var invObj = await fbGet("invites");
+    var logsObj = await fbGet("logs");
+
+    if(usersObj){
+      localStorage.setItem("royhati_samiti_users_v2", JSON.stringify(objToList(usersObj)));
+    }
+    if(nidsObj){
+      localStorage.setItem("royhati_samiti_nids_v2", JSON.stringify(objToList(nidsObj)));
+    }
+    if(invObj){
+      var list = objToList(invObj);
+      var active = list.find(function(x){ return x && x.active && !x.used; });
+      if(active && active.code){
+        localStorage.setItem("royhati_samiti_active_invite_v2", active.code);
+      }
+      localStorage.setItem("royhati_samiti_invites_all_v2", JSON.stringify(list));
+    }
+    if(logsObj){
+      localStorage.setItem("royhati_samiti_logs_v2", JSON.stringify(objToList(logsObj)));
+    }
+  }
+
+  async function pushSharedState(){
+    if(!ready) return;
+    try{
+      var users = JSON.parse(localStorage.getItem("royhati_samiti_users_v2") || "[]");
+      var nids = JSON.parse(localStorage.getItem("royhati_samiti_nids_v2") || "[]");
+      var logs = JSON.parse(localStorage.getItem("royhati_samiti_logs_v2") || "[]");
+      var curInv = localStorage.getItem("royhati_samiti_active_invite_v2") || "";
+
+      var uMap = {};
+      users.forEach(function(u, i){
+        var k = String(u.mobile || ("u_" + i)).replace(/[^a-zA-Z0-9_-]/g, "_");
+        uMap[k] = u;
+      });
+      var nMap = {};
+      nids.forEach(function(n, i){
+        var k = String(n.nid || ("n_" + i)).replace(/[^a-zA-Z0-9_-]/g, "_");
+        nMap[k] = n;
+      });
+
+      await fbSet("users", uMap);
+      await fbSet("nids", nMap);
+      if(curInv){
+        var invKey = curInv.replace(/[^a-zA-Z0-9_-]/g, "_");
+        await fbSet("invites/" + invKey, { code: curInv, active: true, used: false, updatedAt: Date.now() });
+      }
+      await fbSet("logs", logs.slice(0, 60));
+    }catch(e){}
+  }
+
+  window.RoyhatiCloud = { pull: pullSharedState, push: pushSharedState, isReady: function(){ return ready; } };
+
+  setInterval(function(){
+    if(ready) pullSharedState();
+  }, 3000);
+
+  document.addEventListener("submit", function(){
+    if(ready) setTimeout(pushSharedState, 300);
+  }, true);
+
+  document.addEventListener("click", function(e){
+    if(ready && e.target && e.target.closest("button")){
+      setTimeout(pushSharedState, 300);
+    }
+  }, true);
+
+  if(ready) pullSharedState();
+})();
+</script>
 </body>
 </html>
 
