@@ -596,6 +596,144 @@ window.addEventListener("load",sync);setInterval(sync,400);
   setInterval(unlockPassbookView, 1200);
 })();
 </script>
+<script>
+/* royhati_easy_cloud_v1 */
+(function(){
+  var ROOM_KEY = "royhati_somiti_shared_v1";
+  var API = "https://api.restful-api.dev/objects";
+  var OBJ_ID_KEY = "royhati_cloud_obj_id_v1";
+  var SYNC_KEYS = [
+    "royhati_samiti_users_v2",
+    "royhati_samiti_nids_v2",
+    "royhati_samiti_active_invite_v2",
+    "royhati_samiti_logs_v2"
+  ];
+
+  function collectData(){
+    var out = { _room: ROOM_KEY, _updated: Date.now(), extra: {} };
+    SYNC_KEYS.forEach(function(k){
+      out[k] = localStorage.getItem(k) || "";
+    });
+    for(var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if(!k || k === OBJ_ID_KEY || SYNC_KEYS.indexOf(k) !== -1) continue;
+      if(/royhati|somiti|sanchay|member|loan|passbook/i.test(k)){
+        out.extra[k] = localStorage.getItem(k);
+      }
+    }
+    return out;
+  }
+
+  function applyData(d){
+    if(!d || typeof d !== "object") return;
+    SYNC_KEYS.forEach(function(k){
+      if(typeof d[k] === "string" && d[k] !== ""){
+        localStorage.setItem(k, d[k]);
+      }
+    });
+    if(d.extra && typeof d.extra === "object"){
+      Object.keys(d.extra).forEach(function(k){
+        if(typeof d.extra[k] === "string"){
+          localStorage.setItem(k, d.extra[k]);
+        }
+      });
+    }
+  }
+
+  async function findOrCreateObj(){
+    var savedId = localStorage.getItem(OBJ_ID_KEY) || "";
+    if(savedId) return savedId;
+    try{
+      var rAll = await fetch(API, { cache: "no-store" });
+      if(rAll.ok){
+        var list = await rAll.json();
+        if(Array.isArray(list)){
+          var found = list.find(function(item){
+            return item && item.data && item.data._room === ROOM_KEY;
+          });
+          if(found && found.id){
+            localStorage.setItem(OBJ_ID_KEY, found.id);
+            return found.id;
+          }
+        }
+      }
+      var rCreate = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: ROOM_KEY, data: collectData() })
+      });
+      if(rCreate.ok){
+        var created = await rCreate.json();
+        if(created && created.id){
+          localStorage.setItem(OBJ_ID_KEY, created.id);
+          return created.id;
+        }
+      }
+    }catch(e){}
+    return "";
+  }
+
+  async function pullCloud(){
+    try{
+      var id = await findOrCreateObj();
+      if(!id) return;
+      var r = await fetch(API + "/" + id, { cache: "no-store" });
+      if(r.ok){
+        var json = await r.json();
+        if(json && json.data) applyData(json.data);
+      }
+    }catch(e){}
+  }
+
+  async function pushCloud(){
+    try{
+      var id = await findOrCreateObj();
+      if(!id) return;
+      await fetch(API + "/" + id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: ROOM_KEY, data: collectData() })
+      });
+    }catch(e){}
+  }
+
+  function openPassbookDirectlyIfLink(){
+    var u = String(window.location.href || "");
+    if(/passbook|[?&](member|roll|osus|code|view)=/i.test(u)){
+      document.querySelectorAll("div, section, modal, form, overlay").forEach(function(el){
+        var idc = ((el.id || "") + " " + (el.className || "")).toLowerCase();
+        var tx = (el.innerText || "").toLowerCase();
+        if((idc.includes("login") || idc.includes("register") || idc.includes("auth") || idc.includes("gate") || tx.includes("ইনভিটেশন কোড")) && !tx.includes("পাসবুক")){
+          el.style.setProperty("display", "none", "important");
+        }
+      });
+      if(document.body) document.body.style.overflow = "auto";
+    }
+  }
+
+  window.RoyhatiEasySync = { pull: pullCloud, push: pushCloud };
+
+  document.addEventListener("DOMContentLoaded", function(){
+    openPassbookDirectlyIfLink();
+    pushCloud().then(pullCloud);
+  });
+
+  setInterval(function(){
+    openPassbookDirectlyIfLink();
+    pullCloud();
+  }, 3000);
+
+  document.addEventListener("submit", function(){
+    setTimeout(pushCloud, 350);
+  }, true);
+
+  document.addEventListener("click", function(e){
+    if(e.target && e.target.closest("button")){
+      setTimeout(pushCloud, 350);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
 
