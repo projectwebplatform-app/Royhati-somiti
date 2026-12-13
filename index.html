@@ -735,162 +735,118 @@ window.addEventListener("load",sync);setInterval(sync,400);
 })();
 </script>
 <script>
-/* royhati_auth_clean_v6 */
+
+<script>
+/* royhati_single_mode_v7 */
 (function(){
-  function normDigits(s){
-    var map = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
-    return String(s || "").replace(/[০-৯]/g, function(d){ return map[d] || d; }).replace(/s+/g, "").trim();
-  }
+  var currentMode = "login";
 
-  function findFormOrSection(kind){
-    var loginEl = document.getElementById("royhatiLoginForm");
-    var regEl = document.getElementById("royhatiRegisterForm");
-    var recEl = document.getElementById("royhatiRecoveryForm") || document.getElementById("royhatiRecoverForm");
+  function locateSections(){
+    var loginBox = document.getElementById("royhatiLoginForm");
+    var regBox = document.getElementById("royhatiRegisterForm");
+    var recBox = document.getElementById("royhatiRecoveryForm") || document.getElementById("royhatiRecoverForm");
 
-    if(!loginEl || !regEl){
-      var forms = Array.from(document.querySelectorAll("form"));
-      forms.forEach(function(f){
-        var tx = (f.innerText || "").toLowerCase();
-        var html = (f.innerHTML || "").toLowerCase();
-        if(!loginEl && (tx.includes("প্রবেশ করুন") || (html.includes("password") && !html.includes("invitation") && !html.includes("nid")))){
-          loginEl = f;
-        }
-        if(!regEl && (tx.includes("রেজিস্ট্রেশন সম্পন্ন করুন") || html.includes("invitation") || tx.includes("ইনভিটেশন কোড"))){
-          regEl = f;
-        }
-        if(!recEl && (tx.includes("রিকভার করুন") || html.includes("recovery"))){
-          recEl = f;
-        }
+    if(!loginBox){
+      var btnLoginSubmit = Array.from(document.querySelectorAll("button, input[type='submit']")).find(function(b){
+        return (b.innerText || b.value || "").trim().includes("প্রবেশ করুন");
       });
+      if(btnLoginSubmit){
+        loginBox = btnLoginSubmit.closest("form") || btnLoginSubmit.parentElement;
+      }
     }
 
-    if(!recEl){
-      var all = Array.from(document.querySelectorAll("div, section, form"));
-      recEl = all.find(function(el){
-        if(el === loginEl || el === regEl || el.contains(loginEl) || el.contains(regEl)) return false;
-        var t = (el.innerText || "");
-        return t.includes("রিকভার করুন") && t.includes("Owner Recovery Key") && el.offsetHeight < 500;
-      }) || null;
+    if(!regBox){
+      var btnRegSubmit = Array.from(document.querySelectorAll("button, input[type='submit']")).find(function(b){
+        return (b.innerText || b.value || "").trim().includes("রেজিস্ট্রেশন সম্পন্ন করুন");
+      });
+      if(btnRegSubmit){
+        regBox = btnRegSubmit.closest("form") || btnRegSubmit.parentElement;
+      }
     }
 
-    if(kind === "login") return loginEl;
-    if(kind === "register") return regEl;
-    if(kind === "recovery") return recEl;
-    return null;
+    if(!recBox){
+      var btnRecSubmit = Array.from(document.querySelectorAll("button, input[type='submit']")).find(function(b){
+        return (b.innerText || b.value || "").trim().includes("রিকভার করুন");
+      });
+      if(btnRecSubmit){
+        var cur = btnRecSubmit.closest("form") || btnRecSubmit.parentElement;
+        while(cur && cur.parentElement && cur.parentElement !== document.body){
+          if(cur === loginBox || cur === regBox || cur.contains(loginBox) || cur.contains(regBox)){
+            break;
+          }
+          var t = cur.innerText || "";
+          if(t.includes("Owner Recovery Key") && t.includes("রিকভার করুন") && !t.includes("প্রবেশ করুন") && !t.includes("রেজিস্ট্রেশন সম্পন্ন করুন")){
+            recBox = cur;
+            break;
+          }
+          cur = cur.parentElement;
+        }
+        if(!recBox && btnRecSubmit.parentElement){
+          recBox = btnRecSubmit.parentElement;
+        }
+      }
+    }
+
+    return { loginBox: loginBox, regBox: regBox, recBox: recBox };
   }
 
-  function showOnlyTab(tabName){
-    var loginEl = findFormOrSection("login");
-    var regEl = findFormOrSection("register");
-    var recEl = findFormOrSection("recovery");
+  function applyExclusiveMode(mode){
+    if(mode) currentMode = mode;
+    var s = locateSections();
+    var all = [s.loginBox, s.regBox, s.recBox].filter(Boolean);
 
-    [loginEl, regEl, recEl].forEach(function(el){
-      if(el) el.style.setProperty("display", "none", "important");
+    all.forEach(function(el){
+      el.style.setProperty("display", "none", "important");
     });
 
-    if(tabName === "login" && loginEl){
-      loginEl.style.setProperty("display", "block", "important");
-    } else if(tabName === "register" && regEl){
-      regEl.style.setProperty("display", "block", "important");
-    } else if(tabName === "recovery" && recEl){
-      recEl.style.setProperty("display", "block", "important");
+    if(currentMode === "login" && s.loginBox){
+      s.loginBox.style.setProperty("display", "block", "important");
+    } else if(currentMode === "register" && s.regBox){
+      s.regBox.style.setProperty("display", "block", "important");
+    } else if(currentMode === "recovery" && s.recBox){
+      s.recBox.style.setProperty("display", "block", "important");
     }
   }
 
-  function wireTabs(){
-    var buttons = Array.from(document.querySelectorAll("button, [role='tab'], a"));
-    buttons.forEach(function(btn){
-      if(btn.dataset.royhatiTabBound === "1") return;
-      var txt = (btn.innerText || "").trim().toLowerCase();
-      var target = null;
-      if(txt === "লগইন" || txt === "login") target = "login";
-      else if(txt === "রেজিস্ট্রেশন" || txt === "register") target = "register";
-      else if(txt === "recovery" || txt === "রিকভারি" || txt === "পাসওয়ার্ড রিকভারি") target = "recovery";
+  function bindModeButtons(){
+    var els = Array.from(document.querySelectorAll("button, [role='tab'], a, span, div"));
+    els.forEach(function(el){
+      if(el.children && el.children.length > 0 && el.tagName !== "BUTTON") return;
+      if(el.dataset.royhatiModeBound === "1") return;
+      var txt = (el.innerText || "").trim().toLowerCase();
+      var mode = null;
+      if(txt === "লগইন" || txt === "login") mode = "login";
+      else if(txt === "রেজিস্ট্রেশন" || txt === "register") mode = "register";
+      else if(txt === "recovery" || txt === "রিকভারি" || txt === "পাসওয়ার্ড রিকভারি") mode = "recovery";
 
-      if(target){
-        btn.dataset.royhatiTabBound = "1";
-        btn.addEventListener("click", function(){
-          setTimeout(function(){ showOnlyTab(target); }, 30);
+      if(mode){
+        el.dataset.royhatiModeBound = "1";
+        el.addEventListener("click", function(){
+          currentMode = mode;
+          applyExclusiveMode(mode);
+          setTimeout(function(){ applyExclusiveMode(mode); }, 80);
+          setTimeout(function(){ applyExclusiveMode(mode); }, 350);
+          setTimeout(function(){ applyExclusiveMode(mode); }, 800);
         }, true);
       }
     });
   }
 
-  function enhanceLoginSubmit(){
-    var loginEl = findFormOrSection("login");
-    if(!loginEl || loginEl.dataset.royhatiLoginFixed === "1") return;
-    loginEl.dataset.royhatiLoginFixed = "1";
-
-    loginEl.addEventListener("submit", function(e){
-      var inputs = Array.from(loginEl.querySelectorAll("input"));
-      var mobileInput = inputs.find(function(i){ return i.type !== "password"; });
-      var passInput = inputs.find(function(i){ return i.type === "password"; });
-      if(!mobileInput || !passInput) return;
-
-      var mVal = normDigits(mobileInput.value);
-      var pVal = String(passInput.value || "").trim();
-      var users = [];
-      try{
-        users = JSON.parse(localStorage.getItem("royhati_samiti_users_v2") || "[]");
-      }catch(err){ users = []; }
-
-      var matched = users.find(function(u){
-        if(!u) return false;
-        var um = normDigits(u.mobile || u.phone || "");
-        var up = String(u.password || u.pass || "").trim();
-        return um === mVal && up === pVal;
-      });
-
-      if(matched){
-        var st = String(matched.status || "APPROVED").toUpperCase();
-        if(st === "PENDING"){
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          alert("আপনার অ্যাকাউন্টটি এখনো মেইন অ্যাডমিনের অনুমোদনের অপেক্ষায় (PENDING) আছে।");
-          return;
-        }
-        if(st === "SUSPENDED" || st === "BLOCKED"){
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          alert("এই অ্যাকাউন্টটি সাময়িকভাবে স্থগিত করা হয়েছে।");
-          return;
-        }
-        matched.status = "APPROVED";
-        localStorage.setItem("royhati_samiti_users_v2", JSON.stringify(users));
-        localStorage.setItem("royhati_samiti_current_user_v2", JSON.stringify(matched));
-        localStorage.setItem("royhati_current_admin", JSON.stringify(matched));
-      }
-    }, true);
-  }
-
-  function initCleanAuth(){
-    wireTabs();
-    enhanceLoginSubmit();
-    var regEl = findFormOrSection("register");
-    var loginEl = findFormOrSection("login");
-    if(loginEl && regEl){
-      var loginVis = window.getComputedStyle(loginEl).display !== "none";
-      var regVis = window.getComputedStyle(regEl).display !== "none";
-      if(loginVis && regVis){
-        showOnlyTab("login");
-      }
-    }
-  }
-
   document.addEventListener("DOMContentLoaded", function(){
-    initCleanAuth();
-    setTimeout(initCleanAuth, 200);
+    bindModeButtons();
+    applyExclusiveMode("login");
+    setTimeout(function(){ applyExclusiveMode(currentMode); }, 400);
   });
 
   window.addEventListener("load", function(){
-    initCleanAuth();
-    setTimeout(initCleanAuth, 400);
+    bindModeButtons();
+    applyExclusiveMode(currentMode);
   });
 
   setInterval(function(){
-    wireTabs();
-    enhanceLoginSubmit();
-  }, 1500);
+    bindModeButtons();
+    applyExclusiveMode(currentMode);
+  }, 500);
 })();
 </script>
 </body>
