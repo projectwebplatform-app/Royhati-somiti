@@ -249,225 +249,56 @@
         
     </div>
 
-    <script>
-        function globalResetSystem() {
-            if(confirm("⚠️ সতর্কবার্তা! আপনি কি নিশ্চিতভাবে সমস্ত সদস্য, সঞ্চয়, ঋণ, ক্যাশ বুক এবং লেনদেনের ডেটা চিরতরে মুছে ফেলতে চান? এটি রিসেট করলে প্রজেক্ট একদম জিরো হয়ে যাবে।")) {
-                localStorage.clear();
-                alert("সফলভাবে সমস্ত প্রজেক্ট ডেটা রিসেট করা হয়েছে!");
-                window.location.reload();
-            }
-        }
-    </script>
-
-<div style="max-width:720px;margin:16px auto 24px;padding:0 12px;text-align:center;"><a href="master-history.html" style="display:block;background:linear-gradient(135deg,#0d5132,#198754);color:#fff;text-decoration:none;padding:13px 16px;border-radius:12px;font-weight:700;border:2px solid #ffd43b;">📜 মাস্টার লেনদেন হিস্ট্রি</a></div>
-
-<a href="notebook.html" style="display:inline-block;margin:8px;padding:10px 14px;background:#2e7d32;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">নোটবুক ও রাফ খাতা</a>
-
-<script src="security-system.js"></script>
-<script src="gate_ui.js"></script>
-<script src="owner_ui.js"></script>
-<script src="security-gate.js"></script>
-
-
-
-
-
-
-
-
-
-
-
-<style id="royhati_entry_gate_style">
-html.royhati-locked body > :not(#royhati_entry_gate_overlay){display:none!important}
-#royhati_entry_gate_overlay{position:fixed;inset:0;z-index:9999999;background:linear-gradient(135deg,#0b3d26,#14532d);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;font-family:system-ui,sans-serif}
-.royhati-gate-card{width:100%;max-width:440px;background:#fff;color:#111827;border-radius:14px;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,.35)}
-.royhati-gate-header{background:#14532d;color:#fff;padding:14px;border-radius:10px;text-align:center;margin-bottom:14px}
-.royhati-gate-header h2{margin:0;font-size:18px}.royhati-gate-header p{margin:4px 0 0;font-size:12px;opacity:.9}
-.royhati-gate-tabs{display:flex;gap:8px;margin-bottom:14px}
-.royhati-gate-tab{flex:1;padding:10px;border:1px solid #14532d;border-radius:8px;background:#f0fdf4;color:#14532d;font-weight:700;cursor:pointer}
-.royhati-gate-tab.active{background:#14532d;color:#fff}
-.royhati-gate-field{margin-bottom:10px;text-align:left}.royhati-gate-field label{display:block;font-size:12px;font-weight:700;margin-bottom:4px}
-.royhati-gate-field input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
-.royhati-gate-btn{width:100%;padding:11px;border:none;border-radius:8px;background:#14532d;color:#fff;font-weight:700;font-size:14px;cursor:pointer;margin-top:4px}
-.royhati-gate-msg{margin-bottom:10px;padding:9px 10px;border-radius:8px;font-size:13px;font-weight:600;display:none}
-.royhati-gate-msg.err{display:block;background:#fee2e2;color:#991b1b}.royhati-gate-msg.ok{display:block;background:#dcfce7;color:#166534}
-#royhatiAdminBar{position:fixed;bottom:12px;right:12px;z-index:999990;display:none;gap:8px;flex-wrap:wrap}
-.royhati-bar-btn{padding:8px 12px;border:none;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;color:#fff}
-#royhatiAdminModal{position:fixed;inset:0;z-index:9999995;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:14px}
-.royhati-modal-box{width:100%;max-width:660px;max-height:88vh;overflow-y:auto;background:#fff;color:#111827;border-radius:14px;padding:18px;font-family:system-ui,sans-serif}
-.royhati-sec-card{border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:12px;background:#f8fafc}
-.royhati-sec-card h4{margin:0 0 8px;font-size:14px;color:#14532d}
-.royhati-row-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #e2e8f0;font-size:12px;flex-wrap:wrap}
-.royhati-mini-btn{padding:5px 9px;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;color:#fff}
-</style>
-<div id="royhati_entry_gate_overlay"><div class="royhati-gate-card">
-<div class="royhati-gate-header"><h2>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h2><p>প্রথমে রেজিস্ট্রেশন অথবা লগইন সম্পন্ন করুন</p></div>
-<div class="royhati-gate-tabs"><button type="button" id="royhatiTabRegister" class="royhati-gate-tab active">রেজিস্ট্রেশন</button><button type="button" id="royhatiTabLogin" class="royhati-gate-tab">লগইন</button></div>
-<div id="royhatiGateMsg" class="royhati-gate-msg"></div>
-<form id="royhatiRegisterForm">
-<div class="royhati-gate-field"><label>পূর্ণ নাম *</label><input type="text" id="regFullName" required></div>
-<div class="royhati-gate-field"><label>মোবাইল নম্বর *</label><input type="tel" id="regMobile" required></div>
-<div class="royhati-gate-field"><label>NID নম্বর *</label><input type="text" id="regNid" required></div>
-<div class="royhati-gate-field" id="regInviteWrap"><label id="regInviteLabel">ইনভিটেশন কোড *</label><input type="text" id="regInvite"></div>
-<div class="royhati-gate-field"><label>পাসওয়ার্ড তৈরি করুন *</label><input type="password" id="regPassword" required placeholder="৮+ অক্ষর, বড়/ছোট হাতের অক্ষর ও সংখ্যা"></div>
-<button type="submit" class="royhati-gate-btn">রেজিস্ট্রেশন সম্পন্ন করুন</button>
-</form>
-<form id="royhatiLoginForm" style="display:none;">
-<div class="royhati-gate-field"><label>মোবাইল নম্বর বা নাম *</label><input type="text" id="loginId" required></div>
-<div class="royhati-gate-field"><label>পাসওয়ার্ড *</label><input type="password" id="loginPassword" required></div>
-<button type="submit" class="royhati-gate-btn">লগইন করে প্রবেশ করুন</button>
-</form>
-</div></div>
-<div id="royhatiAdminBar"><button type="button" id="royhatiOpenPanelBtn" class="royhati-bar-btn" style="background:#14532d;display:none;">মেইন অ্যাডমিন প্যানেল</button><button type="button" id="royhatiLogoutBtn" class="royhati-bar-btn" style="background:#b91c1c;">লগআউট</button></div>
-<div id="royhatiAdminModal"><div class="royhati-modal-box">
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;color:#14532d;">মেইন অ্যাডমিন কন্ট্রোল প্যানেল</h3><button type="button" id="royhatiClosePanelBtn" class="royhati-mini-btn" style="background:#334155;">বন্ধ করুন</button></div>
-<div class="royhati-sec-card"><h4>একবার ব্যবহারযোগ্য ইনভিটেশন কোড</h4><b id="royhatiCurrentInviteCode" style="background:#dcfce7;padding:6px 10px;border-radius:6px;">---</b> <button type="button" id="royhatiRotateInviteBtn" class="royhati-mini-btn" style="background:#14532d;">নতুন কোড</button></div>
-<div class="royhati-sec-card"><h4>NID অগ্রিম রেজিস্ট্রি</h4><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" id="royhatiNidInput" placeholder="NID নম্বর" style="flex:1;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><input type="text" id="royhatiNidNoteInput" placeholder="নাম/নোট" style="flex:1;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><button type="button" id="royhatiAddNidBtn" class="royhati-mini-btn" style="background:#1d4ed8;">যুক্ত করুন</button></div><div id="royhatiNidListBox" style="margin-top:8px;"></div></div>
-<div class="royhati-sec-card"><h4>অ্যাডমিন রিকোয়েস্ট ও তালিকা</h4><div id="royhatiUsersListBox"></div></div>
-<div class="royhati-sec-card"><h4>কার্যক্রম পর্যালোচনা লগ</h4><div id="royhatiLogsBox"></div></div>
-</div></div>
+    
 <script>
-(function(){
-var UK="royhati_samiti_users_v2",NK="royhati_samiti_nids_v2",IK="royhati_samiti_active_invite_v2",LK="royhati_samiti_logs_v2",TK="royhati_tab_authenticated_v2",root=document.documentElement;
-function rl(k){try{var a=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
-function wl(k,a){localStorage.setItem(k,JSON.stringify(a))}
-function mkInv(){return "ROY-"+Math.floor(100000+Math.random()*900000)}
-function getInv(){var c=localStorage.getItem(IK);if(!c){c=mkInv();localStorage.setItem(IK,c)}return c}
-function logAct(actor,act){var l=rl(LK);l.unshift({actor:actor||"System",action:act,time:new Date().toLocaleString("bn-BD")});wl(LK,l.slice(0,60))}
-function mainAdm(){return rl(UK).find(function(u){return u.role==="MAIN_ADMIN"&&u.status==="APPROVED"})||null}
-function curUser(){try{var s=JSON.parse(sessionStorage.getItem(TK)||"null");if(!s||!s.mobile)return null;var u=rl(UK).find(function(x){return x.mobile===s.mobile});return(u&&u.status==="APPROVED")?u:null}catch(e){return null}}
-function updInvVis(){var w=document.getElementById("regInviteWrap"),i=document.getElementById("regInvite"),l=document.getElementById("regInviteLabel");if(!w||!i||!l)return;var hm=Boolean(mainAdm());w.style.display=hm?"block":"none";i.required=hm;if(!hm)i.value="";else l.textContent="ইনভিটেশন কোড (একবার ব্যবহারযোগ্য) *"}
-function sync(){var ov=document.getElementById("royhati_entry_gate_overlay"),bar=document.getElementById("royhatiAdminBar"),pb=document.getElementById("royhatiOpenPanelBtn"),u=curUser();if(u){root.classList.remove("royhati-locked");if(ov)ov.style.display="none";if(bar)bar.style.display="flex";if(pb)pb.style.display=u.role==="MAIN_ADMIN"?"inline-block":"none"}else{root.classList.add("royhati-locked");if(ov)ov.style.display="flex";if(bar)bar.style.display="none";var m=document.getElementById("royhatiAdminModal");if(m)m.style.display="none";updInvVis()}}
-function renderPanel(){var u=curUser();if(!u||u.role!=="MAIN_ADMIN")return;
-var ie=document.getElementById("royhatiCurrentInviteCode");if(ie)ie.textContent=getInv();
-var nids=rl(NK),nb=document.getElementById("royhatiNidListBox");
-if(nb)nb.innerHTML=nids.length?nids.map(function(x,i){return"<div class='royhati-row-item'><span><b>NID:</b> "+x.nid+(x.note?" ("+x.note+")":"")+"</span><button type='button' class='royhati-mini-btn' style='background:#dc2626;' data-dn='"+i+"'>মুছুন</button></div>"}).join(""):"<div style='font-size:12px;color:#64748b;'>কোনো NID নেই</div>";
-var us=rl(UK),ub=document.getElementById("royhatiUsersListBox");
-if(ub)ub.innerHTML=us.length?us.map(function(x){var st=x.status==="APPROVED"?"অনুমোদিত":(x.status==="SUSPENDED"?"সাময়িক বন্ধ":"অপেক্ষমান");var b="";if(x.role!=="MAIN_ADMIN"){if(x.status!=="APPROVED")b+="<button type='button' class='royhati-mini-btn' style='background:#16a34a;' data-act='approve' data-m='"+x.mobile+"'>Approve</button> ";if(x.status==="APPROVED")b+="<button type='button' class='royhati-mini-btn' style='background:#d97706;' data-act='suspend' data-m='"+x.mobile+"'>বন্ধ</button> ";b+="<button type='button' class='royhati-mini-btn' style='background:#dc2626;' data-act='delete' data-m='"+x.mobile+"'>ডিলিট</button>"}return"<div class='royhati-row-item'><div><b>"+x.fullName+"</b> ("+x.mobile+")<br><span style='color:#475569;'>NID: "+x.nid+" | "+st+"</span></div><div>"+b+"</div></div>"}).join(""):"";
-var ls=rl(LK),lb=document.getElementById("royhatiLogsBox");
-if(lb)lb.innerHTML=ls.length?ls.slice(0,20).map(function(l){return"<div class='royhati-row-item'><span><b>"+l.actor+":</b> "+l.action+"</span><span>"+l.time+"</span></div>"}).join(""):"";
-}
-sync();
-document.addEventListener("DOMContentLoaded",function(){
-sync();
-var tr=document.getElementById("royhatiTabRegister"),tl=document.getElementById("royhatiTabLogin"),fr=document.getElementById("royhatiRegisterForm"),fl=document.getElementById("royhatiLoginForm"),mb=document.getElementById("royhatiGateMsg");
-function msg(t,ok){mb.textContent=t;mb.className="royhati-gate-msg "+(ok?"ok":"err")}
-tr.onclick=function(){tr.classList.add("active");tl.classList.remove("active");fr.style.display="block";fl.style.display="none";mb.className="royhati-gate-msg";updInvVis()};
-tl.onclick=function(){tl.classList.add("active");tr.classList.remove("active");fl.style.display="block";fr.style.display="none";mb.className="royhati-gate-msg"};
-fr.onsubmit=function(e){e.preventDefault();var fn=regFullName.value.trim(),mo=regMobile.value.trim(),nd=regNid.value.trim(),iv=regInvite.value.trim(),pw=regPassword.value;
-if(!fn||!mo||!nd||!pw)return msg("সব তথ্য পূরণ করুন।",0);
-if(!/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}$/.test(pw))return msg("পাসওয়ার্ড অন্তত ৮ অক্ষর, বড়/ছোট হাতের অক্ষর ও সংখ্যার হতে হবে।",0);
-var us=rl(UK);if(us.some(function(x){return x.mobile===mo}))return msg("এই নম্বরে আগেই অ্যাকাউন্ট আছে।",0);
-if(!mainAdm()){localStorage.setItem(IK,mkInv());us.push({fullName:fn,mobile:mo,nid:nd,role:"MAIN_ADMIN",status:"APPROVED",password:pw});wl(UK,us);logAct(fn,"প্রথম মেইন অ্যাডমিন তৈরি হয়েছে");msg("মেইন অ্যাডমিন তৈরি হয়েছে! এখন লগইন করুন।",1);fr.reset();setTimeout(function(){tl.click();loginId.value=mo},600);return}
-if(!iv||iv!==getInv())return msg("ইনভিটেশন কোড ভুল বা আগেই ব্যবহৃত হয়েছে।",0);
-if(!rl(NK).some(function(n){return String(n.nid).trim()===nd}))return msg("এই NID আগে থেকে রেজিস্ট্রি করা নেই।",0);
-localStorage.setItem(IK,mkInv());us.push({fullName:fn,mobile:mo,nid:nd,role:"ADMIN",status:"PENDING",password:pw});wl(UK,us);logAct(fn,"অ্যাডমিন রিকোয়েস্ট পাঠিয়েছে (NID: "+nd+")");msg("রিকোয়েস্ট পাঠানো হয়েছে! মেইন অ্যাডমিন অনুমোদন করলে লগইন করতে পারবেন।",1);fr.reset();updInvVis()};
-fl.onsubmit=function(e){e.preventDefault();var id=loginId.value.trim(),pw=loginPassword.value;var m=rl(UK).find(function(x){return(x.mobile===id||x.fullName===id)&&x.password===pw});
-if(!m)return msg("ভুল তথ্য।",0);if(m.status!=="APPROVED")return msg(m.status==="SUSPENDED"?"অ্যাকাউন্ট সাময়িকভাবে বন্ধ।":"মেইন অ্যাডমিন এখনো Approve করেননি।",0);
-sessionStorage.setItem(TK,JSON.stringify({mobile:m.mobile}));logAct(m.fullName,"লগইন করেছেন");msg("লগইন সফল!",1);setTimeout(sync,200)};
-royhatiLogoutBtn.onclick=function(){var u=curUser();if(u)logAct(u.fullName,"লগআউট করেছেন");sessionStorage.removeItem(TK);sync();tl.click()};
-royhatiOpenPanelBtn.onclick=function(){renderPanel();royhatiAdminModal.style.display="flex"};
-royhatiClosePanelBtn.onclick=function(){royhatiAdminModal.style.display="none"};
-royhatiRotateInviteBtn.onclick=function(){var nc=mkInv();localStorage.setItem(IK,nc);logAct("মেইন অ্যাডমিন","নতুন কোড: "+nc);renderPanel()};
-royhatiAddNidBtn.onclick=function(){var v=royhatiNidInput.value.trim(),nt=royhatiNidNoteInput.value.trim();if(!v)return;var ns=rl(NK);if(!ns.some(function(x){return x.nid===v})){ns.unshift({nid:v,note:nt});wl(NK,ns);logAct("মেইন অ্যাডমিন","NID যুক্ত: "+v)}royhatiNidInput.value="";royhatiNidNoteInput.value="";renderPanel()};
-royhatiNidListBox.onclick=function(e){var b=e.target.closest("[data-dn]");if(!b)return;var ns=rl(NK),rm=ns.splice(Number(b.getAttribute("data-dn")),1)[0];wl(NK,ns);if(rm)logAct("মেইন অ্যাডমিন","NID মোছা হয়েছে: "+rm.nid);renderPanel()};
-royhatiUsersListBox.onclick=function(e){var b=e.target.closest("[data-act]");if(!b)return;var act=b.getAttribute("data-act"),mob=b.getAttribute("data-m"),us=rl(UK),i=us.findIndex(function(x){return x.mobile===mob});if(i<0)return;var tu=us[i];if(act==="approve"){tu.status="APPROVED";logAct("মেইন অ্যাডমিন",tu.fullName+" Approve হয়েছেন")}else if(act==="suspend"){tu.status="SUSPENDED";logAct("মেইন অ্যাডমিন",tu.fullName+" সাময়িক বন্ধ হয়েছেন")}else if(act==="delete"){us.splice(i,1);logAct("মেইন অ্যাডমিন",tu.fullName+" ডিলিট হয়েছেন")}wl(UK,us);renderPanel()};
-document.addEventListener("submit",function(e){var u=curUser();if(u&&e.target&&e.target.id!=="royhatiRegisterForm"&&e.target.id!=="royhatiLoginForm")logAct(u.fullName,"এন্ট্রি সম্পন্ন করেছেন")},true);
-});
-window.addEventListener("load",sync);setInterval(sync,400);
-})();
-</script>
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-
-<script>
-/* royhati_firestore_fullsync_v9 */
+/* royhati_firestore_direct_v10 */
 (function(){
   var PROJECT_ID = "royhati-somiti";
   var API_KEY = "AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8";
   var DOC_URL = "https://firestore.googleapis.com/v1/projects/" +
     PROJECT_ID + "/databases/(default)/documents/royhati_app_state/master_state?key=" + API_KEY;
 
-  var busy = false;
+  var syncing = false;
   var currentMode = "login";
-  var lastStatus = "init";
+  var lastStatus = "ready";
 
-  function normNum(v){
+  function normVal(v){
     var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
     return String(v || "").replace(/[০-৯]/g, function(c){ return m[c] || c; }).replace(/[s-+]/g, "").trim();
   }
 
-  function collectAllLocal(){
-    var bag = {};
+  function snapshotLocal(){
+    var out = {};
     for(var i = 0; i < localStorage.length; i++){
       var k = localStorage.key(i);
-      if(!k) continue;
-      if(/^(session|current_user|current_admin|firebase)/i.test(k)) continue;
+      if(!k || /^firebase/i.test(k)) continue;
       var val = localStorage.getItem(k);
       if(typeof val === "string" && val.length > 0 && val !== "[]" && val !== "{}"){
-        bag[k] = val;
+        out[k] = val;
       }
     }
-    return bag;
+    return out;
   }
 
-  function hasRealData(bag){
-    if(!bag || typeof bag !== "object") return false;
-    var keys = Object.keys(bag);
-    if(keys.length === 0) return false;
-    if(bag["royhati_samiti_users_v2"] && bag["royhati_samiti_users_v2"].length > 5) return true;
-    return keys.length >= 2;
-  }
-
-  function mergeArrayByKey(localStr, cloudStr){
+  function mergeArrays(localStr, cloudStr){
     var a = [], b = [];
     try{ a = JSON.parse(localStr || "[]"); }catch(e){ a = []; }
     try{ b = JSON.parse(cloudStr || "[]"); }catch(e){ b = []; }
     if(!Array.isArray(a) || !Array.isArray(b)) return cloudStr || localStr;
-    var seen = {};
-    var out = [];
+    var map = {};
+    var merged = [];
     b.concat(a).forEach(function(item){
       if(!item) return;
-      var id = normNum(item.mobile || item.phone || item.nid || item.id || item.roll || item.name || JSON.stringify(item));
-      if(!seen[id]){
-        seen[id] = true;
-        out.push(item);
+      var key = normVal(item.mobile || item.phone || item.nid || item.id || item.roll || item.name || JSON.stringify(item));
+      if(!map[key]){
+        map[key] = true;
+        merged.push(item);
       }
     });
-    return JSON.stringify(out);
+    return JSON.stringify(merged);
   }
 
-  function applyCloudBag(bag){
+  function applyCloudState(bag){
     if(!bag || typeof bag !== "object") return false;
     var changed = false;
     Object.keys(bag).forEach(function(k){
@@ -476,7 +307,7 @@ window.addEventListener("load",sync);setInterval(sync,400);
       var lVal = localStorage.getItem(k);
       var nextVal = cVal;
       if(/users|nids|members|logs|transactions|loans|savings/i.test(k) && lVal){
-        nextVal = mergeArrayByKey(lVal, cVal);
+        nextVal = mergeArrays(lVal, cVal);
       }
       if(lVal !== nextVal){
         localStorage.setItem(k, nextVal);
@@ -486,9 +317,9 @@ window.addEventListener("load",sync);setInterval(sync,400);
     return changed;
   }
 
-  async function pullFromFirestore(){
-    if(busy) return false;
-    busy = true;
+  async function pullCloud(){
+    if(syncing) return false;
+    syncing = true;
     try{
       var res = await fetch(DOC_URL, { cache: "no-store" });
       if(!res.ok){
@@ -498,63 +329,65 @@ window.addEventListener("load",sync);setInterval(sync,400);
       var doc = await res.json();
       var raw = doc && doc.fields && doc.fields.stateJson && doc.fields.stateJson.stringValue;
       if(!raw){
-        lastStatus = "empty_cloud";
+        lastStatus = "no_stateJson";
         return false;
       }
-      var parsed = JSON.parse(raw);
-      lastStatus = "pulled";
-      return applyCloudBag(parsed);
+      var bag = JSON.parse(raw);
+      lastStatus = "pull_ok";
+      return applyCloudState(bag);
     }catch(e){
-      lastStatus = "pull_err";
+      lastStatus = "pull_fail";
       return false;
     }finally{
-      busy = false;
+      syncing = false;
     }
   }
 
-  async function pushToFirestore(){
-    var bag = collectAllLocal();
-    if(!hasRealData(bag) || busy) return false;
-    busy = true;
+  async function pushCloud(forceSend){
+    var bag = snapshotLocal();
+    var keys = Object.keys(bag);
+    if(!forceSend && keys.length === 0) return false;
+    if(keys.length === 0) return false;
+    if(syncing) return false;
+    syncing = true;
     try{
-      var payload = {
+      var uCount = 0;
+      try{ uCount = JSON.parse(bag["royhati_samiti_users_v2"] || "[]").length; }catch(e){ uCount = 0; }
+      var body = {
         fields: {
           stateJson: { stringValue: JSON.stringify(bag) },
-          usersCount: {
-            integerValue: String((function(){
-              try{ return JSON.parse(bag["royhati_samiti_users_v2"] || "[]").length; }catch(e){ return 0; }
-            })())
-          },
+          usersCount: { integerValue: String(uCount) },
+          keysCount: { integerValue: String(keys.length) },
           updatedAt: { stringValue: new Date().toISOString() }
         }
       };
       var res = await fetch(DOC_URL, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(body)
       });
-      lastStatus = res.ok ? "synced_ok" : ("push_" + res.status);
+      lastStatus = res.ok ? "push_ok" : ("push_" + res.status);
       return res.ok;
     }catch(e){
-      lastStatus = "push_err";
+      lastStatus = "push_fail";
       return false;
     }finally{
-      busy = false;
+      syncing = false;
     }
   }
 
-  function updateBadge(){
+  function renderStatus(){
     if(!document.body) return;
-    var badge = document.getElementById("royhatiCloudStatus");
-    if(!badge){
-      badge = document.createElement("div");
-      badge.id = "royhatiCloudStatus";
-      badge.style.cssText = "position:fixed;bottom:10px;left:10px;z-index:99999;background:#0f291e;color:#bbf7d0;border:1px solid #22c55e;padding:4px 8px;border-radius:6px;font-size:11px;font-family:monospace;pointer-events:none;opacity:0.92;";
-      document.body.appendChild(badge);
+    var el = document.getElementById("royhatiV10Badge");
+    if(!el){
+      el = document.createElement("div");
+      el.id = "royhatiV10Badge";
+      el.style.cssText = "position:fixed;bottom:10px;left:10px;z-index:99999;background:#082f23;color:#a7f3d0;border:1px solid #34d399;padding:4px 8px;border-radius:6px;font-size:11px;font-family:monospace;pointer-events:none;opacity:0.95;";
+      document.body.appendChild(el);
     }
     var uCount = 0;
     try{ uCount = JSON.parse(localStorage.getItem("royhati_samiti_users_v2") || "[]").length; }catch(e){ uCount = 0; }
-    badge.textContent = "FB: " + lastStatus + " | Users: " + uCount + " | Keys: " + Object.keys(collectAllLocal()).length;
+    el.textContent = "FB: " + lastStatus + " | Users: " + uCount + " | Keys: " + Object.keys(snapshotLocal()).length;
   }
 
   function unlockPassbookIfLink(){
@@ -571,7 +404,7 @@ window.addEventListener("load",sync);setInterval(sync,400);
     }
   }
 
-  function locateSections(){
+  function findSections(){
     var loginBox = document.getElementById("royhatiLoginForm");
     var regBox = document.getElementById("royhatiRegisterForm");
     var recBox = document.getElementById("royhatiRecoveryForm") || document.getElementById("royhatiRecoverForm");
@@ -611,7 +444,7 @@ window.addEventListener("load",sync);setInterval(sync,400);
 
   function applyMode(mode){
     if(mode) currentMode = mode;
-    var s = locateSections();
+    var s = findSections();
     [s.loginBox, s.regBox, s.recBox].filter(Boolean).forEach(function(el){
       el.style.setProperty("display", "none", "important");
     });
@@ -620,22 +453,21 @@ window.addEventListener("load",sync);setInterval(sync,400);
     else if(currentMode === "recovery" && s.recBox) s.recBox.style.setProperty("display", "block", "important");
   }
 
-  function bindModeTabs(){
+  function bindTabs(){
     Array.from(document.querySelectorAll("button, [role='tab'], a, span, div")).forEach(function(el){
       if(el.children && el.children.length > 0 && el.tagName !== "BUTTON") return;
-      if(el.dataset.royhatiModeBound === "1") return;
+      if(el.dataset.royhatiTabV10 === "1") return;
       var txt = (el.innerText || "").trim().toLowerCase();
       var mode = null;
       if(txt === "লগইন" || txt === "login") mode = "login";
       else if(txt === "রেজিস্ট্রেশন" || txt === "register") mode = "register";
       else if(txt === "recovery" || txt === "রিকভারি" || txt === "পাসওয়ার্ড রিকভারি") mode = "recovery";
       if(mode){
-        el.dataset.royhatiModeBound = "1";
+        el.dataset.royhatiTabV10 = "1";
         el.addEventListener("click", function(){
           currentMode = mode;
           applyMode(mode);
-          setTimeout(function(){ applyMode(mode); }, 80);
-          setTimeout(function(){ applyMode(mode); }, 350);
+          setTimeout(function(){ applyMode(mode); }, 100);
         }, true);
       }
     });
@@ -643,29 +475,28 @@ window.addEventListener("load",sync);setInterval(sync,400);
 
   function bindForms(){
     document.querySelectorAll("form").forEach(function(f){
-      if(f.dataset.fbV9Bound === "1") return;
-      f.dataset.fbV9Bound = "1";
+      if(f.dataset.fbV10 === "1") return;
+      f.dataset.fbV10 = "1";
       f.addEventListener("submit", function(e){
-        if(f.dataset.fbV9Allow === "1"){
-          f.dataset.fbV9Allow = "0";
+        if(f.dataset.fbV10Pass === "1"){
+          f.dataset.fbV10Pass = "0";
           return;
         }
         e.preventDefault();
         e.stopImmediatePropagation();
         var isReg = /রেজিস্ট্রেশন সম্পন্ন করুন/i.test(f.innerText || "");
-        pullFromFirestore().then(function(changed){
-          if(changed && !isReg && !window.__royhatiV9ReloadOnce){
-            window.__royhatiV9ReloadOnce = true;
+        pullCloud().then(function(changed){
+          if(changed && !isReg && !window.__royhatiV10Rel){
+            window.__royhatiV10Rel = true;
             window.location.reload();
             return;
           }
-          if(isReg) pushToFirestore();
-          f.dataset.fbV9Allow = "1";
+          f.dataset.fbV10Pass = "1";
           var sub = f.querySelector("button[type='submit'], input[type='submit'], button");
           if(sub && typeof sub.click === "function") sub.click();
           else if(typeof f.requestSubmit === "function") f.requestSubmit();
           else f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-          setTimeout(function(){ pushToFirestore(); updateBadge(); }, 700);
+          setTimeout(function(){ pushCloud(true); renderStatus(); }, 800);
         });
       }, true);
     });
@@ -673,38 +504,36 @@ window.addEventListener("load",sync);setInterval(sync,400);
 
   document.addEventListener("DOMContentLoaded", async function(){
     unlockPassbookIfLink();
-    bindModeTabs();
+    bindTabs();
     applyMode("login");
     bindForms();
-    updateBadge();
+    renderStatus();
 
-    var localBag = collectAllLocal();
-    var localHas = hasRealData(localBag);
-    var pulledChanged = await pullFromFirestore();
-    if(localHas){
-      await pushToFirestore();
-    } else if(pulledChanged && !window.__royhatiV9InitReload){
-      window.__royhatiV9InitReload = true;
+    var changed = await pullCloud();
+    if(Object.keys(snapshotLocal()).length > 0){
+      await pushCloud(true);
+    } else if(changed && !window.__royhatiV10InitRel){
+      window.__royhatiV10InitRel = true;
       window.location.reload();
     }
-    updateBadge();
+    renderStatus();
   });
 
   setInterval(function(){
     unlockPassbookIfLink();
-    bindModeTabs();
+    bindTabs();
     applyMode(currentMode);
     bindForms();
-    updateBadge();
+    renderStatus();
   }, 1200);
 
   setInterval(async function(){
-    if(hasRealData(collectAllLocal())){
-      await pushToFirestore();
+    if(Object.keys(snapshotLocal()).length > 0){
+      await pushCloud(false);
     } else {
-      await pullFromFirestore();
+      await pullCloud();
     }
-    updateBadge();
+    renderStatus();
   }, 4000);
 })();
 </script>
