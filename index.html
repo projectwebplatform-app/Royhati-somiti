@@ -255,15 +255,18 @@
 
 
 
+
 <script>
-/* royhati_firestore_v14 */
+/* royhati_firestore_v15 */
 (function(){
   var URL = "https://firestore.googleapis.com/v1/projects/royhati-somiti/databases/(default)/documents/royhati_app_state/master_state?key=AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8";
-  var st = "boot";
+  var st = "ready";
+
   function norm(v){
     var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
     return String(v||"").replace(/[০-৯]/g,function(c){return m[c]||c;}).replace(/[s-+]/g,"").trim();
   }
+
   function dump(){
     var o = {};
     for(var i=0;i<localStorage.length;i++){
@@ -272,18 +275,20 @@
     }
     return o;
   }
+
   function relaxPw(){
     document.querySelectorAll("input[type='password']").forEach(function(inp){
       inp.removeAttribute("pattern");
       if(inp.minLength && inp.minLength > 4) inp.minLength = 4;
     });
   }
+
   function draw(){
     if(!document.body) return;
-    var b = document.getElementById("fb14");
+    var b = document.getElementById("fb15");
     if(!b){
       b = document.createElement("div");
-      b.id = "fb14";
+      b.id = "fb15";
       b.style.cssText = "position:fixed;bottom:8px;left:8px;z-index:99999;background:#000;color:#0f0;border:1px solid #0f0;padding:3px 7px;font-size:11px;font-family:monospace;pointer-events:none;";
       document.body.appendChild(b);
     }
@@ -291,6 +296,7 @@
     try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
     b.textContent = st + " | U:" + u + " | LS:" + Object.keys(dump()).length;
   }
+
   function pullNow(){
     fetch(URL, { cache: "no-store" })
       .then(function(r){ if(!r.ok) throw new Error("p_" + r.status); return r.json(); })
@@ -320,10 +326,11 @@
         });
         st = "pulled_ok";
         draw();
-        if(ch && !window.__r14){ window.__r14 = 1; location.reload(); }
+        if(ch && !window.__r15){ window.__r15 = 1; location.reload(); }
       })
       .catch(function(err){ st = err && err.message ? err.message : "pull_err"; draw(); });
   }
+
   function pushNow(){
     var d = dump(), ks = Object.keys(d);
     if(ks.length === 0){ st = "no_ls"; draw(); return; }
@@ -341,12 +348,10 @@
       .then(function(r){ st = r.ok ? ("pushed:" + ks.length) : ("push_" + r.status); draw(); })
       .catch(function(){ st = "push_err"; draw(); });
   }
-  function tick(){
+
+  window.addEventListener("load", function(){
     relaxPw();
     draw();
-  }
-  window.addEventListener("load", function(){
-    tick();
     pullNow();
     setTimeout(function(){
       var u = 0;
@@ -354,7 +359,8 @@
       if(u > 0) pushNow();
     }, 1500);
     setInterval(function(){
-      tick();
+      relaxPw();
+      draw();
       var u = 0;
       try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
       if(u > 0) pushNow();
