@@ -403,117 +403,118 @@ window.addEventListener("load",sync);setInterval(sync,400);
 <script>
 
 <script>
-/* royhati_firestore_direct_v6 */
+
+<script>
+/* royhati_firestore_sync_v7 */
 (function(){
   var PROJECT_ID = "royhati-somiti";
   var API_KEY = "AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8";
   var DOC_URL = "https://firestore.googleapis.com/v1/projects/" +
     PROJECT_ID + "/databases/(default)/documents/royhati_app_state/master_state?key=" + API_KEY;
 
-  var busy = false;
+  var isBusy = false;
   var currentMode = "login";
 
-  function toAsciiDigits(s){
+  function normDigits(v){
     var map = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
-    return String(s || "").replace(/[০-৯]/g, function(c){ return map[c] || c; }).replace(/[s-+]/g, "").trim();
+    return String(v || "").replace(/[০-৯]/g, function(d){ return map[d] || d; }).replace(/[s-+]/g, "").trim();
   }
 
-  function gatherLocalData(){
-    var bag = {};
+  function collectAllLocal(){
+    var out = {};
     for(var i = 0; i < localStorage.length; i++){
       var k = localStorage.key(i);
       if(!k) continue;
       if(/^(session|current_user|current_admin|firebase)/i.test(k)) continue;
-      var v = localStorage.getItem(k);
-      if(typeof v === "string" && v.length > 0 && v !== "[]" && v !== "{}"){
-        bag[k] = v;
+      var val = localStorage.getItem(k);
+      if(typeof val === "string" && val.length > 0 && val !== "[]" && val !== "{}"){
+        out[k] = val;
       }
     }
-    return bag;
+    return out;
   }
 
-  function hasPayload(bag){
-    return bag && typeof bag === "object" && Object.keys(bag).length > 0;
+  function hasLocalData(obj){
+    return obj && typeof obj === "object" && Object.keys(obj).length > 0;
   }
 
-  function mergeArrays(localStr, cloudStr){
+  function mergeJsonArray(localVal, cloudVal){
     var lArr = [], cArr = [];
-    try{ lArr = JSON.parse(localStr || "[]"); }catch(e){ lArr = []; }
-    try{ cArr = JSON.parse(cloudStr || "[]"); }catch(e){ cArr = []; }
-    if(!Array.isArray(lArr)) return cloudStr || localStr;
-    if(!Array.isArray(cArr)) return localStr || cloudStr;
-    var seen = {};
-    var out = [];
-    lArr.concat(cArr).forEach(function(item){
+    try{ lArr = JSON.parse(localVal || "[]"); }catch(e){ lArr = []; }
+    try{ cArr = JSON.parse(cloudVal || "[]"); }catch(e){ cArr = []; }
+    if(!Array.isArray(lArr) || !Array.isArray(cArr)) return cloudVal || localVal;
+    var mapSeen = {};
+    var result = [];
+    cArr.concat(lArr).forEach(function(item){
       if(!item) return;
-      var key = toAsciiDigits(item.mobile || item.phone || item.nid || item.id || item.roll || JSON.stringify(item));
-      if(!seen[key]){
-        seen[key] = true;
-        out.push(item);
+      var uniq = normDigits(item.mobile || item.phone || item.nid || item.id || item.roll || JSON.stringify(item));
+      if(!mapSeen[uniq]){
+        mapSeen[uniq] = true;
+        result.push(item);
       }
     });
-    return JSON.stringify(out);
+    return JSON.stringify(result);
   }
 
-  function applyCloudPayload(bag){
-    if(!bag || typeof bag !== "object") return false;
+  function applyCloudSnapshot(snap){
+    if(!snap || typeof snap !== "object") return false;
     var changed = false;
-    Object.keys(bag).forEach(function(k){
-      var cVal = bag[k];
-      if(typeof cVal !== "string" || !cVal) return;
-      var lVal = localStorage.getItem(k);
-      var nextVal = cVal;
-      if(/users|nids|members|logs|transactions|loans|savings/i.test(k) && lVal){
-        nextVal = mergeArrays(lVal, cVal);
+    Object.keys(snap).forEach(function(k){
+      var cStr = snap[k];
+      if(typeof cStr !== "string" || !cStr) return;
+      var lStr = localStorage.getItem(k);
+      var target = cStr;
+      if(/users|nids|members|logs|transactions|loans|savings/i.test(k) && lStr){
+        target = mergeJsonArray(lStr, cStr);
       }
-      if(lVal !== nextVal){
-        localStorage.setItem(k, nextVal);
+      if(lStr !== target){
+        localStorage.setItem(k, target);
         changed = true;
       }
     });
     return changed;
   }
 
-  async function syncPull(){
-    if(busy) return false;
-    busy = true;
+  async function pullFromCloud(){
+    if(isBusy) return false;
+    isBusy = true;
     try{
-      var res = await fetch(DOC_URL, { cache: "no-store" });
-      if(!res.ok) return false;
-      var doc = await res.json();
-      var raw = doc && doc.fields && doc.fields.stateJson && doc.fields.stateJson.stringValue;
+      var r = await fetch(DOC_URL, { cache: "no-store" });
+      if(!r.ok) return false;
+      var json = await r.json();
+      var raw = json && json.fields && json.fields.stateJson && json.fields.stateJson.stringValue;
       if(!raw) return false;
       var parsed = JSON.parse(raw);
-      return applyCloudPayload(parsed);
+      return applyCloudSnapshot(parsed);
     }catch(e){
       return false;
     }finally{
-      busy = false;
+      isBusy = false;
     }
   }
 
-  async function syncPush(){
-    var bag = gatherLocalData();
-    if(!hasPayload(bag) || busy) return false;
-    busy = true;
+  async function pushToCloud(){
+    var localSnap = collectAllLocal();
+    if(!hasLocalData(localSnap) || isBusy) return false;
+    isBusy = true;
     try{
-      var body = {
+      var payload = {
         fields: {
-          stateJson: { stringValue: JSON.stringify(bag) },
+          stateJson: { stringValue: JSON.stringify(localSnap) },
           updatedAt: { stringValue: new Date().toISOString() },
-          keysCount: { integerValue: String(Object.keys(bag).length) }
+          keyCount: { integerValue: String(Object.keys(localSnap).length) }
         }
       };
-      var res = await fetch(DOC_URL, {
+      var r = await fetch(DOC_URL, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
+        body: JSON.stringify(payload)
       });
-      return res.ok;
+      return r.ok;
     }catch(e){
       return false;
     }finally{
-      busy = false;
+      isBusy = false;
     }
   }
 
@@ -601,26 +602,31 @@ window.addEventListener("load",sync);setInterval(sync,400);
     });
   }
 
-  function hookForms(){
+  function bindAuthSubmit(){
     document.querySelectorAll("form").forEach(function(f){
-      if(f.dataset.fbDirectHook === "1") return;
-      f.dataset.fbDirectHook = "1";
+      if(f.dataset.fbSyncBound === "1") return;
+      f.dataset.fbSyncBound = "1";
       f.addEventListener("submit", function(e){
-        if(f.dataset.fbPassThrough === "1"){
-          f.dataset.fbPassThrough = "0";
+        if(f.dataset.fbReady === "1"){
+          f.dataset.fbReady = "0";
           return;
         }
         e.preventDefault();
         e.stopImmediatePropagation();
         var isReg = /রেজিস্ট্রেশন সম্পন্ন করুন/i.test(f.innerText || "");
-        syncPull().then(function(){
-          if(isReg) syncPush();
-          f.dataset.fbPassThrough = "1";
-          var btn = f.querySelector("button[type='submit'], input[type='submit'], button");
-          if(btn && typeof btn.click === "function") btn.click();
+        pullFromCloud().then(function(changed){
+          if(changed && !isReg && !window.__royhatiPreLoginReload){
+            window.__royhatiPreLoginReload = true;
+            window.location.reload();
+            return;
+          }
+          if(isReg) pushToCloud();
+          f.dataset.fbReady = "1";
+          var sub = f.querySelector("button[type='submit'], input[type='submit'], button");
+          if(sub && typeof sub.click === "function") sub.click();
           else if(typeof f.requestSubmit === "function") f.requestSubmit();
           else f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-          setTimeout(function(){ syncPush(); }, 600);
+          setTimeout(function(){ pushToCloud(); }, 600);
         });
       }, true);
     });
@@ -630,14 +636,14 @@ window.addEventListener("load",sync);setInterval(sync,400);
     unlockPassbookIfLink();
     bindModeButtons();
     applyExclusiveMode("login");
-    hookForms();
+    bindAuthSubmit();
 
-    var hadLocal = hasPayload(gatherLocalData());
-    var pulled = await syncPull();
-    if(hadLocal){
-      await syncPush();
-    } else if(pulled && !window.__royhatiReloadedOnce){
-      window.__royhatiReloadedOnce = true;
+    var hasLocal = hasLocalData(collectAllLocal());
+    var pulledChanged = await pullFromCloud();
+    if(hasLocal){
+      await pushToCloud();
+    } else if(pulledChanged && !window.__royhatiInitialReload){
+      window.__royhatiInitialReload = true;
       window.location.reload();
     }
   });
@@ -646,14 +652,14 @@ window.addEventListener("load",sync);setInterval(sync,400);
     unlockPassbookIfLink();
     bindModeButtons();
     applyExclusiveMode(currentMode);
-    hookForms();
+    bindAuthSubmit();
   }, 1000);
 
   setInterval(function(){
-    if(hasPayload(gatherLocalData())){
-      syncPush();
+    if(hasLocalData(collectAllLocal())){
+      pushToCloud();
     } else {
-      syncPull();
+      pullFromCloud();
     }
   }, 4000);
 })();
