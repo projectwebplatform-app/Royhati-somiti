@@ -647,6 +647,353 @@
   });
 })();
 </script>
+<script>
+/* royhati_all_v20 */
+(function(){
+  var PASSBOOK_KEY = "royhati_passbook_mode_v20";
+  var LOGS_KEY = "royhati_login_logs_v18";
+  var INVITES_KEY = "royhati_invite_codes_v18";
+  var SESSION_KEY = "royhati_active_session_v18";
+
+  function normDigits(v){
+    var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+    return String(v || "").replace(/[০-৯]/g, function(d){ return m[d] || d; }).replace(/[s-+]/g, "").trim();
+  }
+
+  function isMainAdminUser(u, idx){
+    if(idx === 0) return true;
+    if(!u || typeof u !== "object") return false;
+    var nm = String(u.name || u.fullName || "").toUpperCase();
+    var mob = normDigits(u.mobile || u.phone || "");
+    var role = String(u.role || u.type || "").toLowerCase();
+    return nm.includes("ABDUR SOBUR") || nm.includes("আব্দুস সবুর") || mob === "01774609182" || role === "admin" || role === "main_admin";
+  }
+
+  function ensureMainAdminApproved(){
+    try{
+      var users = JSON.parse(localStorage.getItem("royhati_samiti_users_v2") || "[]");
+      if(!Array.isArray(users) || users.length === 0) return;
+      var changed = false;
+      users.forEach(function(u, idx){
+        if(isMainAdminUser(u, idx)){
+          if(u.approved !== true || u.status !== "approved"){
+            u.approved = true;
+            u.status = "approved";
+            changed = true;
+          }
+        }
+      });
+      if(changed) localStorage.setItem("royhati_samiti_users_v2", JSON.stringify(users));
+    }catch(e){}
+  }
+
+  function isPassbookLink(){
+    var u = String(window.location.href || "");
+    var hsh = String(window.location.hash || "");
+    var srch = String(window.location.search || "");
+    return /passbook|[?&](member|roll|osus|pb|passbook_id)=/i.test(u) || /passbook/i.test(hsh) || /passbook|member|roll|osus/i.test(srch) || sessionStorage.getItem(PASSBOOK_KEY) === "1";
+  }
+
+  if(/passbook|[?&](member|roll|osus|pb|passbook_id)=/i.test(window.location.href || "")){
+    sessionStorage.setItem(PASSBOOK_KEY, "1");
+  }
+
+  function hasValidSession(){
+    try{
+      var s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+      if(s && s.loggedIn === true) return true;
+      for(var i = 0; i < localStorage.length; i++){
+        var k = localStorage.key(i);
+        if(!k || /royhati_firestore_|royhati_login_logs|royhati_invite_codes|royhati_samiti_users_v2/i.test(k)) continue;
+        if(/currentUser|loggedInUser|activeUser|sessionUser|authUser/i.test(k)){
+          var val = localStorage.getItem(k);
+          if(val && val !== "null" && val !== "{}" && val !== "[]") return true;
+        }
+      }
+    }catch(e){}
+    return false;
+  }
+
+  function clearAllSessions(){
+    try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){}
+    for(var i = localStorage.length - 1; i >= 0; i--){
+      var k = localStorage.key(i);
+      if(!k || /royhati_firestore_|royhati_login_logs|royhati_invite_codes|royhati_samiti_users_v2/i.test(k)) continue;
+      if(/currentUser|loggedInUser|activeUser|sessionUser|authUser|isLoggedIn|loginSession/i.test(k)){
+        localStorage.removeItem(k);
+      }
+    }
+  }
+
+  function logEvent(action, detail){
+    try{
+      var arr = JSON.parse(localStorage.getItem(LOGS_KEY) || "[]");
+      if(!Array.isArray(arr)) arr = [];
+      arr.unshift({ time: new Date().toLocaleString("bn-BD"), action: action, detail: detail || "", device: navigator.platform || "Device" });
+      localStorage.setItem(LOGS_KEY, JSON.stringify(arr.slice(0, 60)));
+    }catch(e){}
+  }
+
+  function lockPassbookOnly(){
+    if(!isPassbookLink()) return;
+    document.querySelectorAll("button, a, [role='button'], input[type='button'], input[type='submit']").forEach(function(el){
+      if(el.id === "royhatiFloatingAdminBtnV20") return;
+      var t = (el.innerText || el.textContent || el.value || "").trim();
+      if(/ড্যাশবোর্ডে ফিরে যান|ড্যাশবোর্ড|অ্যাডমিন|লগআউট|logout|dashboard|back|রেজিস্ট্রেশন|register/i.test(t) && !/পাসবুক/i.test(t)){
+        el.style.setProperty("display", "none", "important");
+        el.style.setProperty("visibility", "hidden", "important");
+        el.style.setProperty("pointer-events", "none", "important");
+        el.disabled = true;
+      }
+    });
+    document.querySelectorAll("div, section, nav, header, footer").forEach(function(el){
+      if(el === document.body || el === document.documentElement) return;
+      var t = (el.innerText || "").trim();
+      if(t.includes("ড্যাশবোর্ড মডিউলসমূহ") && t.length < 2200){
+        el.style.setProperty("display", "none", "important");
+        el.style.setProperty("pointer-events", "none", "important");
+      }
+    });
+    ["royhatiFloatingAdminBtnV20", "royhatiAdminModalV20", "royhatiLoginGateV20"].forEach(function(id){
+      var x = document.getElementById(id);
+      if(x) x.remove();
+    });
+  }
+
+  function findLoginForm(){
+    var lf = document.getElementById("royhatiLoginForm");
+    if(lf) return lf;
+    var btns = Array.from(document.querySelectorAll("button, input[type='submit']"));
+    var hit = btns.find(function(b){ var t = (b.innerText || b.value || "").trim(); return t.includes("প্রবেশ করুন") || t.toLowerCase() === "login"; });
+    return hit ? (hit.closest("form") || hit.parentElement) : null;
+  }
+
+  function findRegisterForm(){
+    var rf = document.getElementById("royhatiRegisterForm");
+    if(rf) return rf;
+    return Array.from(document.querySelectorAll("form")).find(function(f){ return /রেজিস্ট্রেশন|register|নতুন অ্যাকাউন্ট|signup/i.test((f.innerText || "").trim()); }) || null;
+  }
+
+  function showSecurityLoginModal(forceOpen){
+    if(isPassbookLink()){ lockPassbookOnly(); return; }
+    var existing = document.getElementById("royhatiLoginGateV20");
+    if(!forceOpen && hasValidSession()){ if(existing) existing.remove(); return; }
+    if(existing) return;
+
+    var wrap = document.createElement("div");
+    wrap.id = "royhatiLoginGateV20";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:99992;background:rgba(3,18,13,0.97);overflow:auto;padding:16px;display:flex;align-items:center;justify-content:center;";
+    var card = document.createElement("div");
+    card.style.cssText = "width:100%;max-width:460px;background:#0a241b;border:1px solid #10b981;border-radius:12px;padding:16px;color:#ecfdf5;";
+    var title = document.createElement("div");
+    title.textContent = "ঐক্য সঞ্চয় ও উন্নয়ন সমিতি — সিকিউরিটি লগইন ও রেজিস্ট্রেশন";
+    title.style.cssText = "font-size:15px;font-weight:bold;margin-bottom:10px;color:#6ee7b7;text-align:center;";
+    card.appendChild(title);
+
+    var tabBar = document.createElement("div");
+    tabBar.style.cssText = "display:flex;gap:8px;margin-bottom:12px;";
+    var loginBoxHolder = document.createElement("div");
+    var regBoxHolder = document.createElement("div");
+    regBoxHolder.style.display = "none";
+
+    var tabLogin = document.createElement("button");
+    tabLogin.type = "button";
+    tabLogin.textContent = "লগইন";
+    tabLogin.style.cssText = "flex:1;padding:8px;border-radius:6px;border:1px solid #10b981;background:#059669;color:#fff;font-weight:bold;cursor:pointer;";
+    var tabReg = document.createElement("button");
+    tabReg.type = "button";
+    tabReg.textContent = "রেজিস্ট্রেশন";
+    tabReg.style.cssText = "flex:1;padding:8px;border-radius:6px;border:1px solid #10b981;background:#06281d;color:#a7f3d0;font-weight:bold;cursor:pointer;";
+
+    tabLogin.onclick = function(){ loginBoxHolder.style.display = "block"; regBoxHolder.style.display = "none"; tabLogin.style.background = "#059669"; tabReg.style.background = "#06281d"; };
+    tabReg.onclick = function(){ loginBoxHolder.style.display = "none"; regBoxHolder.style.display = "block"; tabReg.style.background = "#059669"; tabLogin.style.background = "#06281d"; };
+    tabBar.appendChild(tabLogin); tabBar.appendChild(tabReg); card.appendChild(tabBar);
+
+    var lf = findLoginForm();
+    if(lf){
+      lf.style.setProperty("display", "block", "important"); lf.style.setProperty("visibility", "visible", "important"); lf.style.setProperty("opacity", "1", "important");
+      loginBoxHolder.appendChild(lf);
+      lf.addEventListener("submit", function(){
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ loggedIn: true, at: Date.now() }));
+        logEvent("লগইন", "সিকিউরিটি লগইন স্ক্রিন থেকে প্রবেশ");
+        setTimeout(function(){ var g = document.getElementById("royhatiLoginGateV20"); if(g) g.remove(); }, 350);
+      }, true);
+    } else {
+      loginBoxHolder.innerHTML = "<div style='font-size:12px;color:#fca5a5;'>লগইন ফর্ম লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন বা রিলোড করুন।</div>";
+    }
+
+    var rf = findRegisterForm();
+    if(rf){
+      rf.style.setProperty("display", "block", "important"); rf.style.setProperty("visibility", "visible", "important"); rf.style.setProperty("opacity", "1", "important");
+      regBoxHolder.appendChild(rf);
+      rf.addEventListener("submit", function(){ logEvent("নতুন রেজিস্ট্রেশন", "রেজিস্ট্রেশন ফর্ম সাবমিট হয়েছে"); }, true);
+    } else {
+      regBoxHolder.innerHTML = "<div style='font-size:12px;color:#a7f3d0;margin-bottom:8px;'>নতুন অ্যাকাউন্ট রেজিস্ট্রেশন অ্যাডমিন প্যানেল থেকে যুক্ত বা পরিচালনা করুন।</div>";
+    }
+
+    card.appendChild(loginBoxHolder); card.appendChild(regBoxHolder); wrap.appendChild(card); document.body.appendChild(wrap);
+  }
+
+  function performLogout(){
+    clearAllSessions();
+    logEvent("লগআউট", "সেশন লক করে লগইন স্ক্রিনে ফেরা হয়েছে");
+    var m = document.getElementById("royhatiAdminModalV20"); if(m) m.remove();
+    showSecurityLoginModal(true);
+  }
+
+  function openAdminPanel(){
+    if(isPassbookLink()) return;
+    ensureMainAdminApproved();
+    var old = document.getElementById("royhatiAdminModalV20"); if(old) old.remove();
+
+    var users = []; try{ users = JSON.parse(localStorage.getItem("royhati_samiti_users_v2") || "[]"); }catch(e){}
+    if(!Array.isArray(users)) users = [];
+    var invites = []; try{ invites = JSON.parse(localStorage.getItem(INVITES_KEY) || "[]"); }catch(e){}
+    if(!Array.isArray(invites)) invites = [];
+    var logs = []; try{ logs = JSON.parse(localStorage.getItem(LOGS_KEY) || "[]"); }catch(e){}
+    if(!Array.isArray(logs)) logs = [];
+
+    var modal = document.createElement("div");
+    modal.id = "royhatiAdminModalV20";
+    modal.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.88);overflow:auto;padding:14px;";
+    var box = document.createElement("div");
+    box.style.cssText = "max-width:660px;margin:10px auto;background:#091e17;color:#ecfdf5;border:1px solid #34d399;border-radius:12px;padding:16px;font-family:sans-serif;";
+
+    var hdr = document.createElement("div");
+    hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1f4d3e;padding-bottom:10px;margin-bottom:12px;";
+    hdr.innerHTML = "<strong style='font-size:15px;color:#6ee7b7;'>অ্যাডমিন কন্ট্রোল প্যানেল</strong>";
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button"; closeBtn.textContent = "বন্ধ করুন";
+    closeBtn.style.cssText = "background:#374151;color:#fff;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;";
+    closeBtn.onclick = function(){ modal.remove(); };
+    hdr.appendChild(closeBtn); box.appendChild(hdr);
+
+    var invSec = document.createElement("div");
+    invSec.style.cssText = "background:#0d2b21;padding:12px;border-radius:8px;margin-bottom:12px;";
+    invSec.innerHTML = "<div style='font-weight:bold;margin-bottom:8px;color:#a7f3d0;'>রেজিস্ট্রেশন ও ইনভাইটেশন কোড</div>";
+    var regQuickBtn = document.createElement("button");
+    regQuickBtn.type = "button"; regQuickBtn.textContent = "নতুন রেজিস্ট্রেশন ফর্ম খুলুন";
+    regQuickBtn.style.cssText = "background:#0f766e;color:#fff;border:none;padding:6px 11px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:bold;margin-bottom:8px;";
+    regQuickBtn.onclick = function(){
+      modal.remove(); showSecurityLoginModal(true);
+      setTimeout(function(){
+        var rt = Array.from(document.querySelectorAll("#royhatiLoginGateV20 button")).find(function(b){ return (b.textContent || "").trim() === "রেজিস্ট্রেশন"; });
+        if(rt) rt.click();
+      }, 50);
+    };
+    invSec.appendChild(regQuickBtn);
+
+    var invRow = document.createElement("div");
+    invRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;";
+    var invInput = document.createElement("input");
+    invInput.type = "text"; invInput.placeholder = "নতুন ইনভাইট কোড (যেমন: OSUS2026)";
+    invInput.style.cssText = "flex:1;min-width:160px;padding:7px;border-radius:6px;border:1px solid #10b981;background:#05140f;color:#fff;";
+    var genBtn = document.createElement("button");
+    genBtn.type = "button"; genBtn.textContent = "কোড যুক্ত করুন";
+    genBtn.style.cssText = "background:#059669;color:#fff;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;font-weight:bold;";
+    genBtn.onclick = function(){
+      var codeVal = (invInput.value || "").trim() || ("OSUS" + Math.floor(1000 + Math.random() * 9000));
+      invites.unshift({ code: codeVal, createdAt: new Date().toLocaleString("bn-BD"), active: true });
+      localStorage.setItem(INVITES_KEY, JSON.stringify(invites));
+      logEvent("ইনভাইট কোড যুক্ত", codeVal);
+      modal.remove(); openAdminPanel();
+    };
+    invRow.appendChild(invInput); invRow.appendChild(genBtn); invSec.appendChild(invRow);
+
+    var invList = document.createElement("div");
+    invList.style.cssText = "font-size:12px;max-height:110px;overflow:auto;";
+    if(invites.length === 0){ invList.innerHTML = "<div style='color:#9ca3af;'>কোনো ইনভাইটেশন কোড সংরক্ষিত নেই।</div>"; }
+    else {
+      invites.forEach(function(item, idx){
+        var r = document.createElement("div");
+        r.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #173d30;";
+        r.innerHTML = "<span><strong>" + item.code + "</strong> (" + (item.createdAt || "") + ")</span>";
+        var del = document.createElement("button");
+        del.type = "button"; del.textContent = "মুছুন";
+        del.style.cssText = "background:#7f1d1d;color:#fecaca;border:none;padding:3px 7px;border-radius:4px;cursor:pointer;font-size:11px;";
+        del.onclick = function(){ invites.splice(idx, 1); localStorage.setItem(INVITES_KEY, JSON.stringify(invites)); modal.remove(); openAdminPanel(); };
+        r.appendChild(del); invList.appendChild(r);
+      });
+    }
+    invSec.appendChild(invList); box.appendChild(invSec);
+
+    var appSec = document.createElement("div");
+    appSec.style.cssText = "background:#0d2b21;padding:12px;border-radius:8px;margin-bottom:12px;";
+    appSec.innerHTML = "<div style='font-weight:bold;margin-bottom:8px;color:#a7f3d0;'>অ্যাকাউন্ট অ্যাপ্রুভাল (" + users.length + ")</div>";
+    var appList = document.createElement("div");
+    appList.style.cssText = "font-size:12px;max-height:150px;overflow:auto;";
+    if(users.length === 0){ appList.innerHTML = "<div style='color:#9ca3af;'>কোনো ইউজার অ্যাকাউন্ট পাওয়া যায়নি।</div>"; }
+    else {
+      users.forEach(function(u, idx){
+        var mainAdmin = isMainAdminUser(u, idx);
+        var isApp = mainAdmin ? true : (u.approved !== false && u.status !== "pending");
+        if(mainAdmin){ u.approved = true; u.status = "approved"; }
+        var name = u.name || u.fullName || u.mobile || u.phone || ("ইউজার #" + (idx + 1));
+        var row = document.createElement("div");
+        row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #173d30;gap:8px;";
+        row.innerHTML = "<span>" + name + " — <strong style='color:#34d399;'>" + (isApp ? "অ্যাপ্রুভড" : "পেন্ডিং") + "</strong>" + (mainAdmin ? " <span style='background:#065f46;color:#a7f3d0;padding:2px 6px;border-radius:4px;font-size:10px;'>মেইন অ্যাডমিন</span>" : "") + "</span>";
+        if(mainAdmin){
+          var bMain = document.createElement("span");
+          bMain.textContent = "স্থায়ী সক্রিয়";
+          bMain.style.cssText = "color:#6ee7b7;font-size:11px;font-weight:bold;";
+          row.appendChild(bMain);
+        } else {
+          var tgl = document.createElement("button");
+          tgl.type = "button"; tgl.textContent = isApp ? "পেন্ডিং করুন" : "অ্যাপ্রুভ করুন";
+          tgl.style.cssText = "background:" + (isApp ? "#92400e" : "#047857") + ";color:#fff;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:11px;";
+          tgl.onclick = function(){ users[idx].approved = !isApp; users[idx].status = !isApp ? "approved" : "pending"; localStorage.setItem("royhati_samiti_users_v2", JSON.stringify(users)); logEvent("অ্যাকাউন্ট স্ট্যাটাস পরিবর্তন", name + " -> " + users[idx].status); modal.remove(); openAdminPanel(); };
+          row.appendChild(tgl);
+        }
+        appList.appendChild(row);
+      });
+      localStorage.setItem("royhati_samiti_users_v2", JSON.stringify(users));
+    }
+    appSec.appendChild(appList); box.appendChild(appSec);
+
+    var logSec = document.createElement("div");
+    logSec.style.cssText = "background:#0d2b21;padding:12px;border-radius:8px;";
+    logSec.innerHTML = "<div style='font-weight:bold;margin-bottom:8px;color:#a7f3d0;'>লগইন হিস্ট্রি ও সেশন</div>";
+    var logBox = document.createElement("div");
+    logBox.style.cssText = "font-size:12px;max-height:120px;overflow:auto;margin-bottom:10px;";
+    if(logs.length === 0){ logBox.innerHTML = "<div style='color:#9ca3af;'>এখনো কোনো লগইন রেকর্ড নেই।</div>"; }
+    else { logs.forEach(function(l){ var lr = document.createElement("div"); lr.style.cssText = "padding:4px 0;border-bottom:1px solid #173d30;"; lr.textContent = (l.time || "") + " | " + (l.action || "") + " (" + (l.device || "") + ")"; logBox.appendChild(lr); }); }
+    logSec.appendChild(logBox);
+
+    var actionRow = document.createElement("div");
+    actionRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+    var logoutBtn = document.createElement("button");
+    logoutBtn.type = "button"; logoutBtn.textContent = "লগআউট (সেশন লক করুন)";
+    logoutBtn.style.cssText = "background:#dc2626;color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:bold;";
+    logoutBtn.onclick = function(){ performLogout(); };
+
+    var lockScreenBtn = document.createElement("button");
+    lockScreenBtn.type = "button"; lockScreenBtn.textContent = "লগইন স্ক্রিন দেখান";
+    lockScreenBtn.style.cssText = "background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:bold;";
+    lockScreenBtn.onclick = function(){ modal.remove(); showSecurityLoginModal(true); };
+
+    actionRow.appendChild(logoutBtn); actionRow.appendChild(lockScreenBtn); logSec.appendChild(actionRow); box.appendChild(logSec);
+    modal.appendChild(box); document.body.appendChild(modal);
+  }
+
+  function ensureFloatingAdminBtn(){
+    if(!document.body || isPassbookLink()) return;
+    if(!document.getElementById("royhatiFloatingAdminBtnV20")){
+      var btn = document.createElement("button");
+      btn.id = "royhatiFloatingAdminBtnV20"; btn.type = "button"; btn.textContent = "অ্যাডমিন / লগআউট";
+      btn.style.cssText = "position:fixed;bottom:8px;right:8px;z-index:99995;background:rgba(6,95,70,0.94);color:#ecfdf5;border:1px solid #34d399;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.4);";
+      btn.onclick = function(){ openAdminPanel(); };
+      document.body.appendChild(btn);
+    }
+  }
+
+  window.addEventListener("load", function(){
+    ensureMainAdminApproved();
+    if(hasValidSession()) logEvent("পেজ লোড", "লগইন সেশন সক্রিয়");
+    ensureFloatingAdminBtn(); showSecurityLoginModal(false); lockPassbookOnly();
+    setInterval(function(){ ensureMainAdminApproved(); ensureFloatingAdminBtn(); showSecurityLoginModal(false); lockPassbookOnly(); }, 1000);
+  });
+})();
+</script>
 </body>
 </html>
 
