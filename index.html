@@ -395,91 +395,131 @@ window.addEventListener("load",sync);setInterval(sync,400);
 <script>
 
 <script>
-/* royhati_firestore_sync_v2 */
+
+<script>
+/* royhati_firestore_master_v3 */
 (function(){
   var cfg = {
     apiKey: "AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8",
-    authDomain: "royhati-somiti.firebaseapp.com",
-    projectId: "royhati-somiti",
-    storageBucket: "royhati-somiti.firebasestorage.app",
-    messagingSenderId: "70739736523",
-    appId: "1:70739736523:web:a19b0dc47f6fa49766226e",
-    measurementId: "G-GXYCEMT4WG"
+    projectId: "royhati-somiti"
   };
 
-  var baseUrl = "https://firestore.googleapis.com/v1/projects/" +
+  var docUrl = "https://firestore.googleapis.com/v1/projects/" +
     encodeURIComponent(cfg.projectId) +
-    "/databases/(default)/documents";
-  var docUrl = baseUrl + "/royhati_app_state/master_state?key=" + encodeURIComponent(cfg.apiKey);
+    "/databases/(default)/documents/royhati_app_state/master_state?key=" +
+    encodeURIComponent(cfg.apiKey);
+
   var busy = false;
   var currentMode = "login";
 
-  var CORE_KEYS = [
-    "royhati_samiti_users_v2",
-    "royhati_samiti_nids_v2",
-    "royhati_samiti_active_invite_v2",
-    "royhati_samiti_logs_v2"
-  ];
+  function showSyncStatus(msg, color){
+    var el = document.getElementById("royhatiCloudBadge");
+    if(!el){
+      el = document.createElement("div");
+      el.id = "royhatiCloudBadge";
+      el.style.cssText = "position:fixed;bottom:10px;right:10px;z-index:99999;padding:5px 10px;border-radius:20px;font-size:11px;font-weight:bold;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);pointer-events:none;";
+      if(document.body) document.body.appendChild(el);
+    }
+    if(el){
+      el.textContent = msg;
+      el.style.background = color || "#1b5e20";
+    }
+  }
 
-  function collectState(){
-    var payload = {};
-    CORE_KEYS.forEach(function(k){
-      payload[k] = localStorage.getItem(k) || "";
-    });
+  function dumpAllLocal(){
+    var data = {};
     for(var i = 0; i < localStorage.length; i++){
       var k = localStorage.key(i);
-      if(!k || CORE_KEYS.indexOf(k) !== -1 || k.includes("session") || k.includes("current")) continue;
-      if(/royhati|somiti|sanchay|member|loan|passbook|deposit|withdraw/i.test(k)){
-        payload[k] = localStorage.getItem(k) || "";
+      if(!k) continue;
+      if(/session|current_user|current_admin|firebase/i.test(k)) continue;
+      var v = localStorage.getItem(k);
+      if(v && v !== "[]" && v !== "{}"){
+        data[k] = v;
       }
     }
-    return payload;
+    return data;
   }
 
-  function applyState(obj){
-    if(!obj || typeof obj !== "object") return;
-    Object.keys(obj).forEach(function(k){
-      if(typeof obj[k] === "string" && obj[k] !== ""){
-        localStorage.setItem(k, obj[k]);
-      }
+  function hasMeaningfulData(obj){
+    if(!obj || typeof obj !== "object") return false;
+    var keys = Object.keys(obj);
+    if(keys.length === 0) return false;
+    return keys.some(function(k){
+      return obj[k] && obj[k].length > 4;
     });
   }
 
-  async function pullFirestore(){
-    if(busy) return;
+  function applyCloudToLocal(obj){
+    if(!obj || typeof obj !== "object") return false;
+    var updated = false;
+    Object.keys(obj).forEach(function(k){
+      if(typeof obj[k] === "string" && obj[k].length > 0){
+        if(localStorage.getItem(k) !== obj[k]){
+          localStorage.setItem(k, obj[k]);
+          updated = true;
+        }
+      }
+    });
+    return updated;
+  }
+
+  async function pullFromFirestore(){
+    if(busy) return false;
     busy = true;
     try{
       var r = await fetch(docUrl, { cache: "no-store" });
-      if(!r.ok) return;
-      var json = await r.json();
-      var rawJson = json && json.fields && json.fields.stateJson && json.fields.stateJson.stringValue;
-      if(rawJson){
-        applyState(JSON.parse(rawJson));
+      if(!r.ok){
+        if(r.status === 404) showSyncStatus("ক্লাউড ফাঁকা (প্রথমবার লগইন করুন)", "#e65100");
+        else showSyncStatus("ক্লাউড এরর: " + r.status, "#b71c1c");
+        return false;
       }
-    }catch(e){}
-    finally{ busy = false; }
+      var json = await r.json();
+      var raw = json && json.fields && json.fields.stateJson && json.fields.stateJson.stringValue;
+      if(raw){
+        var parsed = JSON.parse(raw);
+        applyCloudToLocal(parsed);
+        showSyncStatus("☁️ ক্লাউড সিঙ্ক চালু আছে", "#1b5e20");
+        return true;
+      }
+      return false;
+    }catch(e){
+      showSyncStatus("নেটওয়ার্ক সিঙ্ক সমস্যা", "#b71c1c");
+      return false;
+    }finally{
+      busy = false;
+    }
   }
 
-  async function pushFirestore(){
-    if(busy) return;
+  async function pushToFirestore(){
+    var localObj = dumpAllLocal();
+    if(!hasMeaningfulData(localObj)) return false;
+    if(busy) return false;
     busy = true;
     try{
-      var st = collectState();
-      var hasUsers = st["royhati_samiti_users_v2"] && st["royhati_samiti_users_v2"] !== "[]";
-      if(!hasUsers) return;
       var body = {
         fields: {
-          stateJson: { stringValue: JSON.stringify(st) },
-          updatedAt: { stringValue: new Date().toISOString() }
+          stateJson: { stringValue: JSON.stringify(localObj) },
+          updatedAt: { stringValue: new Date().toISOString() },
+          keyCount: { integerValue: String(Object.keys(localObj).length) }
         }
       };
-      await fetch(docUrl, {
+      var r = await fetch(docUrl, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
       });
-    }catch(e){}
-    finally{ busy = false; }
+      if(r.ok){
+        showSyncStatus("☁️ ডেটা ক্লাউডে সেভ হয়েছে (" + Object.keys(localObj).length + ")", "#0d47a1");
+        return true;
+      } else {
+        showSyncStatus("সেভ এরর: " + r.status, "#b71c1c");
+        return false;
+      }
+    }catch(e){
+      return false;
+    }finally{
+      busy = false;
+    }
   }
 
   function unlockPassbookIfLink(){
@@ -566,30 +606,53 @@ window.addEventListener("load",sync);setInterval(sync,400);
     });
   }
 
-  document.addEventListener("DOMContentLoaded", function(){
+  function hookForms(){
+    document.querySelectorAll("form").forEach(function(f){
+      if(f.dataset.cloudSyncHook === "1") return;
+      f.dataset.cloudSyncHook = "1";
+      f.addEventListener("submit", function(e){
+        if(f.dataset.cloudReady === "1") return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        showSyncStatus("ডেটা যাচাই হচ্ছে...", "#0d47a1");
+        pullFromFirestore().then(function(){
+          f.dataset.cloudReady = "1";
+          if(typeof f.requestSubmit === "function") f.requestSubmit();
+          else f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+          setTimeout(function(){
+            f.dataset.cloudReady = "0";
+            pushToFirestore();
+          }, 500);
+        });
+      }, true);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", async function(){
     unlockPassbookIfLink();
     bindModeButtons();
     applyExclusiveMode("login");
-    pullFirestore().then(function(){
-      var u = localStorage.getItem("royhati_samiti_users_v2");
-      if(u && u !== "[]") pushFirestore();
-    });
+    hookForms();
+
+    var localBefore = dumpAllLocal();
+    var pulled = await pullFromFirestore();
+    if(!pulled && hasMeaningfulData(localBefore)){
+      await pushToFirestore();
+    } else if(pulled && hasMeaningfulData(localBefore)){
+      await pushToFirestore();
+    }
   });
 
   setInterval(function(){
     unlockPassbookIfLink();
     bindModeButtons();
     applyExclusiveMode(currentMode);
-    pullFirestore();
-  }, 1500);
-
-  document.addEventListener("submit", function(){
-    setTimeout(pushFirestore, 400);
-  }, true);
+    hookForms();
+  }, 1000);
 
   document.addEventListener("click", function(e){
     if(e.target && e.target.closest("button")){
-      setTimeout(pushFirestore, 400);
+      setTimeout(pushToFirestore, 600);
     }
   }, true);
 })();
