@@ -257,16 +257,12 @@
 
 
 
+
 <script>
-/* royhati_firestore_v16 */
+/* royhati_firestore_pure_v17 */
 (function(){
   var URL = "https://firestore.googleapis.com/v1/projects/royhati-somiti/databases/(default)/documents/royhati_app_state/master_state?key=AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8";
-  var st = "ready";
-
-  function norm(v){
-    var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
-    return String(v||"").replace(/[০-৯]/g,function(c){return m[c]||c;}).replace(/[s-+]/g,"").trim();
-  }
+  var st = "sync";
 
   function dump(){
     var o = {};
@@ -277,112 +273,46 @@
     return o;
   }
 
-  function relaxPw(){
-    document.querySelectorAll("input[type='password']").forEach(function(inp){
-      inp.removeAttribute("pattern");
-      if(inp.minLength && inp.minLength > 4) inp.minLength = 4;
-    });
-  }
-
-  function openLoginScreen(){
-    for(var i = localStorage.length - 1; i >= 0; i--){
-      var k = localStorage.key(i);
-      if(!k || /^firebase/i.test(k)) continue;
-      if(/session|auth|current|logged|admin|token|role|user_active/i.test(k)){
-        localStorage.removeItem(k);
-      }
-    }
-    document.querySelectorAll("div, section, modal, form, overlay, main").forEach(function(el){
-      var idc = ((el.id || "") + " " + (el.className || "")).toLowerCase();
-      var tx = (el.innerText || "");
-      if(tx.includes("ড্যাশবোর্ড মডিউলসমূহ") && el !== document.body){
-        el.style.setProperty("display", "none", "important");
-      }
-      if(idc.includes("login") || idc.includes("register") || idc.includes("auth") || tx.includes("Official Security Access") || tx.includes("প্রবেশ করুন")){
-        el.style.setProperty("display", "block", "important");
-        el.style.setProperty("visibility", "visible", "important");
-        el.style.setProperty("opacity", "1", "important");
-      }
-    });
-    var lf = document.getElementById("royhatiLoginForm");
-    if(lf) lf.style.setProperty("display", "block", "important");
-  }
-
-  function draw(){
+  function badge(txt){
     if(!document.body) return;
-
-    var b = document.getElementById("fb16");
+    var b = document.getElementById("fb17");
     if(!b){
       b = document.createElement("div");
-      b.id = "fb16";
-      b.style.cssText = "position:fixed;bottom:8px;left:8px;z-index:99999;background:#000;color:#0f0;border:1px solid #0f0;padding:4px 8px;border-radius:5px;font-size:11px;font-family:monospace;pointer-events:none;";
+      b.id = "fb17";
+      b.style.cssText = "position:fixed;bottom:8px;left:8px;z-index:99999;background:rgba(0,0,0,0.85);color:#0f0;border:1px solid #0f0;padding:2px 6px;border-radius:4px;font-size:10px;font-family:monospace;pointer-events:none;";
       document.body.appendChild(b);
     }
-    var u = 0;
-    try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
-    b.textContent = st + " | U:" + u + " | LS:" + Object.keys(dump()).length;
-
-    var bar = document.getElementById("royhatiAdminBarV16");
-    if(!bar){
-      bar = document.createElement("div");
-      bar.id = "royhatiAdminBarV16";
-      bar.style.cssText = "position:fixed;bottom:8px;right:8px;z-index:99999;display:flex;gap:6px;";
-
-      var btnLogin = document.createElement("button");
-      btnLogin.type = "button";
-      btnLogin.textContent = "লগইন / অ্যাডমিন";
-      btnLogin.style.cssText = "background:#065f46;color:#fff;border:1px solid #34d399;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer;";
-      btnLogin.onclick = function(){ openLoginScreen(); };
-
-      var btnReload = document.createElement("button");
-      btnReload.type = "button";
-      btnReload.textContent = "রিলোড";
-      btnReload.style.cssText = "background:#111827;color:#e5e7eb;border:1px solid #6b7280;padding:5px 8px;border-radius:6px;font-size:11px;cursor:pointer;";
-      btnReload.onclick = function(){ location.reload(); };
-
-      bar.appendChild(btnLogin);
-      bar.appendChild(btnReload);
-      document.body.appendChild(bar);
-    }
+    b.textContent = txt;
   }
 
-  function pullNow(){
+  function pullCloud(){
     fetch(URL, { cache: "no-store" })
-      .then(function(r){ if(!r.ok) throw new Error("p_" + r.status); return r.json(); })
+      .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(j){
         var raw = j && j.fields && j.fields.stateJson && j.fields.stateJson.stringValue;
-        if(!raw){ st = "empty_cloud"; draw(); return; }
+        if(!raw) return;
         var obj = JSON.parse(raw);
-        var ch = false;
+        var changed = false;
         Object.keys(obj).forEach(function(k){
-          var cVal = obj[k];
-          if(typeof cVal !== "string") return;
-          var lVal = localStorage.getItem(k);
-          if(/users/i.test(k) && lVal){
-            try{
-              var a = JSON.parse(lVal), b = JSON.parse(cVal);
-              if(Array.isArray(a) && Array.isArray(b)){
-                var seen = {}, out = [];
-                b.concat(a).forEach(function(it){
-                  var id = norm(it && (it.mobile || it.phone || it.id || JSON.stringify(it)));
-                  if(!seen[id]){ seen[id] = 1; out.push(it); }
-                });
-                cVal = JSON.stringify(out);
-              }
-            }catch(e){}
+          if(typeof obj[k] === "string" && localStorage.getItem(k) !== obj[k]){
+            localStorage.setItem(k, obj[k]);
+            changed = true;
           }
-          if(lVal !== cVal){ localStorage.setItem(k, cVal); ch = true; }
         });
-        st = "pulled_ok";
-        draw();
-        if(ch && !window.__r16){ window.__r16 = 1; location.reload(); }
+        st = changed ? "pulled_new" : "synced";
+        badge(st + " | LS:" + Object.keys(dump()).length);
+        if(changed && !window.__r17){
+          window.__r17 = 1;
+          location.reload();
+        }
       })
-      .catch(function(err){ st = err && err.message ? err.message : "pull_err"; draw(); });
+      .catch(function(){});
   }
 
-  function pushNow(){
-    var d = dump(), ks = Object.keys(d);
-    if(ks.length === 0){ st = "no_ls"; draw(); return; }
+  function pushCloud(){
+    var d = dump();
+    var ks = Object.keys(d);
+    if(ks.length === 0) return;
     fetch(URL, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -394,27 +324,21 @@
         }
       })
     })
-      .then(function(r){ st = r.ok ? ("pushed:" + ks.length) : ("push_" + r.status); draw(); })
-      .catch(function(){ st = "push_err"; draw(); });
+      .then(function(r){
+        st = r.ok ? ("pushed:" + ks.length) : ("err_" + r.status);
+        badge(st + " | LS:" + ks.length);
+      })
+      .catch(function(){});
   }
 
   window.addEventListener("load", function(){
-    relaxPw();
-    draw();
-    pullNow();
-    setTimeout(function(){
-      var u = 0;
-      try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
-      if(u > 0) pushNow();
-    }, 1500);
+    badge(st + " | LS:" + Object.keys(dump()).length);
+    pullCloud();
+    setTimeout(pushCloud, 1500);
     setInterval(function(){
-      relaxPw();
-      draw();
-      var u = 0;
-      try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
-      if(u > 0) pushNow();
-      else pullNow();
-    }, 3500);
+      pullCloud();
+      pushCloud();
+    }, 4000);
   });
 })();
 </script>
