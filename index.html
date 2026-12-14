@@ -401,116 +401,110 @@ window.addEventListener("load",sync);setInterval(sync,400);
 <script>
 
 <script>
-/* royhati_firestore_sync_v5 */
+
+<script>
+/* royhati_firestore_direct_v6 */
 (function(){
-  var cfg = {
-    apiKey: "AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8",
-    projectId: "royhati-somiti"
-  };
+  var PROJECT_ID = "royhati-somiti";
+  var API_KEY = "AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8";
+  var DOC_URL = "https://firestore.googleapis.com/v1/projects/" +
+    PROJECT_ID + "/databases/(default)/documents/royhati_app_state/master_state?key=" + API_KEY;
 
-  var docUrl = "https://firestore.googleapis.com/v1/projects/" +
-    encodeURIComponent(cfg.projectId) +
-    "/databases/(default)/documents/royhati_app_state/master_state?key=" +
-    encodeURIComponent(cfg.apiKey);
-
-  var syncing = false;
+  var busy = false;
   var currentMode = "login";
 
-  function normNum(v){
-    var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
-    return String(v || "").replace(/[০-৯]/g, function(d){ return m[d] || d; }).replace(/[s-+]/g, "").trim();
+  function toAsciiDigits(s){
+    var map = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+    return String(s || "").replace(/[০-৯]/g, function(c){ return map[c] || c; }).replace(/[s-+]/g, "").trim();
   }
 
-  function dumpStorage(){
-    var out = {};
+  function gatherLocalData(){
+    var bag = {};
     for(var i = 0; i < localStorage.length; i++){
       var k = localStorage.key(i);
       if(!k) continue;
-      if(/session|current_user|current_admin|firebase/i.test(k)) continue;
-      var val = localStorage.getItem(k);
-      if(val !== null && val !== "" && val !== "[]" && val !== "{}"){
-        out[k] = val;
+      if(/^(session|current_user|current_admin|firebase)/i.test(k)) continue;
+      var v = localStorage.getItem(k);
+      if(typeof v === "string" && v.length > 0 && v !== "[]" && v !== "{}"){
+        bag[k] = v;
       }
     }
-    return out;
+    return bag;
   }
 
-  function hasAnyData(obj){
-    return obj && typeof obj === "object" && Object.keys(obj).length > 0;
+  function hasPayload(bag){
+    return bag && typeof bag === "object" && Object.keys(bag).length > 0;
   }
 
-  function mergeArrayKey(key, cloudArr){
-    if(!Array.isArray(cloudArr)) return JSON.stringify(cloudArr);
-    var localArr = [];
-    try{ localArr = JSON.parse(localStorage.getItem(key) || "[]"); }catch(e){ localArr = []; }
-    if(!Array.isArray(localArr)) localArr = [];
+  function mergeArrays(localStr, cloudStr){
+    var lArr = [], cArr = [];
+    try{ lArr = JSON.parse(localStr || "[]"); }catch(e){ lArr = []; }
+    try{ cArr = JSON.parse(cloudStr || "[]"); }catch(e){ cArr = []; }
+    if(!Array.isArray(lArr)) return cloudStr || localStr;
+    if(!Array.isArray(cArr)) return localStr || cloudStr;
     var seen = {};
-    var merged = [];
-    cloudArr.concat(localArr).forEach(function(item){
+    var out = [];
+    lArr.concat(cArr).forEach(function(item){
       if(!item) return;
-      var idKey = normNum(item.mobile || item.phone || item.nid || item.id || item.roll || JSON.stringify(item));
-      if(!seen[idKey]){
-        seen[idKey] = true;
-        merged.push(item);
+      var key = toAsciiDigits(item.mobile || item.phone || item.nid || item.id || item.roll || JSON.stringify(item));
+      if(!seen[key]){
+        seen[key] = true;
+        out.push(item);
       }
     });
-    return JSON.stringify(merged);
+    return JSON.stringify(out);
   }
 
-  function applyCloudData(obj){
-    if(!obj || typeof obj !== "object") return false;
+  function applyCloudPayload(bag){
+    if(!bag || typeof bag !== "object") return false;
     var changed = false;
-    Object.keys(obj).forEach(function(k){
-      var cloudVal = obj[k];
-      if(typeof cloudVal !== "string" || cloudVal.length === 0) return;
-      var finalVal = cloudVal;
-      if(/users|nids|members|logs|transactions|loans|savings/i.test(k)){
-        try{
-          var parsedCloud = JSON.parse(cloudVal);
-          if(Array.isArray(parsedCloud)){
-            finalVal = mergeArrayKey(k, parsedCloud);
-          }
-        }catch(e){}
+    Object.keys(bag).forEach(function(k){
+      var cVal = bag[k];
+      if(typeof cVal !== "string" || !cVal) return;
+      var lVal = localStorage.getItem(k);
+      var nextVal = cVal;
+      if(/users|nids|members|logs|transactions|loans|savings/i.test(k) && lVal){
+        nextVal = mergeArrays(lVal, cVal);
       }
-      if(localStorage.getItem(k) !== finalVal){
-        localStorage.setItem(k, finalVal);
+      if(lVal !== nextVal){
+        localStorage.setItem(k, nextVal);
         changed = true;
       }
     });
     return changed;
   }
 
-  async function pullCloud(){
-    if(syncing) return false;
-    syncing = true;
+  async function syncPull(){
+    if(busy) return false;
+    busy = true;
     try{
-      var res = await fetch(docUrl, { cache: "no-store" });
+      var res = await fetch(DOC_URL, { cache: "no-store" });
       if(!res.ok) return false;
-      var j = await res.json();
-      var raw = j && j.fields && j.fields.stateJson && j.fields.stateJson.stringValue;
+      var doc = await res.json();
+      var raw = doc && doc.fields && doc.fields.stateJson && doc.fields.stateJson.stringValue;
       if(!raw) return false;
       var parsed = JSON.parse(raw);
-      return applyCloudData(parsed);
+      return applyCloudPayload(parsed);
     }catch(e){
       return false;
     }finally{
-      syncing = false;
+      busy = false;
     }
   }
 
-  async function pushCloud(){
-    var snap = dumpStorage();
-    if(!hasAnyData(snap) || syncing) return false;
-    syncing = true;
+  async function syncPush(){
+    var bag = gatherLocalData();
+    if(!hasPayload(bag) || busy) return false;
+    busy = true;
     try{
       var body = {
         fields: {
-          stateJson: { stringValue: JSON.stringify(snap) },
+          stateJson: { stringValue: JSON.stringify(bag) },
           updatedAt: { stringValue: new Date().toISOString() },
-          totalKeys: { integerValue: String(Object.keys(snap).length) }
+          keysCount: { integerValue: String(Object.keys(bag).length) }
         }
       };
-      var res = await fetch(docUrl, {
+      var res = await fetch(DOC_URL, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
@@ -519,7 +513,7 @@ window.addEventListener("load",sync);setInterval(sync,400);
     }catch(e){
       return false;
     }finally{
-      syncing = false;
+      busy = false;
     }
   }
 
@@ -607,73 +601,59 @@ window.addEventListener("load",sync);setInterval(sync,400);
     });
   }
 
-  function interceptForms(){
+  function hookForms(){
     document.querySelectorAll("form").forEach(function(f){
-      if(f.dataset.fbSyncBound === "1") return;
-      f.dataset.fbSyncBound = "1";
+      if(f.dataset.fbDirectHook === "1") return;
+      f.dataset.fbDirectHook = "1";
       f.addEventListener("submit", function(e){
-        if(f.dataset.fbBypass === "1"){
-          f.dataset.fbBypass = "0";
+        if(f.dataset.fbPassThrough === "1"){
+          f.dataset.fbPassThrough = "0";
           return;
         }
         e.preventDefault();
         e.stopImmediatePropagation();
-
-        var isRegister = /রেজিস্ট্রেশন সম্পন্ন করুন/i.test(f.innerText || "");
-        pullCloud().then(function(){
-          if(isRegister){
-            pushCloud();
-          }
-          f.dataset.fbBypass = "1";
-          var submitBtn = f.querySelector("button[type='submit'], input[type='submit'], button");
-          if(submitBtn && typeof submitBtn.click === "function"){
-            submitBtn.click();
-          } else if(typeof f.requestSubmit === "function"){
-            f.requestSubmit();
-          } else {
-            f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-          }
-          setTimeout(function(){ pushCloud(); }, 600);
+        var isReg = /রেজিস্ট্রেশন সম্পন্ন করুন/i.test(f.innerText || "");
+        syncPull().then(function(){
+          if(isReg) syncPush();
+          f.dataset.fbPassThrough = "1";
+          var btn = f.querySelector("button[type='submit'], input[type='submit'], button");
+          if(btn && typeof btn.click === "function") btn.click();
+          else if(typeof f.requestSubmit === "function") f.requestSubmit();
+          else f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+          setTimeout(function(){ syncPush(); }, 600);
         });
       }, true);
     });
   }
 
-  (async function initialSync(){
-    unlockPassbookIfLink();
-    var hadLocal = hasAnyData(dumpStorage());
-    var pulled = await pullCloud();
-    if(hadLocal){
-      await pushCloud();
-    }
-    if(pulled && !hadLocal){
-      var u = localStorage.getItem("royhati_samiti_users_v2");
-      if(u && u !== "[]" && !window.__royhatiSyncedReload){
-        window.__royhatiSyncedReload = true;
-        window.location.reload();
-      }
-    }
-  })();
-
-  document.addEventListener("DOMContentLoaded", function(){
+  document.addEventListener("DOMContentLoaded", async function(){
     unlockPassbookIfLink();
     bindModeButtons();
     applyExclusiveMode("login");
-    interceptForms();
+    hookForms();
+
+    var hadLocal = hasPayload(gatherLocalData());
+    var pulled = await syncPull();
+    if(hadLocal){
+      await syncPush();
+    } else if(pulled && !window.__royhatiReloadedOnce){
+      window.__royhatiReloadedOnce = true;
+      window.location.reload();
+    }
   });
 
   setInterval(function(){
     unlockPassbookIfLink();
     bindModeButtons();
     applyExclusiveMode(currentMode);
-    interceptForms();
+    hookForms();
   }, 1000);
 
   setInterval(function(){
-    if(hasAnyData(dumpStorage())){
-      pushCloud();
+    if(hasPayload(gatherLocalData())){
+      syncPush();
     } else {
-      pullCloud();
+      syncPull();
     }
   }, 4000);
 })();
