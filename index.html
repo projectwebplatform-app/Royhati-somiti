@@ -256,8 +256,9 @@
 
 
 
+
 <script>
-/* royhati_firestore_v15 */
+/* royhati_firestore_v16 */
 (function(){
   var URL = "https://firestore.googleapis.com/v1/projects/royhati-somiti/databases/(default)/documents/royhati_app_state/master_state?key=AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8";
   var st = "ready";
@@ -283,18 +284,66 @@
     });
   }
 
+  function openLoginScreen(){
+    for(var i = localStorage.length - 1; i >= 0; i--){
+      var k = localStorage.key(i);
+      if(!k || /^firebase/i.test(k)) continue;
+      if(/session|auth|current|logged|admin|token|role|user_active/i.test(k)){
+        localStorage.removeItem(k);
+      }
+    }
+    document.querySelectorAll("div, section, modal, form, overlay, main").forEach(function(el){
+      var idc = ((el.id || "") + " " + (el.className || "")).toLowerCase();
+      var tx = (el.innerText || "");
+      if(tx.includes("ড্যাশবোর্ড মডিউলসমূহ") && el !== document.body){
+        el.style.setProperty("display", "none", "important");
+      }
+      if(idc.includes("login") || idc.includes("register") || idc.includes("auth") || tx.includes("Official Security Access") || tx.includes("প্রবেশ করুন")){
+        el.style.setProperty("display", "block", "important");
+        el.style.setProperty("visibility", "visible", "important");
+        el.style.setProperty("opacity", "1", "important");
+      }
+    });
+    var lf = document.getElementById("royhatiLoginForm");
+    if(lf) lf.style.setProperty("display", "block", "important");
+  }
+
   function draw(){
     if(!document.body) return;
-    var b = document.getElementById("fb15");
+
+    var b = document.getElementById("fb16");
     if(!b){
       b = document.createElement("div");
-      b.id = "fb15";
-      b.style.cssText = "position:fixed;bottom:8px;left:8px;z-index:99999;background:#000;color:#0f0;border:1px solid #0f0;padding:3px 7px;font-size:11px;font-family:monospace;pointer-events:none;";
+      b.id = "fb16";
+      b.style.cssText = "position:fixed;bottom:8px;left:8px;z-index:99999;background:#000;color:#0f0;border:1px solid #0f0;padding:4px 8px;border-radius:5px;font-size:11px;font-family:monospace;pointer-events:none;";
       document.body.appendChild(b);
     }
     var u = 0;
     try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
     b.textContent = st + " | U:" + u + " | LS:" + Object.keys(dump()).length;
+
+    var bar = document.getElementById("royhatiAdminBarV16");
+    if(!bar){
+      bar = document.createElement("div");
+      bar.id = "royhatiAdminBarV16";
+      bar.style.cssText = "position:fixed;bottom:8px;right:8px;z-index:99999;display:flex;gap:6px;";
+
+      var btnLogin = document.createElement("button");
+      btnLogin.type = "button";
+      btnLogin.textContent = "লগইন / অ্যাডমিন";
+      btnLogin.style.cssText = "background:#065f46;color:#fff;border:1px solid #34d399;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer;";
+      btnLogin.onclick = function(){ openLoginScreen(); };
+
+      var btnReload = document.createElement("button");
+      btnReload.type = "button";
+      btnReload.textContent = "রিলোড";
+      btnReload.style.cssText = "background:#111827;color:#e5e7eb;border:1px solid #6b7280;padding:5px 8px;border-radius:6px;font-size:11px;cursor:pointer;";
+      btnReload.onclick = function(){ location.reload(); };
+
+      bar.appendChild(btnLogin);
+      bar.appendChild(btnReload);
+      document.body.appendChild(bar);
+    }
   }
 
   function pullNow(){
@@ -326,7 +375,7 @@
         });
         st = "pulled_ok";
         draw();
-        if(ch && !window.__r15){ window.__r15 = 1; location.reload(); }
+        if(ch && !window.__r16){ window.__r16 = 1; location.reload(); }
       })
       .catch(function(err){ st = err && err.message ? err.message : "pull_err"; draw(); });
   }
