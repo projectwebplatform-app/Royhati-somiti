@@ -253,11 +253,12 @@
 
 
 
+
 <script>
-/* royhati_firestore_v13 */
+/* royhati_firestore_v14 */
 (function(){
   var URL = "https://firestore.googleapis.com/v1/projects/royhati-somiti/databases/(default)/documents/royhati_app_state/master_state?key=AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8";
-  var st = "init";
+  var st = "boot";
   function norm(v){
     var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
     return String(v||"").replace(/[০-৯]/g,function(c){return m[c]||c;}).replace(/[s-+]/g,"").trim();
@@ -276,95 +277,87 @@
       if(inp.minLength && inp.minLength > 4) inp.minLength = 4;
     });
   }
-  function drawBadge(){
+  function draw(){
     if(!document.body) return;
-    var b = document.getElementById("fb13");
+    var b = document.getElementById("fb14");
     if(!b){
       b = document.createElement("div");
-      b.id = "fb13";
-      b.style.cssText = "position:fixed;bottom:8px;left:8px;z-index:99999;background:#000;color:#0f0;border:1px solid #0f0;padding:3px 7px;font-size:11px;font-family:monospace;";
+      b.id = "fb14";
+      b.style.cssText = "position:fixed;bottom:8px;left:8px;z-index:99999;background:#000;color:#0f0;border:1px solid #0f0;padding:3px 7px;font-size:11px;font-family:monospace;pointer-events:none;";
       document.body.appendChild(b);
     }
     var u = 0;
     try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
     b.textContent = st + " | U:" + u + " | LS:" + Object.keys(dump()).length;
   }
-  async function pullFirst(){
-    try{
-      var r = await fetch(URL, { cache: "no-store" });
-      if(!r.ok){ st = "p_err:" + r.status; drawBadge(); return false; }
-      var j = await r.json();
-      var raw = j && j.fields && j.fields.stateJson && j.fields.stateJson.stringValue;
-      if(!raw){ st = "no_cloud_json"; drawBadge(); return false; }
-      var obj = JSON.parse(raw);
-      var ch = false;
-      Object.keys(obj).forEach(function(k){
-        var cVal = obj[k];
-        if(typeof cVal !== "string") return;
-        var lVal = localStorage.getItem(k);
-        if(/users/i.test(k) && lVal){
-          try{
-            var a = JSON.parse(lVal), b = JSON.parse(cVal);
-            if(Array.isArray(a) && Array.isArray(b)){
-              var seen = {}, out = [];
-              b.concat(a).forEach(function(it){
-                var id = norm(it && (it.mobile || it.phone || it.id || JSON.stringify(it)));
-                if(!seen[id]){ seen[id] = 1; out.push(it); }
-              });
-              cVal = JSON.stringify(out);
-            }
-          }catch(e){}
-        }
-        if(lVal !== cVal){ localStorage.setItem(k, cVal); ch = true; }
-      });
-      st = "pulled_ok";
-      drawBadge();
-      return ch;
-    }catch(e){
-      st = "p_net_err";
-      drawBadge();
-      return false;
-    }
-  }
-  async function pushNow(){
-    var d = dump(), ks = Object.keys(d);
-    if(ks.length === 0) return;
-    try{
-      var p = await fetch(URL, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fields: {
-            stateJson: { stringValue: JSON.stringify(d) },
-            keysCount: { integerValue: String(ks.length) },
-            updatedAt: { stringValue: new Date().toISOString() }
+  function pullNow(){
+    fetch(URL, { cache: "no-store" })
+      .then(function(r){ if(!r.ok) throw new Error("p_" + r.status); return r.json(); })
+      .then(function(j){
+        var raw = j && j.fields && j.fields.stateJson && j.fields.stateJson.stringValue;
+        if(!raw){ st = "empty_cloud"; draw(); return; }
+        var obj = JSON.parse(raw);
+        var ch = false;
+        Object.keys(obj).forEach(function(k){
+          var cVal = obj[k];
+          if(typeof cVal !== "string") return;
+          var lVal = localStorage.getItem(k);
+          if(/users/i.test(k) && lVal){
+            try{
+              var a = JSON.parse(lVal), b = JSON.parse(cVal);
+              if(Array.isArray(a) && Array.isArray(b)){
+                var seen = {}, out = [];
+                b.concat(a).forEach(function(it){
+                  var id = norm(it && (it.mobile || it.phone || it.id || JSON.stringify(it)));
+                  if(!seen[id]){ seen[id] = 1; out.push(it); }
+                });
+                cVal = JSON.stringify(out);
+              }
+            }catch(e){}
           }
-        })
-      });
-      st = p.ok ? ("pushed:" + ks.length) : ("push_err:" + p.status);
-    }catch(e){
-      st = "push_net_err";
-    }
-    drawBadge();
+          if(lVal !== cVal){ localStorage.setItem(k, cVal); ch = true; }
+        });
+        st = "pulled_ok";
+        draw();
+        if(ch && !window.__r14){ window.__r14 = 1; location.reload(); }
+      })
+      .catch(function(err){ st = err && err.message ? err.message : "pull_err"; draw(); });
   }
-  window.addEventListener("load", async function(){
+  function pushNow(){
+    var d = dump(), ks = Object.keys(d);
+    if(ks.length === 0){ st = "no_ls"; draw(); return; }
+    fetch(URL, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fields: {
+          stateJson: { stringValue: JSON.stringify(d) },
+          keysCount: { integerValue: String(ks.length) },
+          updatedAt: { stringValue: new Date().toISOString() }
+        }
+      })
+    })
+      .then(function(r){ st = r.ok ? ("pushed:" + ks.length) : ("push_" + r.status); draw(); })
+      .catch(function(){ st = "push_err"; draw(); });
+  }
+  function tick(){
     relaxPw();
-    drawBadge();
-    var ch = await pullFirst();
-    if(ch && !window.__r13){
-      window.__r13 = 1;
-      location.reload();
-      return;
-    }
-    var u = 0;
-    try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
-    if(u > 0) await pushNow();
-    setInterval(async function(){
-      relaxPw();
-      var uNow = 0;
-      try{ uNow = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
-      if(uNow > 0) await pushNow();
-      else await pullFirst();
+    draw();
+  }
+  window.addEventListener("load", function(){
+    tick();
+    pullNow();
+    setTimeout(function(){
+      var u = 0;
+      try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
+      if(u > 0) pushNow();
+    }, 1500);
+    setInterval(function(){
+      tick();
+      var u = 0;
+      try{ u = JSON.parse(localStorage.getItem("royhati_samiti_users_v2")||"[]").length; }catch(e){}
+      if(u > 0) pushNow();
+      else pullNow();
     }, 3500);
   });
 })();
