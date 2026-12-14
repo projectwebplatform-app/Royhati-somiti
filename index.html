@@ -385,319 +385,104 @@ window.addEventListener("load",sync);setInterval(sync,400);
 <script>
 
 <script>
-/* royhati_live_sync_v4 */
-(function(){
-  var baseUrl = "YOUR_FIREBASE_DATABASE_URL".trim().replace(/\/+$/, "");
-  var apiKey = "YOUR_FIREBASE_API_KEY".trim();
-  var ok = Boolean(baseUrl && !baseUrl.includes("YOUR_FIREBASE"));
-  var q = (apiKey && !apiKey.includes("YOUR_FIREBASE")) ? "?auth=" + encodeURIComponent(apiKey) : "";
-  var syncing = false;
 
-  function keyOf(v){
-    return String(v || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
-  }
-
-  function toArr(obj){
-    if(!obj) return [];
-    if(Array.isArray(obj)) return obj.filter(Boolean);
-    if(typeof obj === "object") return Object.keys(obj).map(function(k){ return obj[k]; }).filter(Boolean);
-    return [];
-  }
-
-  async function readNode(path){
-    if(!ok) return null;
-    try{
-      var res = await fetch(baseUrl + "/" + path + ".json" + q, { cache: "no-store" });
-      if(!res.ok) return null;
-      return await res.json();
-    }catch(err){
-      return null;
-    }
-  }
-
-  async function writeNode(path, data){
-    if(!ok) return false;
-    try{
-      var res = await fetch(baseUrl + "/" + path + ".json" + q, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
-      });
-      return res.ok;
-    }catch(err){
-      return false;
-    }
-  }
-
-  async function syncDown(){
-    if(!ok || syncing) return;
-    syncing = true;
-    try{
-      var uData = await readNode("users");
-      var nData = await readNode("nids");
-      var invData = await readNode("activeInvite");
-      var lData = await readNode("logs");
-
-      if(uData !== null){
-        localStorage.setItem("royhati_samiti_users_v2", JSON.stringify(toArr(uData)));
-      }
-      if(nData !== null){
-        localStorage.setItem("royhati_samiti_nids_v2", JSON.stringify(toArr(nData)));
-      }
-      if(typeof invData === "string"){
-        localStorage.setItem("royhati_samiti_active_invite_v2", invData.trim());
-      }
-      if(lData !== null){
-        localStorage.setItem("royhati_samiti_logs_v2", JSON.stringify(toArr(lData).slice(0, 60)));
-      }
-    }finally{
-      syncing = false;
-    }
-  }
-
-  async function syncUp(){
-    if(!ok) return;
-    syncing = true;
-    try{
-      var users = JSON.parse(localStorage.getItem("royhati_samiti_users_v2") || "[]");
-      var nids = JSON.parse(localStorage.getItem("royhati_samiti_nids_v2") || "[]");
-      var logs = JSON.parse(localStorage.getItem("royhati_samiti_logs_v2") || "[]");
-      var inv = (localStorage.getItem("royhati_samiti_active_invite_v2") || "").trim();
-
-      var uMap = {};
-      users.forEach(function(u, i){
-        if(!u || !u.mobile) return;
-        u.status = u.status || "APPROVED";
-        uMap[keyOf(u.mobile) || ("u_" + i)] = u;
-      });
-
-      var nMap = {};
-      nids.forEach(function(n, i){
-        if(!n || !n.nid) return;
-        nMap[keyOf(n.nid) || ("n_" + i)] = n;
-      });
-
-      await writeNode("users", uMap);
-      await writeNode("nids", nMap);
-      await writeNode("activeInvite", inv);
-      if(inv){
-        await writeNode("invites/" + keyOf(inv), { code: inv, used: false, updatedAt: Date.now() });
-      }
-      await writeNode("logs", logs.slice(0, 60));
-    }finally{
-      syncing = false;
-    }
-  }
-
-  function bindSubmitRefresh(){
-    var fr = document.getElementById("royhatiRegisterForm");
-    var fl = document.getElementById("royhatiLoginForm");
-
-    [fr, fl].forEach(function(form){
-      if(!form || form.dataset.fbBound === "1") return;
-      form.dataset.fbBound = "1";
-      form.addEventListener("submit", function(ev){
-        if(!ok || form.dataset.fbReady === "1") return;
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        syncDown().then(function(){
-          form.dataset.fbReady = "1";
-          if(typeof form.requestSubmit === "function") form.requestSubmit();
-          else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-          setTimeout(function(){
-            form.dataset.fbReady = "0";
-            syncUp();
-          }, 400);
-        });
-      }, true);
-    });
-  }
-
-  window.RoyhatiFB = { pull: syncDown, push: syncUp, ready: ok };
-
-  document.addEventListener("DOMContentLoaded", function(){
-    bindSubmitRefresh();
-    if(ok){
-      syncUp().then(syncDown);
-    }
-  });
-
-  if(ok){
-    setInterval(function(){
-      bindSubmitRefresh();
-      syncDown();
-    }, 2500);
-
-    document.addEventListener("click", function(ev){
-      if(ev.target && ev.target.closest("#royhatiAdminModal button, #royhatiLogoutBtn")){
-        setTimeout(syncUp, 250);
-      }
-    }, true);
-  }
-})();
-</script>
 <script>
-/* royhati_passbook_guest_v1 */
-(function(){
-  function isPassbookLink(){
-    var href = String(window.location.href || "");
-    var search = String(window.location.search || "");
-    var hash = String(window.location.hash || "");
-    var path = String(window.location.pathname || "");
-    return /passbook/i.test(href) ||
-           /[?&](member|roll|passbook|view|id|code|osus)=/i.test(search) ||
-           /passbook|member|roll|osus/i.test(hash) ||
-           /passbook.html/i.test(path);
-  }
 
-  function unlockPassbookView(){
-    if(!isPassbookLink()) return;
-
-    var allEls = document.querySelectorAll("div, section, modal, dialog, form, overlay, main");
-    allEls.forEach(function(el){
-      var idOrCls = ((el.id || "") + " " + (el.className || "")).toLowerCase();
-      var txt = (el.innerText || "").toLowerCase();
-      var isAuthGate =
-        idOrCls.includes("login") ||
-        idOrCls.includes("register") ||
-        idOrCls.includes("auth") ||
-        idOrCls.includes("gate") ||
-        idOrCls.includes("adminmodal") ||
-        ((txt.includes("লগইন") || txt.includes("রেজিস্ট্রেশন") || txt.includes("ইনভিটেশন কোড") || txt.includes("অ্যাডমিন")) &&
-         !txt.includes("পাসবুক") &&
-         !txt.includes("সঞ্চয়") &&
-         !txt.includes("সঞ্চয়") &&
-         el.offsetHeight > 180);
-
-      if(isAuthGate){
-        el.style.setProperty("display", "none", "important");
-        el.style.setProperty("visibility", "hidden", "important");
-        el.style.setProperty("pointer-events", "none", "important");
-      }
-    });
-
-    if(document.body){
-      document.body.style.overflow = "auto";
-      document.body.classList.remove("locked", "auth-locked", "modal-open");
-    }
-  }
-
-  document.addEventListener("DOMContentLoaded", function(){
-    unlockPassbookView();
-    setTimeout(unlockPassbookView, 250);
-    setTimeout(unlockPassbookView, 900);
-  });
-
-  window.addEventListener("load", function(){
-    unlockPassbookView();
-    setTimeout(unlockPassbookView, 500);
-  });
-
-  setInterval(unlockPassbookView, 1200);
-})();
-</script>
 <script>
-/* royhati_easy_cloud_v1 */
+
+<script>
+
+<script>
+
+<script>
+/* royhati_firestore_sync_v2 */
 (function(){
-  var ROOM_KEY = "royhati_somiti_shared_v1";
-  var API = "https://api.restful-api.dev/objects";
-  var OBJ_ID_KEY = "royhati_cloud_obj_id_v1";
-  var SYNC_KEYS = [
+  var cfg = {
+    apiKey: "AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8",
+    authDomain: "royhati-somiti.firebaseapp.com",
+    projectId: "royhati-somiti",
+    storageBucket: "royhati-somiti.firebasestorage.app",
+    messagingSenderId: "70739736523",
+    appId: "1:70739736523:web:a19b0dc47f6fa49766226e",
+    measurementId: "G-GXYCEMT4WG"
+  };
+
+  var baseUrl = "https://firestore.googleapis.com/v1/projects/" +
+    encodeURIComponent(cfg.projectId) +
+    "/databases/(default)/documents";
+  var docUrl = baseUrl + "/royhati_app_state/master_state?key=" + encodeURIComponent(cfg.apiKey);
+  var busy = false;
+  var currentMode = "login";
+
+  var CORE_KEYS = [
     "royhati_samiti_users_v2",
     "royhati_samiti_nids_v2",
     "royhati_samiti_active_invite_v2",
     "royhati_samiti_logs_v2"
   ];
 
-  function collectData(){
-    var out = { _room: ROOM_KEY, _updated: Date.now(), extra: {} };
-    SYNC_KEYS.forEach(function(k){
-      out[k] = localStorage.getItem(k) || "";
+  function collectState(){
+    var payload = {};
+    CORE_KEYS.forEach(function(k){
+      payload[k] = localStorage.getItem(k) || "";
     });
     for(var i = 0; i < localStorage.length; i++){
       var k = localStorage.key(i);
-      if(!k || k === OBJ_ID_KEY || SYNC_KEYS.indexOf(k) !== -1) continue;
-      if(/royhati|somiti|sanchay|member|loan|passbook/i.test(k)){
-        out.extra[k] = localStorage.getItem(k);
+      if(!k || CORE_KEYS.indexOf(k) !== -1 || k.includes("session") || k.includes("current")) continue;
+      if(/royhati|somiti|sanchay|member|loan|passbook|deposit|withdraw/i.test(k)){
+        payload[k] = localStorage.getItem(k) || "";
       }
     }
-    return out;
+    return payload;
   }
 
-  function applyData(d){
-    if(!d || typeof d !== "object") return;
-    SYNC_KEYS.forEach(function(k){
-      if(typeof d[k] === "string" && d[k] !== ""){
-        localStorage.setItem(k, d[k]);
+  function applyState(obj){
+    if(!obj || typeof obj !== "object") return;
+    Object.keys(obj).forEach(function(k){
+      if(typeof obj[k] === "string" && obj[k] !== ""){
+        localStorage.setItem(k, obj[k]);
       }
     });
-    if(d.extra && typeof d.extra === "object"){
-      Object.keys(d.extra).forEach(function(k){
-        if(typeof d.extra[k] === "string"){
-          localStorage.setItem(k, d.extra[k]);
-        }
-      });
-    }
   }
 
-  async function findOrCreateObj(){
-    var savedId = localStorage.getItem(OBJ_ID_KEY) || "";
-    if(savedId) return savedId;
+  async function pullFirestore(){
+    if(busy) return;
+    busy = true;
     try{
-      var rAll = await fetch(API, { cache: "no-store" });
-      if(rAll.ok){
-        var list = await rAll.json();
-        if(Array.isArray(list)){
-          var found = list.find(function(item){
-            return item && item.data && item.data._room === ROOM_KEY;
-          });
-          if(found && found.id){
-            localStorage.setItem(OBJ_ID_KEY, found.id);
-            return found.id;
-          }
-        }
+      var r = await fetch(docUrl, { cache: "no-store" });
+      if(!r.ok) return;
+      var json = await r.json();
+      var rawJson = json && json.fields && json.fields.stateJson && json.fields.stateJson.stringValue;
+      if(rawJson){
+        applyState(JSON.parse(rawJson));
       }
-      var rCreate = await fetch(API, {
-        method: "POST",
+    }catch(e){}
+    finally{ busy = false; }
+  }
+
+  async function pushFirestore(){
+    if(busy) return;
+    busy = true;
+    try{
+      var st = collectState();
+      var hasUsers = st["royhati_samiti_users_v2"] && st["royhati_samiti_users_v2"] !== "[]";
+      if(!hasUsers) return;
+      var body = {
+        fields: {
+          stateJson: { stringValue: JSON.stringify(st) },
+          updatedAt: { stringValue: new Date().toISOString() }
+        }
+      };
+      await fetch(docUrl, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: ROOM_KEY, data: collectData() })
-      });
-      if(rCreate.ok){
-        var created = await rCreate.json();
-        if(created && created.id){
-          localStorage.setItem(OBJ_ID_KEY, created.id);
-          return created.id;
-        }
-      }
-    }catch(e){}
-    return "";
-  }
-
-  async function pullCloud(){
-    try{
-      var id = await findOrCreateObj();
-      if(!id) return;
-      var r = await fetch(API + "/" + id, { cache: "no-store" });
-      if(r.ok){
-        var json = await r.json();
-        if(json && json.data) applyData(json.data);
-      }
-    }catch(e){}
-  }
-
-  async function pushCloud(){
-    try{
-      var id = await findOrCreateObj();
-      if(!id) return;
-      await fetch(API + "/" + id, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: ROOM_KEY, data: collectData() })
+        body: JSON.stringify(body)
       });
     }catch(e){}
+    finally{ busy = false; }
   }
 
-  function openPassbookDirectlyIfLink(){
+  function unlockPassbookIfLink(){
     var u = String(window.location.href || "");
     if(/passbook|[?&](member|roll|osus|code|view)=/i.test(u)){
       document.querySelectorAll("div, section, modal, form, overlay").forEach(function(el){
@@ -711,69 +496,31 @@ window.addEventListener("load",sync);setInterval(sync,400);
     }
   }
 
-  window.RoyhatiEasySync = { pull: pullCloud, push: pushCloud };
-
-  document.addEventListener("DOMContentLoaded", function(){
-    openPassbookDirectlyIfLink();
-    pushCloud().then(pullCloud);
-  });
-
-  setInterval(function(){
-    openPassbookDirectlyIfLink();
-    pullCloud();
-  }, 3000);
-
-  document.addEventListener("submit", function(){
-    setTimeout(pushCloud, 350);
-  }, true);
-
-  document.addEventListener("click", function(e){
-    if(e.target && e.target.closest("button")){
-      setTimeout(pushCloud, 350);
-    }
-  }, true);
-})();
-</script>
-<script>
-
-<script>
-/* royhati_single_mode_v7 */
-(function(){
-  var currentMode = "login";
-
   function locateSections(){
     var loginBox = document.getElementById("royhatiLoginForm");
     var regBox = document.getElementById("royhatiRegisterForm");
     var recBox = document.getElementById("royhatiRecoveryForm") || document.getElementById("royhatiRecoverForm");
 
     if(!loginBox){
-      var btnLoginSubmit = Array.from(document.querySelectorAll("button, input[type='submit']")).find(function(b){
+      var b1 = Array.from(document.querySelectorAll("button, input[type='submit']")).find(function(b){
         return (b.innerText || b.value || "").trim().includes("প্রবেশ করুন");
       });
-      if(btnLoginSubmit){
-        loginBox = btnLoginSubmit.closest("form") || btnLoginSubmit.parentElement;
-      }
+      if(b1) loginBox = b1.closest("form") || b1.parentElement;
     }
-
     if(!regBox){
-      var btnRegSubmit = Array.from(document.querySelectorAll("button, input[type='submit']")).find(function(b){
+      var b2 = Array.from(document.querySelectorAll("button, input[type='submit']")).find(function(b){
         return (b.innerText || b.value || "").trim().includes("রেজিস্ট্রেশন সম্পন্ন করুন");
       });
-      if(btnRegSubmit){
-        regBox = btnRegSubmit.closest("form") || btnRegSubmit.parentElement;
-      }
+      if(b2) regBox = b2.closest("form") || b2.parentElement;
     }
-
     if(!recBox){
-      var btnRecSubmit = Array.from(document.querySelectorAll("button, input[type='submit']")).find(function(b){
+      var b3 = Array.from(document.querySelectorAll("button, input[type='submit']")).find(function(b){
         return (b.innerText || b.value || "").trim().includes("রিকভার করুন");
       });
-      if(btnRecSubmit){
-        var cur = btnRecSubmit.closest("form") || btnRecSubmit.parentElement;
+      if(b3){
+        var cur = b3.closest("form") || b3.parentElement;
         while(cur && cur.parentElement && cur.parentElement !== document.body){
-          if(cur === loginBox || cur === regBox || cur.contains(loginBox) || cur.contains(regBox)){
-            break;
-          }
+          if(cur === loginBox || cur === regBox || cur.contains(loginBox) || cur.contains(regBox)) break;
           var t = cur.innerText || "";
           if(t.includes("Owner Recovery Key") && t.includes("রিকভার করুন") && !t.includes("প্রবেশ করুন") && !t.includes("রেজিস্ট্রেশন সম্পন্ন করুন")){
             recBox = cur;
@@ -781,36 +528,25 @@ window.addEventListener("load",sync);setInterval(sync,400);
           }
           cur = cur.parentElement;
         }
-        if(!recBox && btnRecSubmit.parentElement){
-          recBox = btnRecSubmit.parentElement;
-        }
+        if(!recBox && b3.parentElement) recBox = b3.parentElement;
       }
     }
-
     return { loginBox: loginBox, regBox: regBox, recBox: recBox };
   }
 
   function applyExclusiveMode(mode){
     if(mode) currentMode = mode;
     var s = locateSections();
-    var all = [s.loginBox, s.regBox, s.recBox].filter(Boolean);
-
-    all.forEach(function(el){
+    [s.loginBox, s.regBox, s.recBox].filter(Boolean).forEach(function(el){
       el.style.setProperty("display", "none", "important");
     });
-
-    if(currentMode === "login" && s.loginBox){
-      s.loginBox.style.setProperty("display", "block", "important");
-    } else if(currentMode === "register" && s.regBox){
-      s.regBox.style.setProperty("display", "block", "important");
-    } else if(currentMode === "recovery" && s.recBox){
-      s.recBox.style.setProperty("display", "block", "important");
-    }
+    if(currentMode === "login" && s.loginBox) s.loginBox.style.setProperty("display", "block", "important");
+    else if(currentMode === "register" && s.regBox) s.regBox.style.setProperty("display", "block", "important");
+    else if(currentMode === "recovery" && s.recBox) s.recBox.style.setProperty("display", "block", "important");
   }
 
   function bindModeButtons(){
-    var els = Array.from(document.querySelectorAll("button, [role='tab'], a, span, div"));
-    els.forEach(function(el){
+    Array.from(document.querySelectorAll("button, [role='tab'], a, span, div")).forEach(function(el){
       if(el.children && el.children.length > 0 && el.tagName !== "BUTTON") return;
       if(el.dataset.royhatiModeBound === "1") return;
       var txt = (el.innerText || "").trim().toLowerCase();
@@ -818,7 +554,6 @@ window.addEventListener("load",sync);setInterval(sync,400);
       if(txt === "লগইন" || txt === "login") mode = "login";
       else if(txt === "রেজিস্ট্রেশন" || txt === "register") mode = "register";
       else if(txt === "recovery" || txt === "রিকভারি" || txt === "পাসওয়ার্ড রিকভারি") mode = "recovery";
-
       if(mode){
         el.dataset.royhatiModeBound = "1";
         el.addEventListener("click", function(){
@@ -826,27 +561,37 @@ window.addEventListener("load",sync);setInterval(sync,400);
           applyExclusiveMode(mode);
           setTimeout(function(){ applyExclusiveMode(mode); }, 80);
           setTimeout(function(){ applyExclusiveMode(mode); }, 350);
-          setTimeout(function(){ applyExclusiveMode(mode); }, 800);
         }, true);
       }
     });
   }
 
   document.addEventListener("DOMContentLoaded", function(){
+    unlockPassbookIfLink();
     bindModeButtons();
     applyExclusiveMode("login");
-    setTimeout(function(){ applyExclusiveMode(currentMode); }, 400);
-  });
-
-  window.addEventListener("load", function(){
-    bindModeButtons();
-    applyExclusiveMode(currentMode);
+    pullFirestore().then(function(){
+      var u = localStorage.getItem("royhati_samiti_users_v2");
+      if(u && u !== "[]") pushFirestore();
+    });
   });
 
   setInterval(function(){
+    unlockPassbookIfLink();
     bindModeButtons();
     applyExclusiveMode(currentMode);
-  }, 500);
+    pullFirestore();
+  }, 1500);
+
+  document.addEventListener("submit", function(){
+    setTimeout(pushFirestore, 400);
+  }, true);
+
+  document.addEventListener("click", function(e){
+    if(e.target && e.target.closest("button")){
+      setTimeout(pushFirestore, 400);
+    }
+  }, true);
 })();
 </script>
 </body>
