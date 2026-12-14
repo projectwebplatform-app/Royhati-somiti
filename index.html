@@ -409,6 +409,8 @@ window.addEventListener("load",sync);setInterval(sync,400);
 <script>
 
 <script>
+
+<script>
 /* royhati_firestore_fullsync_v9 */
 (function(){
   var PROJECT_ID = "royhati-somiti";
@@ -419,7 +421,6 @@ window.addEventListener("load",sync);setInterval(sync,400);
   var busy = false;
   var currentMode = "login";
   var lastStatus = "init";
-  var lastCloudHash = "";
 
   function normNum(v){
     var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
@@ -500,7 +501,6 @@ window.addEventListener("load",sync);setInterval(sync,400);
         lastStatus = "empty_cloud";
         return false;
       }
-      lastCloudHash = String(raw.length);
       var parsed = JSON.parse(raw);
       lastStatus = "pulled";
       return applyCloudBag(parsed);
