@@ -407,7 +407,9 @@ window.addEventListener("load",sync);setInterval(sync,400);
 <script>
 
 <script>
-/* royhati_firestore_autosync_v8 */
+
+<script>
+/* royhati_firestore_fullsync_v9 */
 (function(){
   var PROJECT_ID = "royhati-somiti";
   var API_KEY = "AIzaSyAT7YMxE0EtjC7RkYC6Dv4Xkarko0nVxg8";
@@ -416,14 +418,15 @@ window.addEventListener("load",sync);setInterval(sync,400);
 
   var busy = false;
   var currentMode = "login";
-  var lastStatus = "";
+  var lastStatus = "init";
+  var lastCloudHash = "";
 
-  function cleanNum(v){
+  function normNum(v){
     var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
     return String(v || "").replace(/[০-৯]/g, function(c){ return m[c] || c; }).replace(/[s-+]/g, "").trim();
   }
 
-  function collectData(){
+  function collectAllLocal(){
     var bag = {};
     for(var i = 0; i < localStorage.length; i++){
       var k = localStorage.key(i);
@@ -437,11 +440,15 @@ window.addEventListener("load",sync);setInterval(sync,400);
     return bag;
   }
 
-  function hasData(bag){
-    return bag && typeof bag === "object" && Object.keys(bag).length > 0;
+  function hasRealData(bag){
+    if(!bag || typeof bag !== "object") return false;
+    var keys = Object.keys(bag);
+    if(keys.length === 0) return false;
+    if(bag["royhati_samiti_users_v2"] && bag["royhati_samiti_users_v2"].length > 5) return true;
+    return keys.length >= 2;
   }
 
-  function mergeList(localStr, cloudStr){
+  function mergeArrayByKey(localStr, cloudStr){
     var a = [], b = [];
     try{ a = JSON.parse(localStr || "[]"); }catch(e){ a = []; }
     try{ b = JSON.parse(cloudStr || "[]"); }catch(e){ b = []; }
@@ -450,16 +457,16 @@ window.addEventListener("load",sync);setInterval(sync,400);
     var out = [];
     b.concat(a).forEach(function(item){
       if(!item) return;
-      var key = cleanNum(item.mobile || item.phone || item.nid || item.id || item.roll || JSON.stringify(item));
-      if(!seen[key]){
-        seen[key] = true;
+      var id = normNum(item.mobile || item.phone || item.nid || item.id || item.roll || item.name || JSON.stringify(item));
+      if(!seen[id]){
+        seen[id] = true;
         out.push(item);
       }
     });
     return JSON.stringify(out);
   }
 
-  function applyBag(bag){
+  function applyCloudBag(bag){
     if(!bag || typeof bag !== "object") return false;
     var changed = false;
     Object.keys(bag).forEach(function(k){
@@ -468,7 +475,7 @@ window.addEventListener("load",sync);setInterval(sync,400);
       var lVal = localStorage.getItem(k);
       var nextVal = cVal;
       if(/users|nids|members|logs|transactions|loans|savings/i.test(k) && lVal){
-        nextVal = mergeList(lVal, cVal);
+        nextVal = mergeArrayByKey(lVal, cVal);
       }
       if(lVal !== nextVal){
         localStorage.setItem(k, nextVal);
@@ -478,66 +485,76 @@ window.addEventListener("load",sync);setInterval(sync,400);
     return changed;
   }
 
-  async function pullCloud(){
+  async function pullFromFirestore(){
     if(busy) return false;
     busy = true;
     try{
       var res = await fetch(DOC_URL, { cache: "no-store" });
       if(!res.ok){
-        lastStatus = "pull_err_" + res.status;
+        lastStatus = "pull_" + res.status;
         return false;
       }
-      var data = await res.json();
-      var raw = data && data.fields && data.fields.stateJson && data.fields.stateJson.stringValue;
-      if(!raw) return false;
+      var doc = await res.json();
+      var raw = doc && doc.fields && doc.fields.stateJson && doc.fields.stateJson.stringValue;
+      if(!raw){
+        lastStatus = "empty_cloud";
+        return false;
+      }
+      lastCloudHash = String(raw.length);
       var parsed = JSON.parse(raw);
-      lastStatus = "pull_ok";
-      return applyBag(parsed);
+      lastStatus = "pulled";
+      return applyCloudBag(parsed);
     }catch(e){
-      lastStatus = "pull_fail";
+      lastStatus = "pull_err";
       return false;
     }finally{
       busy = false;
     }
   }
 
-  async function pushCloud(){
-    var bag = collectData();
-    if(!hasData(bag) || busy) return false;
+  async function pushToFirestore(){
+    var bag = collectAllLocal();
+    if(!hasRealData(bag) || busy) return false;
     busy = true;
     try{
-      var body = {
+      var payload = {
         fields: {
           stateJson: { stringValue: JSON.stringify(bag) },
-          updatedAt: { stringValue: new Date().toISOString() },
-          keysTotal: { integerValue: String(Object.keys(bag).length) }
+          usersCount: {
+            integerValue: String((function(){
+              try{ return JSON.parse(bag["royhati_samiti_users_v2"] || "[]").length; }catch(e){ return 0; }
+            })())
+          },
+          updatedAt: { stringValue: new Date().toISOString() }
         }
       };
       var res = await fetch(DOC_URL, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
+        body: JSON.stringify(payload)
       });
-      lastStatus = res.ok ? "push_ok" : ("push_err_" + res.status);
+      lastStatus = res.ok ? "synced_ok" : ("push_" + res.status);
       return res.ok;
     }catch(e){
-      lastStatus = "push_fail";
+      lastStatus = "push_err";
       return false;
     }finally{
       busy = false;
     }
   }
 
-  function showSyncBadge(){
+  function updateBadge(){
     if(!document.body) return;
-    var el = document.getElementById("royhatiSyncBadge");
-    if(!el){
-      el = document.createElement("div");
-      el.id = "royhatiSyncBadge";
-      el.style.cssText = "position:fixed;bottom:10px;left:10px;z-index:99999;background:#102a1c;color:#a7f3d0;border:1px solid #2e7d5b;padding:4px 8px;border-radius:6px;font-size:11px;font-family:monospace;pointer-events:none;opacity:0.9;";
-      document.body.appendChild(el);
+    var badge = document.getElementById("royhatiCloudStatus");
+    if(!badge){
+      badge = document.createElement("div");
+      badge.id = "royhatiCloudStatus";
+      badge.style.cssText = "position:fixed;bottom:10px;left:10px;z-index:99999;background:#0f291e;color:#bbf7d0;border:1px solid #22c55e;padding:4px 8px;border-radius:6px;font-size:11px;font-family:monospace;pointer-events:none;opacity:0.92;";
+      document.body.appendChild(badge);
     }
-    el.textContent = "Cloud: " + (lastStatus || "ready") + " | Keys: " + Object.keys(collectData()).length;
+    var uCount = 0;
+    try{ uCount = JSON.parse(localStorage.getItem("royhati_samiti_users_v2") || "[]").length; }catch(e){ uCount = 0; }
+    badge.textContent = "FB: " + lastStatus + " | Users: " + uCount + " | Keys: " + Object.keys(collectAllLocal()).length;
   }
 
   function unlockPassbookIfLink(){
@@ -626,29 +643,29 @@ window.addEventListener("load",sync);setInterval(sync,400);
 
   function bindForms(){
     document.querySelectorAll("form").forEach(function(f){
-      if(f.dataset.fbAutoBound === "1") return;
-      f.dataset.fbAutoBound = "1";
+      if(f.dataset.fbV9Bound === "1") return;
+      f.dataset.fbV9Bound = "1";
       f.addEventListener("submit", function(e){
-        if(f.dataset.fbPass === "1"){
-          f.dataset.fbPass = "0";
+        if(f.dataset.fbV9Allow === "1"){
+          f.dataset.fbV9Allow = "0";
           return;
         }
         e.preventDefault();
         e.stopImmediatePropagation();
         var isReg = /রেজিস্ট্রেশন সম্পন্ন করুন/i.test(f.innerText || "");
-        pullCloud().then(function(changed){
-          if(changed && !isReg && !window.__royhatiReloadBeforeLogin){
-            window.__royhatiReloadBeforeLogin = true;
+        pullFromFirestore().then(function(changed){
+          if(changed && !isReg && !window.__royhatiV9ReloadOnce){
+            window.__royhatiV9ReloadOnce = true;
             window.location.reload();
             return;
           }
-          if(isReg) pushCloud();
-          f.dataset.fbPass = "1";
+          if(isReg) pushToFirestore();
+          f.dataset.fbV9Allow = "1";
           var sub = f.querySelector("button[type='submit'], input[type='submit'], button");
           if(sub && typeof sub.click === "function") sub.click();
           else if(typeof f.requestSubmit === "function") f.requestSubmit();
           else f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-          setTimeout(function(){ pushCloud(); showSyncBadge(); }, 700);
+          setTimeout(function(){ pushToFirestore(); updateBadge(); }, 700);
         });
       }, true);
     });
@@ -659,17 +676,18 @@ window.addEventListener("load",sync);setInterval(sync,400);
     bindModeTabs();
     applyMode("login");
     bindForms();
-    showSyncBadge();
+    updateBadge();
 
-    var localPresent = hasData(collectData());
-    var pulledChanged = await pullCloud();
-    if(localPresent){
-      await pushCloud();
-    } else if(pulledChanged && !window.__royhatiFirstLoadReload){
-      window.__royhatiFirstLoadReload = true;
+    var localBag = collectAllLocal();
+    var localHas = hasRealData(localBag);
+    var pulledChanged = await pullFromFirestore();
+    if(localHas){
+      await pushToFirestore();
+    } else if(pulledChanged && !window.__royhatiV9InitReload){
+      window.__royhatiV9InitReload = true;
       window.location.reload();
     }
-    showSyncBadge();
+    updateBadge();
   });
 
   setInterval(function(){
@@ -677,16 +695,16 @@ window.addEventListener("load",sync);setInterval(sync,400);
     bindModeTabs();
     applyMode(currentMode);
     bindForms();
-    showSyncBadge();
+    updateBadge();
   }, 1200);
 
   setInterval(async function(){
-    if(hasData(collectData())){
-      await pushCloud();
+    if(hasRealData(collectAllLocal())){
+      await pushToFirestore();
     } else {
-      await pullCloud();
+      await pullFromFirestore();
     }
-    showSyncBadge();
+    updateBadge();
   }, 4000);
 })();
 </script>
