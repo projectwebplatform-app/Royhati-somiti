@@ -229,4 +229,3 @@ if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathna
   setInterval(syncStrictAuth, 500);
 })();
 
-}

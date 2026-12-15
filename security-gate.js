@@ -18,4 +18,3 @@ if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathna
   setInterval(sync, 1500);
 })();
 
-}
