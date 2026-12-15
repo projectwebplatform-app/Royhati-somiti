@@ -3684,6 +3684,74 @@
   window.addEventListener("load", initOnce);
 })();
 </script>
+
+<script id="royhatiAuthBounceGuardV31">
+(function () {
+  if (window.__royhatiAuthBounceGuardInstalled) return;
+  window.__royhatiAuthBounceGuardInstalled = true;
+
+  let activePhone = "";
+  let activePass = "";
+  let lockedMode = null; // "login" or "register" once clicked by user
+
+  function isPhoneInput(el) {
+    if (!el || el.tagName !== "INPUT") return false;
+    const t = ((el.type || "") + " " + (el.id || "") + " " + (el.name || "") + " " + (el.placeholder || "")).toLowerCase();
+    return /phone|mobile|mob|tel|number|017|মোবাইল|নম্বর/.test(t);
+  }
+
+  function isPassInput(el) {
+    if (!el || el.tagName !== "INPUT") return false;
+    const t = ((el.type || "") + " " + (el.id || "") + " " + (el.name || "") + " " + (el.placeholder || "")).toLowerCase();
+    return el.type === "password" || /pass|পাসওয়ার্ড|পাসওয়ার্ড/.test(t);
+  }
+
+  document.addEventListener("input", function (e) {
+    const el = e.target;
+    if (isPhoneInput(el)) {
+      activePhone = el.value;
+    } else if (isPassInput(el)) {
+      activePass = el.value;
+    }
+  }, true);
+
+  document.addEventListener("click", function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest("button,a,[role='button']") : null;
+    if (!btn) return;
+    const label = (btn.textContent || "").trim();
+    if (/রেজিস্ট্রেশন/.test(label)) {
+      lockedMode = "register";
+    } else if (/^লগইন$/.test(label)) {
+      lockedMode = "login";
+    }
+  }, true);
+
+  setInterval(function () {
+    const activeEl = document.activeElement;
+    document.querySelectorAll("input").forEach(function (inp) {
+      if (inp === activeEl) return;
+      if (isPhoneInput(inp) && activePhone && inp.value !== activePhone) {
+        inp.value = activePhone;
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+      } else if (isPassInput(inp) && activePass && inp.value !== activePass) {
+        inp.value = activePass;
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+
+    if (lockedMode) {
+      const targetRegex = lockedMode === "register" ? /রেজিস্ট্রেশন/ : /^লগইন$/;
+      const btns = Array.from(document.querySelectorAll("button"));
+      const targetBtn = btns.find(b => targetRegex.test((b.textContent || "").trim()));
+      const regFormVisible = Array.from(document.querySelectorAll("input,label,div,span"))
+        .some(el => /confirm|কনফার্ম|নতুন একাউন্ট|রেজিস্ট্রেশন ফর্ম/i.test((el.placeholder || el.textContent || "")));
+      if (targetBtn && lockedMode === "register" && !regFormVisible) {
+        targetBtn.click();
+      }
+    }
+  }, 150);
+})();
+</script>
 </body>
 </html>
 
