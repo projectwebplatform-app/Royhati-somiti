@@ -3965,6 +3965,119 @@
   }, 500);
 })();
 </script>
+
+<script id="royhatiDashboardSessionBackGuardV35">
+(function () {
+  if (window.__royhatiDashboardSessionBackGuardV35) return;
+  window.__royhatiDashboardSessionBackGuardV35 = true;
+
+  const SESSION_ACTIVE_KEY = "royhati_samiti_session_unlocked_v35";
+
+  function isLoggedIn() {
+    try {
+      if (sessionStorage.getItem(SESSION_ACTIVE_KEY) === "1") return true;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (/session|auth|logged|user/i.test(k)) {
+          const val = localStorage.getItem(k) || "";
+          if (val && val !== "null" && val !== "false" && val !== "{}" && val !== "[]") {
+            return true;
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function markLoggedIn() {
+    try { sessionStorage.setItem(SESSION_ACTIVE_KEY, "1"); } catch (_) {}
+  }
+
+  function clearLoggedInSession() {
+    try { sessionStorage.removeItem(SESSION_ACTIVE_KEY); } catch (_) {}
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i) || "";
+        if (/active_session|logged_in|current_user|auth_user/i.test(k)) {
+          localStorage.removeItem(k);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function isLoginScreenVisible() {
+    const txt = (document.body && document.body.innerText) || "";
+    const hasLoginBtn = Array.from(document.querySelectorAll("button")).some((b) =>
+      /লগইনs*করুন/.test((b.textContent || "").trim())
+    );
+    return hasLoginBtn && /লগইনs*ওs*রেজিস্ট্রেশনs*সিস্টেম/.test(txt);
+  }
+
+  function returnToDashboardInside() {
+    const dashCandidates = Array.from(document.querySelectorAll("button,a,[role='button']")).filter((el) => {
+      const t = (el.textContent || "").trim();
+      return /ড্যাশবোর্ড|হোম|মূলs*পাতা|dashboard/i.test(t) && !/লগআউট/.test(t);
+    });
+    if (dashCandidates.length > 0) {
+      dashCandidates[0].click();
+      return true;
+    }
+    if (typeof window.showDashboard === "function") {
+      try { window.showDashboard(); return true; } catch (_) {}
+    }
+    return false;
+  }
+
+  // Track login form submissions & logout clicks
+  document.addEventListener("click", function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest("button,a,[role='button']") : null;
+    if (!btn) return;
+    const t = (btn.textContent || "").trim();
+    if (/লগআউট|logout/i.test(t)) {
+      clearLoggedInSession();
+    } else if (/লগইনs*করুন/.test(t)) {
+      setTimeout(() => {
+        if (!isLoginScreenVisible()) {
+          markLoggedIn();
+        }
+      }, 250);
+    }
+  }, true);
+
+  // Push a clean state so pressing Back from a module stays inside dashboard while logged in
+  try {
+    history.pushState({ royhatiInside: true, ts: Date.now() }, "", location.href);
+  } catch (_) {}
+
+  window.addEventListener("popstate", function () {
+    if (isLoggedIn()) {
+      try {
+        history.pushState({ royhatiInside: true, ts: Date.now() }, "", location.href);
+      } catch (_) {}
+      setTimeout(() => {
+        if (isLoginScreenVisible()) {
+          returnToDashboardInside();
+        }
+      }, 40);
+    } else {
+      // Not logged in: require password on login screen
+      clearLoggedInSession();
+    }
+  });
+
+  // Periodic safety check: if logged in and bounced to login screen without logout, return to dashboard
+  setInterval(function () {
+    if (!isLoginScreenVisible()) {
+      const txt = (document.body && document.body.innerText) || "";
+      if (/ড্যাশবোর্ড|মডিউল|সদস্য|সঞ্চয়|সঞ্চয়/.test(txt) && !/লগইনs*ওs*রেজিস্ট্রেশনs*সিস্টেম/.test(txt)) {
+        markLoggedIn();
+      }
+    } else if (isLoggedIn()) {
+      returnToDashboardInside();
+    }
+  }, 350);
+})();
+</script>
 </body>
 </html>
 
