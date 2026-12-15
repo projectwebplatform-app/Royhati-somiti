@@ -1279,32 +1279,78 @@
 })();
 </script>
 
-<script id="royhatiRestoreAdminControlsV43">
+
+<script id="royhatiShowAdminPanelV44">
 (function () {
-  if (window.__royhatiRestoreAdminControlsV43) return;
-  window.__royhatiRestoreAdminControlsV43 = true;
+  if (window.__royhatiShowAdminPanelV44) return;
+  window.__royhatiShowAdminPanelV44 = true;
 
   var q = window.location.search || "";
   var hsh = window.location.hash || "";
   var isSharedMemberUrl = /[?&](member|roll|id|code|pb|passbook_id)=/i.test(q + hsh);
 
-  if (!isSharedMemberUrl) {
-    // Admin opened passbook directly from dashboard: clear any leftover member-lock flag so all admin controls remain 100% visible
-    try { sessionStorage.removeItem("royhati_passbook_locked_mode"); } catch (e) {}
-  } else {
-    // Member opened shared passbook link: keep view-only without login
-    window.mountGate = function () {};
-    window.showSecurityLoginModal = function () {};
-    setInterval(function () {
-      document.querySelectorAll("a,button,.admin-btn").forEach(function (el) {
-        var href = (el.getAttribute && el.getAttribute("href")) || "";
-        var txt = (el.textContent || "").trim();
-        var cls = (el.className || "") + "";
-        if (/admin-btn/i.test(cls) || /index\.html|ড্যাশবোর্ড|dashboard|সাসপেন্ড|ডিলিট|উইথড্র|রি-ইনভেস্ট|শেয়ার\s*লিংক/i.test(href + " " + txt)) {
-          el.style.setProperty("display", "none", "important");
+  function revealAdminControls() {
+    if (!document.body) return;
+
+    // Find any element containing "অ্যাডমিন কন্ট্রোল প্যানেল"
+    var all = Array.from(document.querySelectorAll("div,section,article,aside,header,h2,h3,h4,button,a"));
+    var panelHeaders = all.filter(function (el) {
+      var t = (el.textContent || "").trim();
+      return t.indexOf("অ্যাডমিন কন্ট্রোল প্যানেল") !== -1 && t.length < 180;
+    });
+
+    panelHeaders.forEach(function (hdr) {
+      var box = hdr.closest("div,section,article") || hdr.parentElement;
+      if (box) {
+        box.style.setProperty("display", "block", "important");
+        box.style.setProperty("visibility", "visible", "important");
+        box.style.setProperty("opacity", "1", "important");
+        Array.from(box.querySelectorAll("*")).forEach(function (child) {
+          if (child.tagName === "SCRIPT" || child.tagName === "STYLE") return;
+          child.hidden = false;
+          if (getComputedStyle(child).display === "none") {
+            child.style.setProperty("display", child.tagName === "BUTTON" ? "inline-block" : "block", "important");
+          }
+          child.style.setProperty("visibility", "visible", "important");
+          child.style.setProperty("opacity", "1", "important");
+        });
+      }
+      if (hdr.nextElementSibling) {
+        hdr.nextElementSibling.hidden = false;
+        hdr.nextElementSibling.style.setProperty("display", "block", "important");
+        hdr.nextElementSibling.style.setProperty("visibility", "visible", "important");
+      }
+    });
+
+    // Also unhide any admin action buttons or elements matching admin control handlers
+    document.querySelectorAll("button,a,.admin-btn,[onclick]").forEach(function (el) {
+      var oc = (el.getAttribute && el.getAttribute("onclick")) || "";
+      var cls = (el.className || "") + "";
+      var txt = (el.textContent || "").trim();
+      if (
+        /admin-btn/i.test(cls) ||
+        /payLoanFromProfit|reInvestProfit|withdrawProfit|toggleAccountStatus|deleteMemberData|sharePassbookLink/i.test(oc) ||
+        /সাসপেন্ড|ডিলিট|উইথড্র|রি-ইনভেস্ট|শেয়ারs*লিংক|লোনs*পরিশোধ/i.test(txt)
+      ) {
+        el.hidden = false;
+        el.style.setProperty("display", "inline-block", "important");
+        el.style.setProperty("visibility", "visible", "important");
+        el.style.setProperty("opacity", "1", "important");
+        if (el.parentElement && getComputedStyle(el.parentElement).display === "none") {
+          el.parentElement.style.setProperty("display", "block", "important");
         }
-      });
-    }, 250);
+      }
+    });
+  }
+
+  if (!isSharedMemberUrl) {
+    try { sessionStorage.removeItem("royhati_passbook_locked_mode"); } catch (e) {}
+    setInterval(revealAdminControls, 250);
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", revealAdminControls);
+    } else {
+      revealAdminControls();
+    }
   }
 })();
 </script>
