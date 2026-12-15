@@ -4314,48 +4314,33 @@
 </script>
 
 
-<script id="royhatiCleanLoginAndMemberPassbookV41">
+
+<script id="royhatiRestoreAdminControlsV43">
 (function () {
-  if (window.__royhatiCleanLoginAndMemberPassbookV41) return;
-  window.__royhatiCleanLoginAndMemberPassbookV41 = true;
+  if (window.__royhatiRestoreAdminControlsV43) return;
+  window.__royhatiRestoreAdminControlsV43 = true;
 
   var q = window.location.search || "";
   var hsh = window.location.hash || "";
-  var pth = window.location.pathname || "";
+  var isSharedMemberUrl = /[?&](member|roll|id|code|pb|passbook_id)=/i.test(q + hsh);
 
-  // Only treat as direct shared member passbook when explicit member/roll/code/pb param or passbook.html is used
-  var isDirectMemberPassbook =
-    /passbook\.html/i.test(pth) ||
-    /[?&](member|roll|pb|passbook_id|code)=/i.test(q + hsh);
-
-  if (isDirectMemberPassbook) {
-    try { sessionStorage.setItem("royhati_passbook_locked_mode", "1"); } catch (e) {}
+  if (!isSharedMemberUrl) {
+    // Admin opened passbook directly from dashboard: clear any leftover member-lock flag so all admin controls remain 100% visible
+    try { sessionStorage.removeItem("royhati_passbook_locked_mode"); } catch (e) {}
+  } else {
+    // Member opened shared passbook link: keep view-only without login
     window.mountGate = function () {};
     window.showSecurityLoginModal = function () {};
-
     setInterval(function () {
-      document.querySelectorAll("a,button").forEach(function (el) {
+      document.querySelectorAll("a,button,.admin-btn").forEach(function (el) {
         var href = (el.getAttribute && el.getAttribute("href")) || "";
         var txt = (el.textContent || "").trim();
-        if (/index.html|ড্যাশবোর্ড|dashboard|অ্যাডমিন|admin/i.test(href + " " + txt)) {
+        var cls = (el.className || "") + "";
+        if (/admin-btn/i.test(cls) || /index\.html|ড্যাশবোর্ড|dashboard|সাসপেন্ড|ডিলিট|উইথড্র|রি-ইনভেস্ট|শেয়ার\s*লিংক/i.test(href + " " + txt)) {
           el.style.setProperty("display", "none", "important");
         }
       });
-      document.querySelectorAll("input,textarea,select").forEach(function (inp) {
-        inp.readOnly = true;
-        inp.disabled = true;
-      });
-    }, 300);
-  } else {
-    // Normal app/login page: ensure login screen is visible if not logged in
-    try { sessionStorage.removeItem("royhati_passbook_locked_mode"); } catch (e) {}
-    setTimeout(function () {
-      var bodyTxt = (document.body && document.body.innerText) || "";
-      var hasAnyGate = /লগইন|রেজিস্ট্রেশন|ড্যাশবোর্ড/i.test(bodyTxt);
-      if (!hasAnyGate && typeof window.mountGate === "function") {
-        try { window.mountGate("login"); } catch (e) {}
-      }
-    }, 200);
+    }, 250);
   }
 })();
 </script>

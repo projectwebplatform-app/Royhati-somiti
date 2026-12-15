@@ -2,31 +2,7 @@
 <html lang="bn">
 <head>
 
-<script id="royhatiDirectPassbookHeadV40">
-(function () {
-  var pathAndQuery = (window.location.pathname || "") + (window.location.search || "");
-  var isPassbook = /passbook\.html|[?&](member|roll|id|code|passbook)=/i.test(pathAndQuery);
-  if (!isPassbook) return;
-
-  window.__ROYHATI_DIRECT_PASSBOOK_VIEW__ = true;
-  window.mountGate = function () {};
-  window.showSecurityLoginModal = function () {};
-  window.lockPassbookOnly = function () {};
-
-  // Hide any injected login/security overlay immediately while keeping passbook content fully visible
-  var style = document.createElement("style");
-  style.id = "royhatiPassbookNoGateStyleV40";
-  style.textContent = [
-    "#royhatiLoginGateV20, [id*='securityGate'], [id*='loginGate'], [id*='gateModal'], .security-gate-overlay {",
-    "  display: none !important;",
-    "  visibility: hidden !important;",
-    "  pointer-events: none !important;",
-    "}"
-  ].join("\n");
-  (document.head || document.documentElement).appendChild(style);
-})();
-</script>
-    <meta charset="UTF-8">
+<meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - ডিজিটাল সদস্য পাসবুক</title>
     <style>
@@ -1299,6 +1275,36 @@
     document.addEventListener("DOMContentLoaded", populatePassbookSelects);
   } else {
     populatePassbookSelects();
+  }
+})();
+</script>
+
+<script id="royhatiRestoreAdminControlsV43">
+(function () {
+  if (window.__royhatiRestoreAdminControlsV43) return;
+  window.__royhatiRestoreAdminControlsV43 = true;
+
+  var q = window.location.search || "";
+  var hsh = window.location.hash || "";
+  var isSharedMemberUrl = /[?&](member|roll|id|code|pb|passbook_id)=/i.test(q + hsh);
+
+  if (!isSharedMemberUrl) {
+    // Admin opened passbook directly from dashboard: clear any leftover member-lock flag so all admin controls remain 100% visible
+    try { sessionStorage.removeItem("royhati_passbook_locked_mode"); } catch (e) {}
+  } else {
+    // Member opened shared passbook link: keep view-only without login
+    window.mountGate = function () {};
+    window.showSecurityLoginModal = function () {};
+    setInterval(function () {
+      document.querySelectorAll("a,button,.admin-btn").forEach(function (el) {
+        var href = (el.getAttribute && el.getAttribute("href")) || "";
+        var txt = (el.textContent || "").trim();
+        var cls = (el.className || "") + "";
+        if (/admin-btn/i.test(cls) || /index\.html|ড্যাশবোর্ড|dashboard|সাসপেন্ড|ডিলিট|উইথড্র|রি-ইনভেস্ট|শেয়ার\s*লিংক/i.test(href + " " + txt)) {
+          el.style.setProperty("display", "none", "important");
+        }
+      });
+    }, 250);
   }
 })();
 </script>
