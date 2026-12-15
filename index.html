@@ -4179,6 +4179,132 @@
   }, 250);
 })();
 </script>
+
+<script id="royhatiLogoutRoleFixV37">
+(function () {
+  if (window.__royhatiLogoutRoleFixV37) return;
+  window.__royhatiLogoutRoleFixV37 = true;
+
+  const MAIN_MOB = "01774609182";
+
+  function currentRole() {
+    try {
+      const sr = sessionStorage.getItem("royhati_active_role_v36");
+      if (sr === "main_admin" || sr === "sub_admin") return sr;
+    } catch (_) {}
+
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (/session|logged|auth|user/i.test(k)) {
+          const raw = localStorage.getItem(k) || "";
+          if (!raw) continue;
+          if (raw.includes(MAIN_MOB) || /main_admin|ABDUR SOBUR|আবদুর সবুর/i.test(raw)) {
+            return "main_admin";
+          }
+          try {
+            const obj = JSON.parse(raw);
+            if (obj && typeof obj === "object") {
+              const mob = String(obj.mobile || obj.phone || obj.mob || "").trim();
+              const role = String(obj.role || "").trim();
+              if (mob === MAIN_MOB || role === "main_admin") return "main_admin";
+              if (mob || role === "sub_admin") return "sub_admin";
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function ensureSubAdminLogoutButton() {
+    if (document.getElementById("royhatiSubAdminLogoutV37")) return;
+    const btn = document.createElement("button");
+    btn.id = "royhatiSubAdminLogoutV37";
+    btn.type = "button";
+    btn.textContent = "লগআউট";
+    btn.style.cssText =
+      "position:fixed;bottom:8px;right:8px;z-index:99999;background:#dc2626;color:#fff;border:1px solid #fca5a5;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;display:none;";
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      try { sessionStorage.clear(); } catch (_) {}
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i) || "";
+          if (/active_session|logged_in|current_user|auth_user/i.test(k)) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch (_) {}
+      if (typeof window.doLogout === "function") {
+        try { window.doLogout(); } catch (_) {}
+      }
+      location.reload();
+    }, true);
+    document.body.appendChild(btn);
+  }
+
+  function syncRoleButtons() {
+    if (!document.body) return;
+    ensureSubAdminLogoutButton();
+
+    const role = currentRole();
+    const isMain = role === "main_admin";
+    const isSub = role === "sub_admin";
+
+    const redQuickBtns = Array.from(document.querySelectorAll("button")).filter((b) => {
+      const id = b.id || "";
+      const txt = (b.textContent || "").trim();
+      return (
+        id === "royhatiLogoutQuickV28" ||
+        id === "royhatiLogoutQuickV29" ||
+        id === "royhatiLogoutQuickV30" ||
+        id === "royhatiSubAdminLogoutV37" ||
+        (txt === "লগআউট" && b.id !== "royhatiSubAdminLogoutV37")
+      );
+    });
+
+    const admBtns = Array.from(document.querySelectorAll("button")).filter((b) => {
+      const id = b.id || "";
+      const txt = (b.textContent || "").trim();
+      return /^royhatiAdmBtn/i.test(id) || /অ্যাডমিনs*/s*লগআউট/.test(txt);
+    });
+
+    const subBtn = document.getElementById("royhatiSubAdminLogoutV37");
+
+    if (isMain) {
+      redQuickBtns.forEach((b) => {
+        b.style.setProperty("display", "none", "important");
+      });
+      admBtns.forEach((b) => {
+        b.style.setProperty("display", "inline-block", "important");
+      });
+    } else if (isSub) {
+      redQuickBtns.forEach((b) => {
+        if (b.id === "royhatiSubAdminLogoutV37") {
+          b.style.setProperty("display", "inline-block", "important");
+        } else {
+          b.style.setProperty("display", "none", "important");
+        }
+      });
+      admBtns.forEach((b) => {
+        b.style.setProperty("display", "none", "important");
+      });
+      if (subBtn) subBtn.style.setProperty("display", "inline-block", "important");
+    } else {
+      if (subBtn) subBtn.style.setProperty("display", "none", "important");
+    }
+  }
+
+  setInterval(syncRoleButtons, 200);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncRoleButtons);
+  } else {
+    syncRoleButtons();
+  }
+})();
+</script>
 </body>
 </html>
 
