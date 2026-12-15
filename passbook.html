@@ -1156,11 +1156,7 @@
       });
 
       // Make inputs/textareas/selects read-only/disabled in view-only mode
-      document.querySelectorAll("input,textarea,select").forEach((inp) => {
-        inp.readOnly = true;
-        inp.disabled = true;
-      });
-    }
+      }
 
     document.addEventListener("click", function (e) {
       const target = e.target && e.target.closest ? e.target.closest("a,button") : null;
@@ -1180,6 +1176,129 @@
     } else {
       lockViewOnlyAndBlockDashboard();
     }
+  }
+})();
+</script>
+
+<script id="royhatiPassbookDropdownFixV42">
+(function () {
+  if (window.__royhatiPassbookDropdownFixV42) return;
+  window.__royhatiPassbookDropdownFixV42 = true;
+
+  function collectMembersFromStorage() {
+    const found = [];
+    const seen = new Set();
+
+    function pushCandidate(item) {
+      if (!item || typeof item !== "object") return;
+      const name = String(
+        item.name || item.memberName || item.fullName || item.sodossoName || item.নাম || ""
+      ).trim();
+      const roll = String(
+        item.roll || item.rollNo || item.memberId || item.id || item.code || item.রোল || ""
+      ).trim();
+      const mob = String(item.mobile || item.phone || item.mob || "").trim();
+      if (!name && !roll) return;
+      const key = (roll + "|" + name + "|" + mob).toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      found.push({
+        id: item.id || roll || name,
+        roll: roll,
+        name: name || roll,
+        mobile: mob,
+        raw: item
+      });
+    }
+
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (/member|sodosso|samity|somiti|royhati|oikko|user/i.test(k) && !/log|inv/i.test(k)) {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              parsed.forEach(pushCandidate);
+            } else if (parsed && typeof parsed === "object") {
+              if (Array.isArray(parsed.members)) parsed.members.forEach(pushCandidate);
+              else if (Array.isArray(parsed.data)) parsed.data.forEach(pushCandidate);
+              else pushCandidate(parsed);
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+
+    if (Array.isArray(window.members)) window.members.forEach(pushCandidate);
+    if (Array.isArray(window.allMembers)) window.allMembers.forEach(pushCandidate);
+    return found;
+  }
+
+  function populatePassbookSelects() {
+    const selects = Array.from(document.querySelectorAll("select"));
+    if (selects.length === 0) return;
+
+    const members = collectMembersFromStorage();
+
+    selects.forEach((sel) => {
+      sel.disabled = false;
+      sel.style.pointerEvents = "auto";
+      sel.style.opacity = "1";
+
+      const realOptions = Array.from(sel.options).filter((o) => String(o.value || "").trim() !== "");
+      if (realOptions.length === 0 && members.length > 0) {
+        const firstOpt = sel.options[0];
+        sel.innerHTML = "";
+        if (firstOpt) {
+          sel.appendChild(firstOpt);
+        } else {
+          const ph = document.createElement("option");
+          ph.value = "";
+          ph.textContent = "-- সকল সদস্যের তালিকা থেকে একজন সদস্য সিলেক্ট করুন --";
+          sel.appendChild(ph);
+        }
+
+        members.forEach((m, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(m.id || m.roll || idx);
+          opt.textContent = (m.roll ? m.roll + " - " : "") + m.name + (m.mobile ? " (" + m.mobile + ")" : "");
+          sel.appendChild(opt);
+        });
+      }
+
+      if (!sel.__royhatiBoundV42) {
+        sel.__royhatiBoundV42 = true;
+        sel.addEventListener("change", function () {
+          const val = sel.value;
+          if (!val) return;
+          const chosen = members.find((m) => String(m.id) === String(val) || String(m.roll) === String(val));
+          if (chosen) {
+            try {
+              localStorage.setItem("selectedPassbookMember", JSON.stringify(chosen.raw || chosen));
+              localStorage.setItem("currentPassbookMemberId", String(chosen.id));
+            } catch (_) {}
+          }
+          if (typeof window.loadSelectedMemberPassbook === "function") {
+            try { window.loadSelectedMemberPassbook(val); } catch (_) {}
+          }
+          if (typeof window.loadMemberPassbook === "function") {
+            try { window.loadMemberPassbook(val); } catch (_) {}
+          }
+          if (typeof window.renderPassbook === "function") {
+            try { window.renderPassbook(val); } catch (_) {}
+          }
+        });
+      }
+    });
+  }
+
+  setInterval(populatePassbookSelects, 400);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", populatePassbookSelects);
+  } else {
+    populatePassbookSelects();
   }
 })();
 </script>
