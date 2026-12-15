@@ -3966,35 +3966,66 @@
 })();
 </script>
 
-<script id="royhatiDashboardSessionBackGuardV35">
+
+<script id="royhatiStrictRoleAndSessionV36">
 (function () {
-  if (window.__royhatiDashboardSessionBackGuardV35) return;
-  window.__royhatiDashboardSessionBackGuardV35 = true;
+  if (window.__royhatiStrictRoleAndSessionV36) return;
+  window.__royhatiStrictRoleAndSessionV36 = true;
 
-  const SESSION_ACTIVE_KEY = "royhati_samiti_session_unlocked_v35";
+  const MAIN_MOB = "01774609182";
+  const TAB_UNLOCK_KEY = "royhati_tab_unlocked_v36";
+  const ACTIVE_ROLE_KEY = "royhati_active_role_v36";
 
-  function isLoggedIn() {
+  function detectCurrentRole() {
     try {
-      if (sessionStorage.getItem(SESSION_ACTIVE_KEY) === "1") return true;
+      const savedRole = sessionStorage.getItem(ACTIVE_ROLE_KEY);
+      if (savedRole === "main_admin" || savedRole === "sub_admin") return savedRole;
+    } catch (_) {}
+
+    try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i) || "";
-        if (/session|auth|logged|user/i.test(k)) {
-          const val = localStorage.getItem(k) || "";
-          if (val && val !== "null" && val !== "false" && val !== "{}" && val !== "[]") {
-            return true;
+        if (/active_session|logged|auth|user/i.test(k)) {
+          const raw = localStorage.getItem(k) || "";
+          if (!raw) continue;
+          if (raw.includes(MAIN_MOB) || /main_admin|ABDUR SOBUR|আবদুর সবুর/i.test(raw)) {
+            return "main_admin";
           }
+          try {
+            const obj = JSON.parse(raw);
+            if (obj && typeof obj === "object") {
+              const mob = String(obj.mobile || obj.phone || obj.mob || "").trim();
+              const role = String(obj.role || "").trim();
+              if (mob === MAIN_MOB || role === "main_admin") return "main_admin";
+              if (mob || role === "sub_admin") return "sub_admin";
+            }
+          } catch (_) {}
         }
       }
     } catch (_) {}
-    return false;
+    return "";
   }
 
-  function markLoggedIn() {
-    try { sessionStorage.setItem(SESSION_ACTIVE_KEY, "1"); } catch (_) {}
+  function isTabUnlocked() {
+    try {
+      return sessionStorage.getItem(TAB_UNLOCK_KEY) === "1";
+    } catch (_) {
+      return false;
+    }
   }
 
-  function clearLoggedInSession() {
-    try { sessionStorage.removeItem(SESSION_ACTIVE_KEY); } catch (_) {}
+  function unlockTabSession(roleGuess) {
+    try {
+      sessionStorage.setItem(TAB_UNLOCK_KEY, "1");
+      if (roleGuess) sessionStorage.setItem(ACTIVE_ROLE_KEY, roleGuess);
+    } catch (_) {}
+  }
+
+  function lockAndClearSession() {
+    try {
+      sessionStorage.removeItem(TAB_UNLOCK_KEY);
+      sessionStorage.removeItem(ACTIVE_ROLE_KEY);
+    } catch (_) {}
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i) || "";
@@ -4003,6 +4034,17 @@
         }
       }
     } catch (_) {}
+  }
+
+  // On fresh open / re-entry after leaving dashboard, require password again unless this is a normal in-tab reload
+  let navType = "navigate";
+  try {
+    const navEntries = performance.getEntriesByType && performance.getEntriesByType("navigation");
+    if (navEntries && navEntries.length > 0) navType = navEntries[0].type;
+  } catch (_) {}
+
+  if (navType !== "reload" && !isTabUnlocked()) {
+    lockAndClearSession();
   }
 
   function isLoginScreenVisible() {
@@ -4014,12 +4056,12 @@
   }
 
   function returnToDashboardInside() {
-    const dashCandidates = Array.from(document.querySelectorAll("button,a,[role='button']")).filter((el) => {
+    const dashBtn = Array.from(document.querySelectorAll("button,a,[role='button']")).find((el) => {
       const t = (el.textContent || "").trim();
       return /ড্যাশবোর্ড|হোম|মূলs*পাতা|dashboard/i.test(t) && !/লগআউট/.test(t);
     });
-    if (dashCandidates.length > 0) {
-      dashCandidates[0].click();
+    if (dashBtn) {
+      dashBtn.click();
       return true;
     }
     if (typeof window.showDashboard === "function") {
@@ -4028,31 +4070,63 @@
     return false;
   }
 
-  // Track login form submissions & logout clicks
+  // Track login input mobile so we know exact role on submit
+  let typedLoginMob = "";
+  document.addEventListener("input", function (e) {
+    const el = e.target;
+    if (!el || el.tagName !== "INPUT" || el.type === "password") return;
+    const val = String(el.value || "").trim();
+    if (/^01d{0,9}$/.test(val)) {
+      typedLoginMob = val;
+    }
+  }, true);
+
   document.addEventListener("click", function (e) {
     const btn = e.target && e.target.closest ? e.target.closest("button,a,[role='button']") : null;
     if (!btn) return;
     const t = (btn.textContent || "").trim();
-    if (/লগআউট|logout/i.test(t)) {
-      clearLoggedInSession();
+
+    // Sub-admin protection: block opening admin panel or approve/delete/suspend actions
+    const role = detectCurrentRole();
+    if (role === "sub_admin") {
+      if (/অ্যাডমিনs*/s*লগআউট|অ্যাডমিনs*প্যানেল|সুপারs*অ্যাডমিন/.test(t) || btn.id === "royhatiAdmBtnV30") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        alert("সাব-অ্যাডমিন অ্যাকাউন্ট থেকে অ্যাডমিন কন্ট্রোল প্যানেল ব্যবহার করা যাবে না।");
+        return false;
+      }
+      if (/অনুমোদন|Approve|সাসপেন্ড|Suspend|মুছুন|ডিলিট|Delete|ইনভাইটেশনs*কোডs*তৈরি/i.test(t)) {
+        const insideAdminModal = btn.closest && btn.closest("[id*='Adm'],[id*='adm'],[class*='admin']");
+        if (insideAdminModal) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          alert("সাব-অ্যাডমিনের অনুমোদন, ডিলিট বা সাসপেন্ড করার অনুমতি নেই।");
+          return false;
+        }
+      }
+    }
+
+    if (/লগআউট/.test(t) && !/অ্যাডমিনs*/s*লগআউট/.test(t)) {
+      lockAndClearSession();
     } else if (/লগইনs*করুন/.test(t)) {
+      const guessedRole = typedLoginMob === MAIN_MOB ? "main_admin" : "sub_admin";
       setTimeout(() => {
         if (!isLoginScreenVisible()) {
-          markLoggedIn();
+          unlockTabSession(guessedRole);
         }
       }, 250);
     }
   }, true);
 
-  // Push a clean state so pressing Back from a module stays inside dashboard while logged in
+  // Keep user inside dashboard on module Back press while unlocked in this tab
   try {
-    history.pushState({ royhatiInside: true, ts: Date.now() }, "", location.href);
+    history.pushState({ royhatiInsideV36: true }, "", location.href);
   } catch (_) {}
 
   window.addEventListener("popstate", function () {
-    if (isLoggedIn()) {
+    if (isTabUnlocked()) {
       try {
-        history.pushState({ royhatiInside: true, ts: Date.now() }, "", location.href);
+        history.pushState({ royhatiInsideV36: true }, "", location.href);
       } catch (_) {}
       setTimeout(() => {
         if (isLoginScreenVisible()) {
@@ -4060,22 +4134,49 @@
         }
       }, 40);
     } else {
-      // Not logged in: require password on login screen
-      clearLoggedInSession();
+      lockAndClearSession();
     }
   });
 
-  // Periodic safety check: if logged in and bounced to login screen without logout, return to dashboard
+  // Enforce single bottom button per role + remove super-admin controls from sub-admin
   setInterval(function () {
-    if (!isLoginScreenVisible()) {
-      const txt = (document.body && document.body.innerText) || "";
-      if (/ড্যাশবোর্ড|মডিউল|সদস্য|সঞ্চয়|সঞ্চয়/.test(txt) && !/লগইনs*ওs*রেজিস্ট্রেশনs*সিস্টেম/.test(txt)) {
-        markLoggedIn();
+    const loginVisible = isLoginScreenVisible();
+    if (!loginVisible) {
+      const roleNow = detectCurrentRole();
+      if (isTabUnlocked() && roleNow) {
+        try { sessionStorage.setItem(ACTIVE_ROLE_KEY, roleNow); } catch (_) {}
       }
-    } else if (isLoggedIn()) {
+
+      const allBtns = Array.from(document.querySelectorAll("button"));
+      const admLogoutBtns = allBtns.filter((b) =>
+        b.id === "royhatiAdmBtnV30" || /অ্যাডমিনs*/s*লগআউট/.test((b.textContent || "").trim())
+      );
+      const plainLogoutBtns = allBtns.filter((b) =>
+        b.id === "royhatiLogoutQuickV30" || /^লগআউট$/.test((b.textContent || "").trim())
+      );
+
+      if (roleNow === "main_admin") {
+        // Main admin: ONLY show "অ্যাডমিন / লগআউট", hide standalone red "লগআউট"
+        admLogoutBtns.forEach((b) => { b.style.display = "inline-block"; });
+        plainLogoutBtns.forEach((b) => { b.style.display = "none"; });
+      } else if (roleNow === "sub_admin") {
+        // Sub-admin: ONLY show standalone "লগআউট", completely hide "অ্যাডমিন / লগআউট" and any admin panel modals
+        admLogoutBtns.forEach((b) => {
+          b.style.display = "none";
+          b.disabled = true;
+        });
+        plainLogoutBtns.forEach((b) => { b.style.display = "inline-block"; });
+
+        document.querySelectorAll("[id*='royhatiAdm'],[id*='admModal'],[id*='superAdmin']").forEach((el) => {
+          if (el.id !== "royhatiLogoutQuickV30") {
+            el.style.display = "none";
+          }
+        });
+      }
+    } else if (isTabUnlocked()) {
       returnToDashboardInside();
     }
-  }, 350);
+  }, 250);
 })();
 </script>
 </body>
