@@ -4180,14 +4180,15 @@
 })();
 </script>
 
-<script id="royhatiLogoutRoleFixV37">
+
+<script id="royhatiLogoutExactV38">
 (function () {
-  if (window.__royhatiLogoutRoleFixV37) return;
-  window.__royhatiLogoutRoleFixV37 = true;
+  if (window.__royhatiLogoutExactV38) return;
+  window.__royhatiLogoutExactV38 = true;
 
   const MAIN_MOB = "01774609182";
 
-  function currentRole() {
+  function readActiveRole() {
     try {
       const sr = sessionStorage.getItem("royhati_active_role_v36");
       if (sr === "main_admin" || sr === "sub_admin") return sr;
@@ -4217,91 +4218,96 @@
     return "";
   }
 
-  function ensureSubAdminLogoutButton() {
-    if (document.getElementById("royhatiSubAdminLogoutV37")) return;
-    const btn = document.createElement("button");
-    btn.id = "royhatiSubAdminLogoutV37";
-    btn.type = "button";
-    btn.textContent = "লগআউট";
-    btn.style.cssText =
-      "position:fixed;bottom:8px;right:8px;z-index:99999;background:#dc2626;color:#fff;border:1px solid #fca5a5;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;display:none;";
-    btn.addEventListener("click", function (e) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      try { sessionStorage.clear(); } catch (_) {}
-      try {
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const k = localStorage.key(i) || "";
-          if (/active_session|logged_in|current_user|auth_user/i.test(k)) {
-            localStorage.removeItem(k);
+  function buildDedicatedButtons() {
+    if (!document.getElementById("royhatiSubLogoutOnlyV38")) {
+      const subBtn = document.createElement("button");
+      subBtn.id = "royhatiSubLogoutOnlyV38";
+      subBtn.type = "button";
+      subBtn.textContent = "লগআউট";
+      subBtn.style.cssText =
+        "position:fixed;bottom:8px;right:8px;z-index:2147483647;background:#dc2626;color:#fff;border:1px solid #fca5a5;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;display:none;";
+      subBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        try { sessionStorage.clear(); } catch (_) {}
+        try {
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i) || "";
+            if (/active_session|logged_in|current_user|auth_user/i.test(k)) {
+              localStorage.removeItem(k);
+            }
           }
+        } catch (_) {}
+        if (typeof window.doLogout === "function") {
+          try { window.doLogout(); } catch (_) {}
         }
-      } catch (_) {}
-      if (typeof window.doLogout === "function") {
-        try { window.doLogout(); } catch (_) {}
-      }
-      location.reload();
-    }, true);
-    document.body.appendChild(btn);
+        location.reload();
+      }, true);
+      document.body.appendChild(subBtn);
+    }
   }
 
-  function syncRoleButtons() {
+  function applyButtonVisibility() {
     if (!document.body) return;
-    ensureSubAdminLogoutButton();
+    buildDedicatedButtons();
 
-    const role = currentRole();
-    const isMain = role === "main_admin";
-    const isSub = role === "sub_admin";
+    const role = readActiveRole();
+    const subBtn = document.getElementById("royhatiSubLogoutOnlyV38");
 
-    const redQuickBtns = Array.from(document.querySelectorAll("button")).filter((b) => {
+    const allButtons = Array.from(document.querySelectorAll("button"));
+    const legacyRedLogoutButtons = allButtons.filter((b) => {
       const id = b.id || "";
       const txt = (b.textContent || "").trim();
+      const bg = (b.style && b.style.background) || "";
       return (
         id === "royhatiLogoutQuickV28" ||
         id === "royhatiLogoutQuickV29" ||
         id === "royhatiLogoutQuickV30" ||
         id === "royhatiSubAdminLogoutV37" ||
-        (txt === "লগআউট" && b.id !== "royhatiSubAdminLogoutV37")
+        (txt === "লগআউট" && id !== "royhatiSubLogoutOnlyV38" && (/dc2626|991b1b|red/i.test(bg) || /fixed/i.test(b.style.cssText || "")))
       );
     });
 
-    const admBtns = Array.from(document.querySelectorAll("button")).filter((b) => {
+    const mainAdminButtons = allButtons.filter((b) => {
       const id = b.id || "";
       const txt = (b.textContent || "").trim();
       return /^royhatiAdmBtn/i.test(id) || /অ্যাডমিনs*/s*লগআউট/.test(txt);
     });
 
-    const subBtn = document.getElementById("royhatiSubAdminLogoutV37");
+    const dashboardVisible = /ড্যাশবোর্ডs*মডিউলসমূহ/.test(document.body.innerText || "");
 
-    if (isMain) {
-      redQuickBtns.forEach((b) => {
+    if (!dashboardVisible) {
+      if (subBtn) subBtn.style.setProperty("display", "none", "important");
+      legacyRedLogoutButtons.forEach((b) => b.style.setProperty("display", "none", "important"));
+      return;
+    }
+
+    if (role === "sub_admin") {
+      // Sub-admin: ONLY red "লগআউট" button visible; hide all admin panel buttons/modals
+      legacyRedLogoutButtons.forEach((b) => b.style.setProperty("display", "none", "important"));
+      mainAdminButtons.forEach((b) => {
         b.style.setProperty("display", "none", "important");
+        b.disabled = true;
       });
-      admBtns.forEach((b) => {
-        b.style.setProperty("display", "inline-block", "important");
-      });
-    } else if (isSub) {
-      redQuickBtns.forEach((b) => {
-        if (b.id === "royhatiSubAdminLogoutV37") {
-          b.style.setProperty("display", "inline-block", "important");
-        } else {
-          b.style.setProperty("display", "none", "important");
+      document.querySelectorAll("[id*='royhatiAdm'],[id*='admModal'],[id*='superAdmin']").forEach((el) => {
+        if (el.id !== "royhatiSubLogoutOnlyV38") {
+          el.style.setProperty("display", "none", "important");
         }
-      });
-      admBtns.forEach((b) => {
-        b.style.setProperty("display", "none", "important");
       });
       if (subBtn) subBtn.style.setProperty("display", "inline-block", "important");
     } else {
+      // Main admin (or default dashboard view): ONLY "অ্যাডমিন / লগআউট" visible; hide red "লগআউট"
       if (subBtn) subBtn.style.setProperty("display", "none", "important");
+      legacyRedLogoutButtons.forEach((b) => b.style.setProperty("display", "none", "important"));
+      mainAdminButtons.forEach((b) => b.style.setProperty("display", "inline-block", "important"));
     }
   }
 
-  setInterval(syncRoleButtons, 200);
+  setInterval(applyButtonVisibility, 150);
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", syncRoleButtons);
+    document.addEventListener("DOMContentLoaded", applyButtonVisibility);
   } else {
-    syncRoleButtons();
+    applyButtonVisibility();
   }
 })();
 </script>
