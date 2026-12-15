@@ -1,3 +1,5 @@
+/* ROYHATI_PASSBOOK_DIRECT_VIEW_V40 */
+if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathname||"") + (location.search||""))) {
 (function(){
   const S = window.OikkoSecurity;
   if (!S) return;
@@ -226,3 +228,5 @@
   window.addEventListener("load", syncStrictAuth);
   setInterval(syncStrictAuth, 500);
 })();
+
+}
