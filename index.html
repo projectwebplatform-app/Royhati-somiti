@@ -3753,13 +3753,24 @@
 })();
 </script>
 
-<script id="royhatiMandatoryInviteGuardV33">
-(function () {
-  if (window.__royhatiMandatoryInviteGuardV33) return;
-  window.__royhatiMandatoryInviteGuardV33 = true;
 
-  function collectValidCodes() {
-    const codes = new Set();
+<script id="royhatiMandatoryInviteGuardV34">
+(function () {
+  if (window.__royhatiMandatoryInviteGuardV34) return;
+  window.__royhatiMandatoryInviteGuardV34 = true;
+
+  const USED_KEY = "royhati_used_invite_codes_v1";
+
+  function getUsedCodes() {
+    const used = new Set();
+    try {
+      const rawUsed = localStorage.getItem(USED_KEY);
+      if (rawUsed) {
+        const arr = JSON.parse(rawUsed);
+        if (Array.isArray(arr)) arr.forEach(c => c && used.add(String(c).trim().toUpperCase()));
+      }
+    } catch (_) {}
+
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i) || "";
@@ -3770,19 +3781,112 @@
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed)) {
               parsed.forEach((item) => {
-                if (typeof item === "string" && item.trim()) codes.add(item.trim().toUpperCase());
-                else if (item && typeof item === "object") {
-                  const v = item.code || item.invCode || item.token || item.key || "";
-                  if (String(v).trim()) codes.add(String(v).trim().toUpperCase());
+                if (item && typeof item === "object") {
+                  const codeVal = String(item.code || item.invCode || item.token || item.key || "").trim().toUpperCase();
+                  if (codeVal && (item.used === true || item.isUsed === true || item.status === "used")) {
+                    used.add(codeVal);
+                  }
+                }
+              });
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return used;
+  }
+
+  function markCodeAsUsed(code) {
+    const norm = String(code || "").trim().toUpperCase();
+    if (!norm) return;
+    const used = getUsedCodes();
+    used.add(norm);
+    try {
+      localStorage.setItem(USED_KEY, JSON.stringify(Array.from(used)));
+    } catch (_) {}
+
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (/inv/i.test(k)) {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              let changed = false;
+              const filtered = parsed.filter((item) => {
+                if (typeof item === "string") {
+                  if (item.trim().toUpperCase() === norm) {
+                    changed = true;
+                    return false;
+                  }
+                  return true;
+                }
+                if (item && typeof item === "object") {
+                  const cVal = String(item.code || item.invCode || item.token || item.key || "").trim().toUpperCase();
+                  if (cVal === norm) {
+                    item.used = true;
+                    item.isUsed = true;
+                    item.status = "used";
+                    changed = true;
+                    return false;
+                  }
+                }
+                return true;
+              });
+              if (changed) {
+                localStorage.setItem(k, JSON.stringify(filtered));
+              }
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+
+    if (Array.isArray(window.invs)) {
+      window.invs = window.invs.filter((item) => {
+        if (typeof item === "string") return item.trim().toUpperCase() !== norm;
+        if (item && typeof item === "object") {
+          const cVal = String(item.code || item.invCode || item.token || item.key || "").trim().toUpperCase();
+          return cVal !== norm;
+        }
+        return true;
+      });
+    }
+  }
+
+  function collectValidCodes() {
+    const codes = new Set();
+    const used = getUsedCodes();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (/inv/i.test(k) && k !== USED_KEY) {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              parsed.forEach((item) => {
+                if (typeof item === "string" && item.trim()) {
+                  const c = item.trim().toUpperCase();
+                  if (!used.has(c)) codes.add(c);
+                } else if (item && typeof item === "object") {
+                  const v = String(item.code || item.invCode || item.token || item.key || "").trim().toUpperCase();
+                  const isAlreadyUsed = item.used === true || item.isUsed === true || item.status === "used" || used.has(v);
+                  if (v && !isAlreadyUsed) codes.add(v);
                 }
               });
             } else if (parsed && typeof parsed === "object") {
               Object.keys(parsed).forEach((key) => {
-                if (key && key.trim()) codes.add(key.trim().toUpperCase());
+                const c = key.trim().toUpperCase();
+                if (c && !used.has(c)) codes.add(c);
               });
             }
           } catch (_) {
-            if (raw.trim()) codes.add(raw.trim().toUpperCase());
+            const c = raw.trim().toUpperCase();
+            if (c && !used.has(c)) codes.add(c);
           }
         }
       }
@@ -3790,9 +3894,12 @@
 
     if (Array.isArray(window.invs)) {
       window.invs.forEach((item) => {
-        if (typeof item === "string" && item.trim()) codes.add(item.trim().toUpperCase());
-        else if (item && (item.code || item.invCode)) {
-          codes.add(String(item.code || item.invCode).trim().toUpperCase());
+        if (typeof item === "string" && item.trim()) {
+          const c = item.trim().toUpperCase();
+          if (!used.has(c)) codes.add(c);
+        } else if (item && (item.code || item.invCode)) {
+          const c = String(item.code || item.invCode).trim().toUpperCase();
+          if (!used.has(c)) codes.add(c);
         }
       });
     }
@@ -3827,6 +3934,14 @@
         showNotice("ইনভাইটেশন কোড বাধ্যতামূলক! মেইন অ্যাডমিনের দেওয়া কোড ছাড়া রেজিস্ট্রেশন করা যাবে না।");
         return false;
       }
+      const usedCodes = getUsedCodes();
+      if (usedCodes.has(entered)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (invInput) invInput.focus();
+        showNotice("এই ইনভাইটেশন কোডটি ইতিমধ্যে একবার ব্যবহার করা হয়েছে। দ্বিতীয়বার ব্যবহার করা যাবে না; নতুন কোড তৈরি করুন।");
+        return false;
+      }
       const validCodes = collectValidCodes();
       if (validCodes.size > 0 && !validCodes.has(entered)) {
         e.preventDefault();
@@ -3835,6 +3950,7 @@
         showNotice("এই ইনভাইটেশন কোডটি সঠিক নয় বা মেইন অ্যাডমিন প্যানেল থেকে তৈরি করা নয়।");
         return false;
       }
+      markCodeAsUsed(entered);
     }
   }, true);
 
@@ -3843,7 +3959,7 @@
     if (invInput) {
       invInput.required = true;
       if (/ঐচ্ছিক/.test(invInput.placeholder || "")) {
-        invInput.placeholder = "মেইন অ্যাডমিনের দেওয়া কোড দিন";
+        invInput.placeholder = "মেইন অ্যাডমিনের দেওয়া নতুন কোড দিন";
       }
     }
   }, 500);
