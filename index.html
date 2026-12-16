@@ -4399,7 +4399,7 @@
         try {
           localStorage.removeItem(MOD_KEY);
           localStorage.removeItem(AUTH_PERSIST_KEY);
-          sessionStorage.removeItem("royhati_tab_unlocked_v36");
+          (window.__royhatiAllowSessionClear ? sessionStorage.removeItem('royhati_tab_unlocked_v36') : sessionStorage.setItem('royhati_tab_unlocked_v36','1'));
         } catch (_) {}
       } else {
         setTimeout(saveCurrentLocationState, 80);
@@ -4511,7 +4511,7 @@
           localStorage.removeItem(SESSION_FLAG);
           sessionStorage.removeItem(SESSION_FLAG);
           localStorage.removeItem(USER_SNAP_KEY);
-          sessionStorage.removeItem("royhati_tab_unlocked_v36");
+          (window.__royhatiAllowSessionClear ? sessionStorage.removeItem('royhati_tab_unlocked_v36') : sessionStorage.setItem('royhati_tab_unlocked_v36','1'));
           for (let i = sessionStorage.length - 1; i >= 0; i--) {
             const sk = sessionStorage.key(i) || "";
             if (sk.startsWith("snap_")) sessionStorage.removeItem(sk);
@@ -4546,62 +4546,58 @@
 </script>
 
 
-<script id="royhatiExactSingleClickAndRefreshV49">
+
+<script id="royhatiLoginRefreshFixV50">
 (function () {
-  if (window.__royhatiExactSingleClickAndRefreshV49) return;
-  window.__royhatiExactSingleClickAndRefreshV49 = true;
+  if (window.__royhatiLoginRefreshFixV50) return;
+  window.__royhatiLoginRefreshFixV50 = true;
 
-  const FLAG_KEY = "royhati_logged_in_v49";
-  const BACKUP_PREFIX = "royhati_sess_v49_";
+  const ACTIVE_KEY = "royhati_v50_session_active";
+  const SNAP_KEY = "royhati_v50_session_snap";
 
-  function backupSessionKeys() {
+  function syncAllSessionStores() {
     try {
-      localStorage.setItem(FLAG_KEY, "1");
-      sessionStorage.setItem(FLAG_KEY, "1");
+      localStorage.setItem(ACTIVE_KEY, "1");
+      sessionStorage.setItem(ACTIVE_KEY, "1");
       sessionStorage.setItem("royhati_tab_unlocked_v36", "1");
+
+      const snap = {};
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i) || "";
-        if (/session|auth|user|role|login|tab_unlocked/i.test(k) && !k.startsWith(BACKUP_PREFIX)) {
-          const v = localStorage.getItem(k);
-          if (v && v !== "null" && v !== "undefined") {
-            sessionStorage.setItem(BACKUP_PREFIX + k, v);
-            localStorage.setItem(BACKUP_PREFIX + k, v);
+        if (/active_session|samiti_users|login_logs|tab_unlocked|royhati_.*session|royhati_.*user/i.test(k)) {
+          const val = localStorage.getItem(k);
+          if (val !== null && val !== "null" && val !== "undefined") {
+            snap[k] = val;
+            sessionStorage.setItem(k, val);
           }
         }
+      }
+      if (Object.keys(snap).length > 0) {
+        localStorage.setItem(SNAP_KEY, JSON.stringify(snap));
+        sessionStorage.setItem(SNAP_KEY, JSON.stringify(snap));
       }
     } catch (_) {}
   }
 
-  function restoreSessionKeys() {
+  function restoreAllSessionStores() {
     try {
-      const ok =
-        localStorage.getItem(FLAG_KEY) === "1" ||
-        sessionStorage.getItem(FLAG_KEY) === "1";
+      const ok = localStorage.getItem(ACTIVE_KEY) === "1" || sessionStorage.getItem(ACTIVE_KEY) === "1";
       if (!ok) return false;
 
-      localStorage.setItem(FLAG_KEY, "1");
-      sessionStorage.setItem(FLAG_KEY, "1");
+      localStorage.setItem(ACTIVE_KEY, "1");
+      sessionStorage.setItem(ACTIVE_KEY, "1");
       sessionStorage.setItem("royhati_tab_unlocked_v36", "1");
 
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i) || "";
-        if (k.startsWith(BACKUP_PREFIX)) {
-          const origKey = k.slice(BACKUP_PREFIX.length);
-          const backupVal = localStorage.getItem(k);
-          if (backupVal && (!localStorage.getItem(origKey) || localStorage.getItem(origKey) === "null")) {
-            localStorage.setItem(origKey, backupVal);
+      const rawSnap = sessionStorage.getItem(SNAP_KEY) || localStorage.getItem(SNAP_KEY);
+      if (rawSnap) {
+        const snap = JSON.parse(rawSnap);
+        Object.keys(snap).forEach((k) => {
+          const cur = localStorage.getItem(k);
+          if (!cur || cur === "null" || cur === "undefined") {
+            localStorage.setItem(k, snap[k]);
           }
-        }
-      }
-      for (let i = 0; i < sessionStorage.length; i++) {
-        const sk = sessionStorage.key(i) || "";
-        if (sk.startsWith(BACKUP_PREFIX)) {
-          const origKey = sk.slice(BACKUP_PREFIX.length);
-          const backupVal = sessionStorage.getItem(sk);
-          if (backupVal && (!localStorage.getItem(origKey) || localStorage.getItem(origKey) === "null")) {
-            localStorage.setItem(origKey, backupVal);
-          }
-        }
+          sessionStorage.setItem(k, snap[k]);
+        });
       }
       return true;
     } catch (_) {
@@ -4609,34 +4605,34 @@
     }
   }
 
-  function clearSessionKeys() {
+  function clearAllSessionStores() {
+    window.__royhatiAllowSessionClear = true;
     try {
-      localStorage.removeItem(FLAG_KEY);
-      sessionStorage.removeItem(FLAG_KEY);
+      localStorage.removeItem(ACTIVE_KEY);
+      sessionStorage.removeItem(ACTIVE_KEY);
+      localStorage.removeItem(SNAP_KEY);
+      sessionStorage.removeItem(SNAP_KEY);
       sessionStorage.removeItem("royhati_tab_unlocked_v36");
-      [localStorage, sessionStorage].forEach((store) => {
-        for (let i = store.length - 1; i >= 0; i--) {
-          const k = store.key(i) || "";
-          if (k.startsWith(BACKUP_PREFIX)) store.removeItem(k);
-        }
-      });
+      sessionStorage.removeItem("royhati_active_session_v21");
+      sessionStorage.removeItem("royhati_active_session_v30");
     } catch (_) {}
+    setTimeout(function () {
+      window.__royhatiAllowSessionClear = false;
+    }, 300);
   }
 
-  function hideLoginOverlayIfRestored() {
-    if (!restoreSessionKeys()) return;
-    const nodes = Array.from(document.querySelectorAll("div,section,form"));
-    nodes.forEach((el) => {
+  function hideLoginBoxIfLoggedIn() {
+    if (!restoreAllSessionStores()) return;
+    document.querySelectorAll("div,section,form").forEach(function (el) {
       const txt = (el.innerText || "").trim();
-      const hasPass = !!el.querySelector("input[type='password']");
-      if (hasPass && /লগইনs*করুন|মোবাইলs*নম্বর/i.test(txt) && txt.length < 400) {
+      if (el.querySelector("input[type='password']") && /লগইনs*করুন|মোবাইলs*নম্বর/i.test(txt) && txt.length < 450) {
         el.style.setProperty("display", "none", "important");
       }
     });
   }
 
-  // Run early before gate checks
-  restoreSessionKeys();
+  // Restore immediately on load/refresh
+  restoreAllSessionStores();
 
   document.addEventListener(
     "click",
@@ -4646,41 +4642,41 @@
       const txt = ((btn.textContent || btn.value || "") + "").trim();
 
       if (/লগআউট|logout|logs*out/i.test(txt)) {
-        clearSessionKeys();
+        clearAllSessionStores();
         return;
       }
 
       if (/^লগইন(s*করুন)?$/i.test(txt)) {
-        backupSessionKeys();
+        syncAllSessionStores();
         setTimeout(function () {
-          backupSessionKeys();
-          hideLoginOverlayIfRestored();
-        }, 50);
+          syncAllSessionStores();
+          hideLoginBoxIfLoggedIn();
+        }, 40);
       }
     },
     true
   );
 
   window.addEventListener("beforeunload", function () {
-    if (localStorage.getItem(FLAG_KEY) === "1" || sessionStorage.getItem(FLAG_KEY) === "1") {
-      backupSessionKeys();
+    if (localStorage.getItem(ACTIVE_KEY) === "1" || sessionStorage.getItem(ACTIVE_KEY) === "1") {
+      syncAllSessionStores();
     }
   });
 
-  function onReadyV49() {
-    if (restoreSessionKeys()) {
-      hideLoginOverlayIfRestored();
-      setTimeout(hideLoginOverlayIfRestored, 100);
-      setTimeout(hideLoginOverlayIfRestored, 400);
+  function bootV50() {
+    if (restoreAllSessionStores()) {
+      hideLoginBoxIfLoggedIn();
+      setTimeout(hideLoginBoxIfLoggedIn, 120);
+      setTimeout(hideLoginBoxIfLoggedIn, 450);
     }
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", onReadyV49);
+    document.addEventListener("DOMContentLoaded", bootV50);
   } else {
-    onReadyV49();
+    bootV50();
   }
-  window.addEventListener("load", onReadyV49);
+  window.addEventListener("load", bootV50);
 })();
 </script>
 </body>
