@@ -4423,6 +4423,127 @@
   setTimeout(runV46, 300);
 })();
 </script>
+
+<script id="royhatiStayOnDashboardRefreshV47">
+(function () {
+  if (window.__royhatiStayOnDashboardRefreshV47) return;
+  window.__royhatiStayOnDashboardRefreshV47 = true;
+
+  const SESSION_FLAG = "royhati_dashboard_session_alive_v47";
+  const USER_SNAP_KEY = "royhati_saved_auth_user_v47";
+
+  function isExplicitLogoutElement(el) {
+    if (!el) return false;
+    const txt = ((el.textContent || el.value || "") + "").trim();
+    const idCls = ((el.id || "") + " " + (el.className || "")).toLowerCase();
+    return /logout|লগআউট|logs*out|signs*out/i.test(txt + " " + idCls);
+  }
+
+  function snapshotActiveSession() {
+    try {
+      localStorage.setItem(SESSION_FLAG, "1");
+      sessionStorage.setItem(SESSION_FLAG, "1");
+      sessionStorage.setItem("royhati_tab_unlocked_v36", "1");
+
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (/active_session|logged_in|current_user|auth_user|royhati_active_role/i.test(k)) {
+          const val = localStorage.getItem(k);
+          if (val && val !== "null" && val !== "undefined" && val !== "false") {
+            sessionStorage.setItem("snap_" + k, val);
+            localStorage.setItem(USER_SNAP_KEY, "1");
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  function restoreSessionAfterRefresh() {
+    try {
+      const alive =
+        localStorage.getItem(SESSION_FLAG) === "1" ||
+        sessionStorage.getItem(SESSION_FLAG) === "1" ||
+        localStorage.getItem(USER_SNAP_KEY) === "1";
+
+      if (!alive) return false;
+
+      sessionStorage.setItem("royhati_tab_unlocked_v36", "1");
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const sk = sessionStorage.key(i) || "";
+        if (sk.startsWith("snap_")) {
+          const origKey = sk.slice(5);
+          if (!localStorage.getItem(origKey)) {
+            localStorage.setItem(origKey, sessionStorage.getItem(sk));
+          }
+        }
+      }
+
+      // Hide login gate / modal overlays if refresh tried to trigger login screen while session is alive
+      const selectors = [
+        "#royhatiLoginGateV20",
+        "#securityLoginModal",
+        "#loginModal",
+        ".security-gate-overlay",
+        ".login-gate-overlay",
+        "[id*='loginGate']",
+        "[id*='securityGate']"
+      ];
+      selectors.forEach((sel) => {
+        document.querySelectorAll(sel).forEach((el) => {
+          el.style.setProperty("display", "none", "important");
+          el.style.setProperty("visibility", "hidden", "important");
+        });
+      });
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Mark session alive whenever user interacts inside dashboard/modules
+  document.addEventListener(
+    "click",
+    (e) => {
+      const target = e.target && e.target.closest ? e.target.closest("button,a,[role='button']") : null;
+      if (target && isExplicitLogoutElement(target)) {
+        try {
+          localStorage.removeItem(SESSION_FLAG);
+          sessionStorage.removeItem(SESSION_FLAG);
+          localStorage.removeItem(USER_SNAP_KEY);
+          sessionStorage.removeItem("royhati_tab_unlocked_v36");
+          for (let i = sessionStorage.length - 1; i >= 0; i--) {
+            const sk = sessionStorage.key(i) || "";
+            if (sk.startsWith("snap_")) sessionStorage.removeItem(sk);
+          }
+        } catch (_) {}
+        return;
+      }
+      snapshotActiveSession();
+    },
+    true
+  );
+
+  window.addEventListener("beforeunload", snapshotActiveSession);
+  window.addEventListener("pagehide", snapshotActiveSession);
+
+  function enforceDashboardOnRefresh() {
+    const restored = restoreSessionAfterRefresh();
+    if (restored) {
+      setTimeout(restoreSessionAfterRefresh, 120);
+      setTimeout(restoreSessionAfterRefresh, 500);
+      setTimeout(restoreSessionAfterRefresh, 1200);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", enforceDashboardOnRefresh);
+  } else {
+    enforceDashboardOnRefresh();
+  }
+  window.addEventListener("load", enforceDashboardOnRefresh);
+})();
+</script>
 </body>
 </html>
 
