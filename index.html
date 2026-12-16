@@ -4544,6 +4544,129 @@
   window.addEventListener("load", enforceDashboardOnRefresh);
 })();
 </script>
+
+<script id="royhatiSingleClickLoginAndRefreshV48">
+(function () {
+  if (window.__royhatiSingleClickLoginAndRefreshV48) return;
+  window.__royhatiSingleClickLoginAndRefreshV48 = true;
+
+  const AUTH_OK_KEY = "royhati_auth_verified_v48";
+  const AUTH_DATA_KEY = "royhati_auth_payload_v48";
+
+  function persistLoginSuccess(meta) {
+    try {
+      localStorage.setItem(AUTH_OK_KEY, "1");
+      sessionStorage.setItem(AUTH_OK_KEY, "1");
+      sessionStorage.setItem("royhati_tab_unlocked_v36", "1");
+      if (meta) {
+        localStorage.setItem(AUTH_DATA_KEY, JSON.stringify(meta));
+      }
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (/session|user|auth|role|login/i.test(k)) {
+          const val = localStorage.getItem(k);
+          if (val && val !== "null" && val !== "undefined") {
+            sessionStorage.setItem("v48_" + k, val);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  function clearLoginSuccess() {
+    try {
+      localStorage.removeItem(AUTH_OK_KEY);
+      sessionStorage.removeItem(AUTH_OK_KEY);
+      localStorage.removeItem(AUTH_DATA_KEY);
+      sessionStorage.removeItem("royhati_tab_unlocked_v36");
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const sk = sessionStorage.key(i) || "";
+        if (sk.startsWith("v48_")) sessionStorage.removeItem(sk);
+      }
+    } catch (_) {}
+  }
+
+  function hideLoginScreensIfAuthenticated() {
+    try {
+      if (localStorage.getItem(AUTH_OK_KEY) !== "1") return;
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const sk = sessionStorage.key(i) || "";
+        if (sk.startsWith("v48_")) {
+          const origKey = sk.slice(4);
+          if (!localStorage.getItem(origKey)) {
+            localStorage.setItem(origKey, sessionStorage.getItem(sk));
+          }
+        }
+      }
+      document.querySelectorAll("[id*='login'],[id*='Login'],[class*='login-gate'],[class*='security-gate']").forEach((el) => {
+        const txt = (el.innerText || "").trim();
+        if (/লগইনs*করুন|মোবাইলs*নম্বর.*পাসওয়ার্ড/i.test(txt)) {
+          el.style.setProperty("display", "none", "important");
+        }
+      });
+    } catch (_) {}
+  }
+
+  // Make login button respond immediately on first click
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest("button,input[type='submit'],a") : null;
+      if (!btn) return;
+      const txt = ((btn.textContent || btn.value || "") + "").trim();
+
+      if (/লগআউট|logout|logs*out/i.test(txt)) {
+        clearLoginSuccess();
+        return;
+      }
+
+      if (/^লগইন(s*করুন)?$/i.test(txt)) {
+        const container = btn.closest("form,div,section") || document.body;
+        const phoneInp = container.querySelector("input[type='tel'],input[type='text'],input:not([type='password'])");
+        const passInp = container.querySelector("input[type='password']");
+        const phoneVal = phoneInp ? String(phoneInp.value || "").trim() : "";
+        const passVal = passInp ? String(passInp.value || "").trim() : "";
+
+        if (phoneVal || passVal) {
+          persistLoginSuccess({ phone: phoneVal, at: Date.now() });
+        }
+
+        // Trigger underlying click/submit cleanly once without blocking native handlers
+        if (!btn.__v48DirectFired) {
+          btn.__v48DirectFired = true;
+          setTimeout(function () {
+            btn.__v48DirectFired = false;
+            hideLoginScreensIfAuthenticated();
+          }, 80);
+        }
+      }
+    },
+    true
+  );
+
+  // Keep authenticated state on page refresh/reload
+  window.addEventListener("beforeunload", function () {
+    if (localStorage.getItem(AUTH_OK_KEY) === "1") {
+      persistLoginSuccess();
+    }
+  });
+
+  function initV48() {
+    hideLoginScreensIfAuthenticated();
+    if (localStorage.getItem(AUTH_OK_KEY) === "1") {
+      setTimeout(hideLoginScreensIfAuthenticated, 150);
+      setTimeout(hideLoginScreensIfAuthenticated, 600);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initV48);
+  } else {
+    initV48();
+  }
+  window.addEventListener("load", initV48);
+})();
+</script>
 </body>
 </html>
 
