@@ -4545,69 +4545,99 @@
 })();
 </script>
 
-<script id="royhatiSingleClickLoginAndRefreshV48">
+
+<script id="royhatiExactSingleClickAndRefreshV49">
 (function () {
-  if (window.__royhatiSingleClickLoginAndRefreshV48) return;
-  window.__royhatiSingleClickLoginAndRefreshV48 = true;
+  if (window.__royhatiExactSingleClickAndRefreshV49) return;
+  window.__royhatiExactSingleClickAndRefreshV49 = true;
 
-  const AUTH_OK_KEY = "royhati_auth_verified_v48";
-  const AUTH_DATA_KEY = "royhati_auth_payload_v48";
+  const FLAG_KEY = "royhati_logged_in_v49";
+  const BACKUP_PREFIX = "royhati_sess_v49_";
 
-  function persistLoginSuccess(meta) {
+  function backupSessionKeys() {
     try {
-      localStorage.setItem(AUTH_OK_KEY, "1");
-      sessionStorage.setItem(AUTH_OK_KEY, "1");
+      localStorage.setItem(FLAG_KEY, "1");
+      sessionStorage.setItem(FLAG_KEY, "1");
       sessionStorage.setItem("royhati_tab_unlocked_v36", "1");
-      if (meta) {
-        localStorage.setItem(AUTH_DATA_KEY, JSON.stringify(meta));
-      }
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i) || "";
-        if (/session|user|auth|role|login/i.test(k)) {
-          const val = localStorage.getItem(k);
-          if (val && val !== "null" && val !== "undefined") {
-            sessionStorage.setItem("v48_" + k, val);
+        if (/session|auth|user|role|login|tab_unlocked/i.test(k) && !k.startsWith(BACKUP_PREFIX)) {
+          const v = localStorage.getItem(k);
+          if (v && v !== "null" && v !== "undefined") {
+            sessionStorage.setItem(BACKUP_PREFIX + k, v);
+            localStorage.setItem(BACKUP_PREFIX + k, v);
           }
         }
       }
     } catch (_) {}
   }
 
-  function clearLoginSuccess() {
+  function restoreSessionKeys() {
     try {
-      localStorage.removeItem(AUTH_OK_KEY);
-      sessionStorage.removeItem(AUTH_OK_KEY);
-      localStorage.removeItem(AUTH_DATA_KEY);
-      sessionStorage.removeItem("royhati_tab_unlocked_v36");
-      for (let i = sessionStorage.length - 1; i >= 0; i--) {
-        const sk = sessionStorage.key(i) || "";
-        if (sk.startsWith("v48_")) sessionStorage.removeItem(sk);
-      }
-    } catch (_) {}
-  }
+      const ok =
+        localStorage.getItem(FLAG_KEY) === "1" ||
+        sessionStorage.getItem(FLAG_KEY) === "1";
+      if (!ok) return false;
 
-  function hideLoginScreensIfAuthenticated() {
-    try {
-      if (localStorage.getItem(AUTH_OK_KEY) !== "1") return;
+      localStorage.setItem(FLAG_KEY, "1");
+      sessionStorage.setItem(FLAG_KEY, "1");
+      sessionStorage.setItem("royhati_tab_unlocked_v36", "1");
+
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (k.startsWith(BACKUP_PREFIX)) {
+          const origKey = k.slice(BACKUP_PREFIX.length);
+          const backupVal = localStorage.getItem(k);
+          if (backupVal && (!localStorage.getItem(origKey) || localStorage.getItem(origKey) === "null")) {
+            localStorage.setItem(origKey, backupVal);
+          }
+        }
+      }
       for (let i = 0; i < sessionStorage.length; i++) {
         const sk = sessionStorage.key(i) || "";
-        if (sk.startsWith("v48_")) {
-          const origKey = sk.slice(4);
-          if (!localStorage.getItem(origKey)) {
-            localStorage.setItem(origKey, sessionStorage.getItem(sk));
+        if (sk.startsWith(BACKUP_PREFIX)) {
+          const origKey = sk.slice(BACKUP_PREFIX.length);
+          const backupVal = sessionStorage.getItem(sk);
+          if (backupVal && (!localStorage.getItem(origKey) || localStorage.getItem(origKey) === "null")) {
+            localStorage.setItem(origKey, backupVal);
           }
         }
       }
-      document.querySelectorAll("[id*='login'],[id*='Login'],[class*='login-gate'],[class*='security-gate']").forEach((el) => {
-        const txt = (el.innerText || "").trim();
-        if (/লগইনs*করুন|মোবাইলs*নম্বর.*পাসওয়ার্ড/i.test(txt)) {
-          el.style.setProperty("display", "none", "important");
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clearSessionKeys() {
+    try {
+      localStorage.removeItem(FLAG_KEY);
+      sessionStorage.removeItem(FLAG_KEY);
+      sessionStorage.removeItem("royhati_tab_unlocked_v36");
+      [localStorage, sessionStorage].forEach((store) => {
+        for (let i = store.length - 1; i >= 0; i--) {
+          const k = store.key(i) || "";
+          if (k.startsWith(BACKUP_PREFIX)) store.removeItem(k);
         }
       });
     } catch (_) {}
   }
 
-  // Make login button respond immediately on first click
+  function hideLoginOverlayIfRestored() {
+    if (!restoreSessionKeys()) return;
+    const nodes = Array.from(document.querySelectorAll("div,section,form"));
+    nodes.forEach((el) => {
+      const txt = (el.innerText || "").trim();
+      const hasPass = !!el.querySelector("input[type='password']");
+      if (hasPass && /লগইনs*করুন|মোবাইলs*নম্বর/i.test(txt) && txt.length < 400) {
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
+  // Run early before gate checks
+  restoreSessionKeys();
+
   document.addEventListener(
     "click",
     function (e) {
@@ -4616,55 +4646,41 @@
       const txt = ((btn.textContent || btn.value || "") + "").trim();
 
       if (/লগআউট|logout|logs*out/i.test(txt)) {
-        clearLoginSuccess();
+        clearSessionKeys();
         return;
       }
 
       if (/^লগইন(s*করুন)?$/i.test(txt)) {
-        const container = btn.closest("form,div,section") || document.body;
-        const phoneInp = container.querySelector("input[type='tel'],input[type='text'],input:not([type='password'])");
-        const passInp = container.querySelector("input[type='password']");
-        const phoneVal = phoneInp ? String(phoneInp.value || "").trim() : "";
-        const passVal = passInp ? String(passInp.value || "").trim() : "";
-
-        if (phoneVal || passVal) {
-          persistLoginSuccess({ phone: phoneVal, at: Date.now() });
-        }
-
-        // Trigger underlying click/submit cleanly once without blocking native handlers
-        if (!btn.__v48DirectFired) {
-          btn.__v48DirectFired = true;
-          setTimeout(function () {
-            btn.__v48DirectFired = false;
-            hideLoginScreensIfAuthenticated();
-          }, 80);
-        }
+        backupSessionKeys();
+        setTimeout(function () {
+          backupSessionKeys();
+          hideLoginOverlayIfRestored();
+        }, 50);
       }
     },
     true
   );
 
-  // Keep authenticated state on page refresh/reload
   window.addEventListener("beforeunload", function () {
-    if (localStorage.getItem(AUTH_OK_KEY) === "1") {
-      persistLoginSuccess();
+    if (localStorage.getItem(FLAG_KEY) === "1" || sessionStorage.getItem(FLAG_KEY) === "1") {
+      backupSessionKeys();
     }
   });
 
-  function initV48() {
-    hideLoginScreensIfAuthenticated();
-    if (localStorage.getItem(AUTH_OK_KEY) === "1") {
-      setTimeout(hideLoginScreensIfAuthenticated, 150);
-      setTimeout(hideLoginScreensIfAuthenticated, 600);
+  function onReadyV49() {
+    if (restoreSessionKeys()) {
+      hideLoginOverlayIfRestored();
+      setTimeout(hideLoginOverlayIfRestored, 100);
+      setTimeout(hideLoginOverlayIfRestored, 400);
     }
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initV48);
+    document.addEventListener("DOMContentLoaded", onReadyV49);
   } else {
-    initV48();
+    onReadyV49();
   }
-  window.addEventListener("load", initV48);
+  window.addEventListener("load", onReadyV49);
 })();
 </script>
 </body>
