@@ -1237,12 +1237,13 @@
 </script>
 
 <script>
-/* royhati_clean_v37 */
+/* royhati_clean_v38 */
 (function(){
   var UK = "royhati_samiti_users_v2";
-  var SK = "royhati_active_session_v37";
+  var SK = "royhati_active_session_v38";
   var IK = "royhati_invite_codes_v18";
   var LK = "royhati_login_logs_v18";
+  var PK = "royhati_passbook_mode_v21";
   var SUPER_MOB = "01774609182";
   var SUPER_NAME = "MD. ABDUR SOBUR SAHEB";
 
@@ -1305,6 +1306,15 @@
     try{ localStorage.removeItem(SK); }catch(e){}
   }
 
+  function isPassbookView(){
+    var href = location.href || "";
+    var hash = location.hash || "";
+    var search = location.search || "";
+    var hit = /passbook/i.test(href) || /[?&](member|roll|osus|pb|passbook_id)=/i.test(search + hash);
+    if(hit) try{ sessionStorage.setItem(PK, "1"); }catch(e){}
+    return hit || (function(){ try{ return sessionStorage.getItem(PK) === "1"; }catch(e){ return false; } })();
+  }
+
   function logAct(a,d){
     try{
       var x=JSON.parse(localStorage.getItem(LK)||"[]");
@@ -1314,167 +1324,167 @@
     }catch(e){}
   }
 
-  function hideSuperFromMemberLists(){
-    document.querySelectorAll("select option").forEach(function(opt){
-      var txt = (opt.textContent||"").toUpperCase();
-      if(txt.indexOf(SUPER_MOB) > -1 || txt.indexOf("ABDUR SOBUR") > -1 || txt.indexOf("আব্দুস সবুর") > -1){
-        opt.remove();
-      }
+  function filterSuperFromLists(){
+    document.querySelectorAll("select").forEach(function(sel){
+      if(sel.id && /admin|role/i.test(sel.id)) return;
+      Array.prototype.slice.call(sel.options||[]).forEach(function(opt){
+        var txt = (opt.textContent||opt.innerText||"").toUpperCase();
+        var val = String(opt.value||"").toUpperCase();
+        if(txt.indexOf(SUPER_MOB) > -1 || val.indexOf(SUPER_MOB) > -1 || txt.indexOf("ABDUR SOBUR") > -1 || txt.indexOf("আব্দুস সবুর") > -1){
+          if(sel.value === opt.value) sel.selectedIndex = 0;
+          opt.remove();
+        }
+      });
     });
-    document.querySelectorAll("table tr, .member-row, .member-item").forEach(function(row){
-      if(row.closest && row.closest("#royhatiAdmV37")) return;
-      var txt = (row.innerText||row.textContent||"").toUpperCase();
+    document.querySelectorAll("table tr, .member-row, .member-item, option").forEach(function(el){
+      if(el.closest && el.closest("#royhatiAdmV38")) return;
+      var txt = (el.innerText||el.textContent||"").toUpperCase();
       if(txt.indexOf(SUPER_MOB) > -1 || txt.indexOf("ABDUR SOBUR") > -1 || txt.indexOf("আব্দুস সবুর") > -1){
-        row.style.setProperty("display","none","important");
+        if(el.tagName === "OPTION") el.remove();
+        else el.style.display = "none";
       }
     });
   }
 
-  function wireBackButtons(){
+  function applySharedPassbookMode(){
+    if(!isPassbookView()) return;
+    var g = document.getElementById("royhatiAuthV38");
+    if(g) g.style.display = "none";
+    var btn = document.getElementById("royhatiSuperBtnV38");
+    if(btn) btn.style.display = "none";
+    document.querySelectorAll("select").forEach(function(sel){
+      if(/member|passbook|roll|user/i.test((sel.id||"") + (sel.name||"") + (sel.className||""))){
+        sel.disabled = true;
+      }
+    });
     document.querySelectorAll("button,a,[role=button]").forEach(function(el){
-      if(el.dataset && el.dataset.r37Back) return;
-      var t=(el.innerText||el.textContent||"").trim();
-      if(/^(←s*)?(ফিরে যান|ব্যাক|back|ড্যাশবোর্ডে ফিরে যান|পাসবুকে ফিরে যান)$/i.test(t)){
-        el.dataset.r37Back = "1";
-        el.style.setProperty("display","","important");
-        el.style.setProperty("visibility","visible","important");
-        el.addEventListener("click", function(ev){
-          if(!readSess()){
-            ev.preventDefault(); ev.stopPropagation();
-            syncUI();
-            return;
-          }
-          var auth=document.getElementById("royhatiAuthV37");
-          if(auth) auth.style.setProperty("display","none","important");
-          var adm=document.getElementById("royhatiAdmV37");
-          if(adm) adm.remove();
-          if(location.hash && location.hash !== "#dashboard" && location.hash !== "#home"){
-            ev.preventDefault();
-            location.hash = "#dashboard";
-          }
-          syncUI();
-        }, true);
+      var t = (el.innerText||el.textContent||"").trim();
+      if(/ড্যাশবোর্ডে ফিরে যান|ড্যাশবোর্ড|অ্যাডমিন|লগআউট|logout|dashboard/i.test(t) && !/পাসবুক/i.test(t)){
+        el.style.display = "none";
+        el.style.pointerEvents = "none";
       }
     });
   }
 
   function syncUI(){
     if(!document.body) return;
-    hideSuperFromMemberLists();
-    wireBackButtons();
-    var s=readSess();
-    var g=document.getElementById("royhatiAuthV37");
-    if(g){
-      g.style.setProperty("display", !s ? "block" : "none", "important");
+    filterSuperFromLists();
+    if(isPassbookView()){
+      applySharedPassbookMode();
+      return;
     }
-    var btn=document.getElementById("royhatiSuperBtnV37");
+    var s = readSess();
+    var g = document.getElementById("royhatiAuthV38");
+    if(g){
+      g.style.display = !s ? "block" : "none";
+    }
+    var btn = document.getElementById("royhatiSuperBtnV38");
     if(!btn){
-      btn=document.createElement("button");
-      btn.id="royhatiSuperBtnV37";
-      btn.type="button";
-      btn.textContent="অ্যাডমিন লগআউট";
-      btn.style.cssText="position:fixed;bottom:10px;right:10px;z-index:99990;background:#065f46;color:#ecfdf5;border:1px solid #34d399;padding:7px 12px;border-radius:7px;font-size:12px;font-weight:bold;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.4);";
-      btn.addEventListener("click", function(ev){
-        ev.preventDefault(); ev.stopPropagation();
+      btn = document.createElement("button");
+      btn.id = "royhatiSuperBtnV38";
+      btn.type = "button";
+      btn.textContent = "অ্যাডমিন লগআউট";
+      btn.style.cssText = "position:fixed;bottom:10px;right:10px;z-index:99990;background:#065f46;color:#ecfdf5;border:1px solid #34d399;padding:7px 12px;border-radius:7px;font-size:12px;font-weight:bold;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.4);";
+      btn.onclick = function(ev){
+        if(ev && ev.preventDefault) ev.preventDefault();
         openPanel();
-      }, true);
+      };
       document.body.appendChild(btn);
     }
-    var us=getUsers();
-    var cur=s?us.find(function(x){return dn(x.mobile||x.phone||"")===dn(s.mobile);}):null;
-    var hasAccess=!!(s && (dn(s.mobile)===SUPER_MOB || (cur && (cur.role==="super_admin"||cur.role==="sub_admin"||cur.role==="admin"))));
-    btn.style.setProperty("display", hasAccess ? "inline-block" : "none", "important");
+    var us = getUsers();
+    var cur = s ? us.find(function(x){ return dn(x.mobile||x.phone||"") === dn(s.mobile); }) : null;
+    var hasAccess = !!(s && (dn(s.mobile) === SUPER_MOB || (cur && (cur.role === "super_admin" || cur.role === "sub_admin" || cur.role === "admin"))));
+    btn.style.display = hasAccess ? "inline-block" : "none";
   }
 
   function mountGate(){
-    if(!document.body || document.getElementById("royhatiAuthV37")) return;
-    var g=document.createElement("div");
-    g.id="royhatiAuthV37";
-    g.style.cssText="position:fixed;top:0;left:0;width:100%;height:100%;z-index:99995;background:#041a13;color:#ecfdf5;display:"+(readSess()?"none":"block")+";overflow-y:auto;padding:20px 12px 80px;box-sizing:border-box;font-family:sans-serif;";
-    g.innerHTML="<div style='width:100%;max-width:400px;margin:0 auto;background:#09261c;border:1px solid #10b981;border-radius:12px;padding:16px;box-sizing:border-box;'><div style='text-align:center;margin-bottom:12px;'><div style='font-size:16px;font-weight:bold;color:#6ee7b7;'>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</div><div style='font-size:12px;color:#a7f3d0;'>নিরাপদ লগইন ও রেজিস্ট্রেশন</div></div><div style='display:flex;gap:8px;margin-bottom:12px;'><button id='tL37' type='button' style='flex:1;padding:8px;border-radius:7px;border:1px solid #10b981;background:#059669;color:#fff;font-weight:bold;cursor:pointer;'>লগইন</button><button id='tR37' type='button' style='flex:1;padding:8px;border-radius:7px;border:1px solid #10b981;background:#06271c;color:#a7f3d0;font-weight:bold;cursor:pointer;'>রেজিস্ট্রেশন</button></div><div id='m37' style='display:none;font-size:12px;padding:8px;border-radius:7px;margin-bottom:10px;'></div><div id='pL37'><label style='display:block;font-size:12px;margin-bottom:4px;'>মোবাইল নম্বর</label><input id='lm37' type='tel' inputmode='numeric' placeholder='01774609182' style='width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:10px;'><label style='display:block;font-size:12px;margin-bottom:4px;'>পাসওয়ার্ড</label><input id='lp37' type='password' placeholder='পাসওয়ার্ড' style='width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:12px;'><button id='lb37' type='button' style='width:100%;padding:10px;border-radius:7px;border:none;background:#059669;color:#fff;font-weight:bold;font-size:14px;cursor:pointer;'>লগইন করুন</button></div><div id='pR37' style='display:none;'><label style='display:block;font-size:12px;margin-bottom:4px;'>নাম</label><input id='rn37' type='text' placeholder='পূর্ণ নাম' style='width:100%;box-sizing:border-box;padding:8px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:8px;'><label style='display:block;font-size:12px;margin-bottom:4px;'>মোবাইল নম্বর</label><input id='rm37' type='tel' inputmode='numeric' placeholder='01XXXXXXXXX' style='width:100%;box-sizing:border-box;padding:8px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:8px;'><label style='display:block;font-size:12px;margin-bottom:4px;'>পাসওয়ার্ড</label><input id='rp37' type='password' placeholder='পাসওয়ার্ড' style='width:100%;box-sizing:border-box;padding:8px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:8px;'><label style='display:block;font-size:12px;margin-bottom:4px;color:#6ee7b7;'>ইনভাইটেশন কোড (সাব-অ্যাডমিন হলে দিন)</label><input id='ri37' type='text' placeholder='সাব-অ্যাডমিন কোড' style='width:100%;box-sizing:border-box;padding:8px;border-radius:7px;border:1px solid #34d399;background:#04140e;color:#fff;margin-bottom:10px;'><button id='rb37' type='button' style='width:100%;padding:10px;border-radius:7px;border:none;background:#0f766e;color:#fff;font-weight:bold;font-size:14px;cursor:pointer;'>রেজিস্ট্রেশন করুন</button></div></div>";
+    if(!document.body || isPassbookView() || document.getElementById("royhatiAuthV38")) return;
+    var g = document.createElement("div");
+    g.id = "royhatiAuthV38";
+    g.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;z-index:99995;background:#041a13;color:#ecfdf5;display:" + (readSess() ? "none" : "block") + ";overflow-y:auto;padding:20px 12px 80px;box-sizing:border-box;font-family:sans-serif;";
+    g.innerHTML = "<div style='width:100%;max-width:400px;margin:0 auto;background:#09261c;border:1px solid #10b981;border-radius:12px;padding:16px;box-sizing:border-box;'><div style='text-align:center;margin-bottom:12px;'><div style='font-size:16px;font-weight:bold;color:#6ee7b7;'>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</div><div style='font-size:12px;color:#a7f3d0;'>লগইন ও রেজিস্ট্রেশন</div></div><div style='display:flex;gap:8px;margin-bottom:12px;'><button id='tL38' type='button' style='flex:1;padding:8px;border-radius:7px;border:1px solid #10b981;background:#059669;color:#fff;font-weight:bold;cursor:pointer;'>লগইন</button><button id='tR38' type='button' style='flex:1;padding:8px;border-radius:7px;border:1px solid #10b981;background:#06271c;color:#a7f3d0;font-weight:bold;cursor:pointer;'>রেজিস্ট্রেশন</button></div><div id='m38' style='display:none;font-size:12px;padding:8px;border-radius:7px;margin-bottom:10px;'></div><div id='pL38'><label style='display:block;font-size:12px;margin-bottom:4px;'>মোবাইল নম্বর</label><input id='lm38' type='tel' inputmode='numeric' placeholder='01774609182' style='width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:10px;'><label style='display:block;font-size:12px;margin-bottom:4px;'>পাসওয়ার্ড</label><input id='lp38' type='password' placeholder='পাসওয়ার্ড' style='width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:12px;'><button id='lb38' type='button' style='width:100%;padding:10px;border-radius:7px;border:none;background:#059669;color:#fff;font-weight:bold;font-size:14px;cursor:pointer;'>লগইন করুন</button></div><div id='pR38' style='display:none;'><label style='display:block;font-size:12px;margin-bottom:4px;'>নাম</label><input id='rn38' type='text' placeholder='পূর্ণ নাম' style='width:100%;box-sizing:border-box;padding:8px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:8px;'><label style='display:block;font-size:12px;margin-bottom:4px;'>মোবাইল নম্বর</label><input id='rm38' type='tel' inputmode='numeric' placeholder='01XXXXXXXXX' style='width:100%;box-sizing:border-box;padding:8px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:8px;'><label style='display:block;font-size:12px;margin-bottom:4px;'>পাসওয়ার্ড</label><input id='rp38' type='password' placeholder='পাসওয়ার্ড' style='width:100%;box-sizing:border-box;padding:8px;border-radius:7px;border:1px solid #10b981;background:#04140e;color:#fff;margin-bottom:8px;'><label style='display:block;font-size:12px;margin-bottom:4px;color:#6ee7b7;'>ইনভাইটেশন কোড (সাব-অ্যাডমিন হলে দিন)</label><input id='ri38' type='text' placeholder='সাব-অ্যাডমিন কোড' style='width:100%;box-sizing:border-box;padding:8px;border-radius:7px;border:1px solid #34d399;background:#04140e;color:#fff;margin-bottom:10px;'><button id='rb38' type='button' style='width:100%;padding:10px;border-radius:7px;border:none;background:#0f766e;color:#fff;font-weight:bold;font-size:14px;cursor:pointer;'>রেজিস্ট্রেশন করুন</button></div></div>";
     document.body.appendChild(g);
 
-    function showM(t,ok){var el=document.getElementById("m37");if(!el)return;el.style.display="block";el.style.background=ok?"#064e3b":"#7f1d1d";el.style.color=ok?"#a7f3d0":"#fecaca";el.textContent=t;}
-    function tab(x){var r=(x==="reg");document.getElementById("m37").style.display="none";document.getElementById("pL37").style.display=r?"none":"block";document.getElementById("pR37").style.display=r?"block":"none";document.getElementById("tL37").style.background=r?"#06271c":"#059669";document.getElementById("tR37").style.background=r?"#059669":"#06271c";}
+    function showM(t,ok){ var el=document.getElementById("m38"); if(!el) return; el.style.display="block"; el.style.background=ok?"#064e3b":"#7f1d1d"; el.style.color=ok?"#a7f3d0":"#fecaca"; el.textContent=t; }
+    function tab(x){ var r=(x==="reg"); document.getElementById("m38").style.display="none"; document.getElementById("pL38").style.display=r?"none":"block"; document.getElementById("pR38").style.display=r?"block":"none"; document.getElementById("tL38").style.background=r?"#06271c":"#059669"; document.getElementById("tR38").style.background=r?"#059669":"#06271c"; }
 
-    document.getElementById("tL37").addEventListener("click",function(e){e.preventDefault();e.stopPropagation();tab("login");},true);
-    document.getElementById("tR37").addEventListener("click",function(e){e.preventDefault();e.stopPropagation();tab("reg");},true);
+    document.getElementById("tL38").onclick = function(){ tab("login"); };
+    document.getElementById("tR38").onclick = function(){ tab("reg"); };
 
-    document.getElementById("rb37").addEventListener("click",function(e){
-      e.preventDefault(); e.stopPropagation();
-      var nm=(document.getElementById("rn37").value||"").trim(), ph=dn(document.getElementById("rm37").value||""), pw=document.getElementById("rp37").value||"", inv=(document.getElementById("ri37").value||"").trim();
-      if(!nm||!ph||!pw){showM("নাম, মোবাইল নম্বর ও পাসওয়ার্ড দিন।",false);return;}
+    document.getElementById("rb38").onclick = function(){
+      var nm=(document.getElementById("rn38").value||"").trim(), ph=dn(document.getElementById("rm38").value||""), pw=document.getElementById("rp38").value||"", inv=(document.getElementById("ri38").value||"").trim();
+      if(!nm||!ph||!pw){ showM("নাম, মোবাইল নম্বর ও পাসওয়ার্ড দিন।",false); return; }
       var us=getUsers();
-      if(us.some(function(z){return dn(z.mobile||z.phone||"")===ph;})){showM("এই নম্বরে আগে থেকেই অ্যাকাউন্ট আছে।",false);return;}
+      if(us.some(function(z){ return dn(z.mobile||z.phone||"")===ph; })){ showM("এই নম্বরে আগে থেকেই অ্যাকাউন্ট আছে।",false); return; }
       var role="member";
       if(inv){
-        var invs=[];try{invs=JSON.parse(localStorage.getItem(IK)||"[]");}catch(er){}
-        if(!Array.isArray(invs)||!invs.some(function(it){return String(it.code||"").toUpperCase()===inv.toUpperCase();})){showM("ইনভাইটেশন কোড সঠিক নয়।",false);return;}
+        var invs=[]; try{ invs=JSON.parse(localStorage.getItem(IK)||"[]"); }catch(er){}
+        if(!Array.isArray(invs)||!invs.some(function(it){ return String(it.code||"").toUpperCase()===inv.toUpperCase(); })){ showM("ইনভাইটেশন কোড সঠিক নয়।",false); return; }
         role="sub_admin";
       }
       us.push({name:nm,mobile:ph,phone:ph,password:pw,role:role,approved:false,status:"pending",createdAt:new Date().toISOString()});
       saveUsers(us); logAct("রেজিস্ট্রেশন",nm+" ("+ph+")");
-      showM("রেজিস্ট্রেশন রিকোয়েস্ট জমা হয়েছে। মেইন/সুপার অ্যাডমিন অ্যাপ্রুভ করলে লগইন করতে পারবেন।",true);
-    },true);
+      showM("রেজিস্ট্রেশন রিকোয়েস্ট জমা হয়েছে। সুপার অ্যাডমিন অ্যাপ্রুভ করলে লগইন করতে পারবেন।",true);
+    };
 
-    document.getElementById("lb37").addEventListener("click",function(e){
-      e.preventDefault(); e.stopPropagation();
-      var ph=dn(document.getElementById("lm37").value||""), pw=document.getElementById("lp37").value||"";
-      if(!ph){showM("মোবাইল নম্বর দিন।",false);return;}
-      var us=getUsers(), idx=us.findIndex(function(z){return dn(z.mobile||z.phone||"")===ph;});
+    document.getElementById("lb38").onclick = function(){
+      var ph=dn(document.getElementById("lm38").value||""), pw=document.getElementById("lp38").value||"";
+      if(!ph){ showM("মোবাইল নম্বর দিন।",false); return; }
+      var us=getUsers(), idx=us.findIndex(function(z){ return dn(z.mobile||z.phone||"")===ph; });
       if(ph===SUPER_MOB){
         var supObj=idx>-1?us[idx]:{name:SUPER_NAME,mobile:SUPER_MOB,phone:SUPER_MOB,password:pw||"admin",role:"super_admin",approved:true,status:"approved"};
         supObj.name=supObj.name||SUPER_NAME; supObj.role="super_admin"; supObj.approved=true; supObj.status="approved";
-        if(supObj.password && pw && String(supObj.password)!==pw){showM("পাসওয়ার্ড সঠিক নয়।",false);return;}
+        if(supObj.password && pw && String(supObj.password)!==pw){ showM("পাসওয়ার্ড সঠিক নয়।",false); return; }
         if(!supObj.password && pw) supObj.password=pw;
         if(idx===-1) us.unshift(supObj); else us[idx]=supObj;
         saveUsers(us); writeSess(supObj); logAct("লগইন",SUPER_NAME);
-        g.style.setProperty("display","none","important"); syncUI(); return;
+        g.style.display="none"; syncUI(); return;
       }
-      if(!pw){showM("পাসওয়ার্ড দিন।",false);return;}
-      if(idx===-1){showM("অ্যাকাউন্ট পাওয়া যায়নি। আগে রেজিস্ট্রেশন করুন।",false);return;}
+      if(!pw){ showM("পাসওয়ার্ড দিন।",false); return; }
+      if(idx===-1){ showM("অ্যাকাউন্ট পাওয়া যায়নি।",false); return; }
       var u=us[idx];
-      if(String(u.password||"")!==pw){showM("পাসওয়ার্ড সঠিক নয়।",false);return;}
-      if(u.approved===false||u.status==="pending"){showM("আপনার অ্যাকাউন্টটি অ্যাডমিন অ্যাপ্রুভের অপেক্ষায় আছে।",false);return;}
+      if(String(u.password||"")!==pw){ showM("পাসওয়ার্ড সঠিক নয়।",false); return; }
+      if(u.approved===false||u.status==="pending"){ showM("অ্যাকাউন্টটি পেন্ডিং আছে।",false); return; }
       writeSess(u); logAct("লগইন",u.name||ph);
-      g.style.setProperty("display","none","important"); syncUI();
-    },true);
+      g.style.display="none"; syncUI();
+    };
   }
 
   function openPanel(){
+    if(isPassbookView()) return;
     var s=readSess(); if(!s) return;
     var us=getUsers();
-    var idx=us.findIndex(function(x){return dn(x.mobile||x.phone||"")===dn(s.mobile);});
+    var idx=us.findIndex(function(x){ return dn(x.mobile||x.phone||"")===dn(s.mobile); });
     var cur=idx>-1?us[idx]:null;
     var isSup=!!(dn(s.mobile)===SUPER_MOB || (cur && cur.role==="super_admin"));
 
-    var old=document.getElementById("royhatiAdmV37"); if(old) old.remove();
-    var m=document.createElement("div"); m.id="royhatiAdmV37";
+    var old=document.getElementById("royhatiAdmV38"); if(old) old.remove();
+    var m=document.createElement("div"); m.id="royhatiAdmV38";
     m.style.cssText="position:fixed;top:0;left:0;width:100%;height:100%;z-index:99999;background:rgba(0,0,0,0.88);overflow-y:auto;padding:16px 12px 80px;box-sizing:border-box;font-family:sans-serif;color:#ecfdf5;";
     var box=document.createElement("div"); box.style.cssText="max-width:640px;margin:0 auto;background:#091e17;border:1px solid #34d399;border-radius:12px;padding:16px;box-sizing:border-box;";
-    box.innerHTML="<div style='display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1f4d3e;padding-bottom:8px;margin-bottom:12px;'><strong style='color:#6ee7b7;'>"+(isSup?"সুপার অ্যাডমিন কন্ট্রোল প্যানেল":"সাব-অ্যাডমিন প্যানেল")+"</strong><button id='cP37' type='button' style='background:#374151;color:#fff;border:none;padding:5px 10px;border-radius:6px;cursor:pointer;'>বন্ধ করুন</button></div><div id='pwBox37' style='background:#0d2b21;padding:10px;border-radius:8px;margin-bottom:12px;'></div><div id='subBox37'></div><button id='outP37' type='button' style='margin-top:12px;background:#dc2626;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:bold;cursor:pointer;'>লগআউট করুন</button>";
+    box.innerHTML="<div style='display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1f4d3e;padding-bottom:8px;margin-bottom:12px;'><strong style='color:#6ee7b7;'>"+(isSup?"সুপার অ্যাডমিন কন্ট্রোল প্যানেল":"সাব-অ্যাডমিন প্যানেল")+"</strong><button id='cP38' type='button' style='background:#374151;color:#fff;border:none;padding:5px 10px;border-radius:6px;cursor:pointer;'>বন্ধ করুন</button></div><div id='pwBox38' style='background:#0d2b21;padding:10px;border-radius:8px;margin-bottom:12px;'></div><div id='subBox38'></div><button id='outP38' type='button' style='margin-top:12px;background:#dc2626;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:bold;cursor:pointer;'>লগআউট করুন</button>";
     m.appendChild(box); document.body.appendChild(m);
 
-    document.getElementById("cP37").addEventListener("click",function(){m.remove();},true);
-    document.getElementById("outP37").addEventListener("click",function(){
+    document.getElementById("cP38").onclick = function(){ m.remove(); };
+    document.getElementById("outP38").onclick = function(){
       clearSess(); logAct("লগআউট","সেশন বন্ধ"); m.remove();
-      var g=document.getElementById("royhatiAuthV37"); if(g) g.style.setProperty("display","block","important");
+      var g=document.getElementById("royhatiAuthV38"); if(g) g.style.display="block";
       syncUI();
-    },true);
+    };
 
-    var pwBox=document.getElementById("pwBox37");
-    pwBox.innerHTML="<div style='font-weight:bold;color:#a7f3d0;margin-bottom:6px;'>নিজের পাসওয়ার্ড পরিবর্তন</div><div style='display:flex;flex-direction:column;gap:7px;'><input id='opw37' type='password' placeholder='অরজিনাল / বর্তমান পাসওয়ার্ড দিন' style='width:100%;box-sizing:border-box;padding:7px 9px;border-radius:6px;border:1px solid #10b981;background:#05140f;color:#fff;'><input id='npw37' type='password' placeholder='নতুন পাসওয়ার্ড দিন' style='width:100%;box-sizing:border-box;padding:7px 9px;border-radius:6px;border:1px solid #10b981;background:#05140f;color:#fff;'><button id='spw37' type='button' style='align-self:flex-start;background:#059669;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:bold;cursor:pointer;'>পাসওয়ার্ড সেভ</button></div><div id='pwMsg37' style='font-size:11px;margin-top:6px;'></div>";
-    document.getElementById("spw37").addEventListener("click",function(){
-      var ov=document.getElementById("opw37").value||"";
-      var nv=document.getElementById("npw37").value||"";
-      var msgEl=document.getElementById("pwMsg37");
+    var pwBox=document.getElementById("pwBox38");
+    pwBox.innerHTML="<div style='font-weight:bold;color:#a7f3d0;margin-bottom:6px;'>নিজের পাসওয়ার্ড পরিবর্তন</div><div style='display:flex;flex-direction:column;gap:7px;'><input id='opw38' type='password' placeholder='অরজিনাল / বর্তমান পাসওয়ার্ড দিন' style='width:100%;box-sizing:border-box;padding:7px 9px;border-radius:6px;border:1px solid #10b981;background:#05140f;color:#fff;'><input id='npw38' type='password' placeholder='নতুন পাসওয়ার্ড দিন' style='width:100%;box-sizing:border-box;padding:7px 9px;border-radius:6px;border:1px solid #10b981;background:#05140f;color:#fff;'><button id='spw38' type='button' style='align-self:flex-start;background:#059669;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:bold;cursor:pointer;'>পাসওয়ার্ড সেভ</button></div><div id='pwMsg38' style='font-size:11px;margin-top:6px;'></div>";
+    document.getElementById("spw38").onclick = function(){
+      var ov=document.getElementById("opw38").value||"";
+      var nv=document.getElementById("npw38").value||"";
+      var msgEl=document.getElementById("pwMsg38");
       var list=getUsers();
-      var i2=list.findIndex(function(x){return dn(x.mobile||x.phone||"")===dn(s.mobile);});
+      var i2=list.findIndex(function(x){ return dn(x.mobile||x.phone||"")===dn(s.mobile); });
       var existingPw=(i2>-1 && list[i2].password)?String(list[i2].password):"";
-      if(!ov){msgEl.style.color="#fca5a5";msgEl.textContent="আগে অরজিনাল পাসওয়ার্ড দিন।";return;}
-      if(existingPw && ov!==existingPw){msgEl.style.color="#fca5a5";msgEl.textContent="অরজিনাল পাসওয়ার্ড সঠিক নয়।";return;}
-      if(!existingPw && isSup && ov!=="admin" && ov.length<4){msgEl.style.color="#fca5a5";msgEl.textContent="বর্তমান পাসওয়ার্ড সঠিক নয়।";return;}
-      if(nv.length<4){msgEl.style.color="#fca5a5";msgEl.textContent="নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।";return;}
+      if(!ov){ msgEl.style.color="#fca5a5"; msgEl.textContent="আগে অরজিনাল পাসওয়ার্ড দিন।"; return; }
+      if(existingPw && ov!==existingPw){ msgEl.style.color="#fca5a5"; msgEl.textContent="অরজিনাল পাসওয়ার্ড সঠিক নয়।"; return; }
+      if(!existingPw && isSup && ov!=="admin" && ov.length<4){ msgEl.style.color="#fca5a5"; msgEl.textContent="বর্তমান পাসওয়ার্ড সঠিক নয়।"; return; }
+      if(nv.length<4){ msgEl.style.color="#fca5a5"; msgEl.textContent="নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।"; return; }
       if(i2===-1){
         list.unshift({name:s.name||SUPER_NAME,mobile:dn(s.mobile),phone:dn(s.mobile),password:nv,role:isSup?"super_admin":"sub_admin",approved:true,status:"approved"});
       } else {
@@ -1482,16 +1492,16 @@
       }
       saveUsers(list);
       logAct("পাসওয়ার্ড পরিবর্তন",(s.name||s.mobile));
-      document.getElementById("opw37").value="";
-      document.getElementById("npw37").value="";
+      document.getElementById("opw38").value="";
+      document.getElementById("npw38").value="";
       msgEl.style.color="#6ee7b7";
       msgEl.textContent="অরজিনাল পাসওয়ার্ড যাচাইয়ের পর নতুন পাসওয়ার্ড সেভ হয়েছে।";
-    },true);
+    };
 
     if(isSup){
-      var sb=document.getElementById("subBox37");
-      sb.innerHTML="<div style='background:#0d2b21;padding:10px;border-radius:8px;margin-bottom:12px;'><div style='font-weight:bold;color:#a7f3d0;margin-bottom:6px;'>সাব-অ্যাডমিন ও ইউজার নিয়ন্ত্রণ</div><div id='uList37'></div></div><div style='background:#0d2b21;padding:10px;border-radius:8px;'><div style='font-weight:bold;color:#a7f3d0;margin-bottom:6px;'>সাব-অ্যাডমিন ইনভাইটেশন কোড</div><div style='display:flex;gap:6px;'><input id='invIn37' type='text' placeholder='কোড (যেমন: SUB2026)' style='flex:1;padding:6px;border-radius:6px;border:1px solid #10b981;background:#05140f;color:#fff;'><button id='invAdd37' type='button' style='background:#059669;color:#fff;border:none;padding:6px 10px;border-radius:6px;font-weight:bold;cursor:pointer;'>যুক্ত করুন</button></div><div id='invList37' style='margin-top:8px;font-size:12px;'></div></div>";
-      var ul=document.getElementById("uList37");
+      var sb=document.getElementById("subBox38");
+      sb.innerHTML="<div style='background:#0d2b21;padding:10px;border-radius:8px;margin-bottom:12px;'><div style='font-weight:bold;color:#a7f3d0;margin-bottom:6px;'>সাব-অ্যাডমিন ও ইউজার নিয়ন্ত্রণ</div><div id='uList38'></div></div><div style='background:#0d2b21;padding:10px;border-radius:8px;'><div style='font-weight:bold;color:#a7f3d0;margin-bottom:6px;'>সাব-অ্যাডমিন ইনভাইটেশন কোড</div><div style='display:flex;gap:6px;'><input id='invIn38' type='text' placeholder='কোড (যেমন: SUB2026)' style='flex:1;padding:6px;border-radius:6px;border:1px solid #10b981;background:#05140f;color:#fff;'><button id='invAdd38' type='button' style='background:#059669;color:#fff;border:none;padding:6px 10px;border-radius:6px;font-weight:bold;cursor:pointer;'>যুক্ত করুন</button></div><div id='invList38' style='margin-top:8px;font-size:12px;'></div></div>";
+      var ul=document.getElementById("uList38");
       us.forEach(function(u,i){
         var mainA=isSuper(u), ok=mainA?true:(u.approved!==false&&u.status!=="pending");
         var rTxt=mainA?" [সুপার অ্যাডমিন]":(u.role==="sub_admin"?" [সাব-অ্যাডমিন]":" [সদস্য]");
@@ -1501,31 +1511,31 @@
           var wrap=document.createElement("span"); wrap.style.cssText="display:flex;gap:5px;";
           var b=document.createElement("button"); b.type="button"; b.textContent=ok?"পেন্ডিং করুন":"অ্যাপ্রুভ করুন";
           b.style.cssText="background:"+(ok?"#92400e":"#047857")+";color:#fff;border:none;padding:4px 8px;border-radius:4px;font-size:11px;cursor:pointer;";
-          b.addEventListener("click",function(){us[i].approved=!ok;us[i].status=!ok?"approved":"pending";saveUsers(us);m.remove();openPanel();},true);
+          b.onclick = function(){ us[i].approved=!ok; us[i].status=!ok?"approved":"pending"; saveUsers(us); m.remove(); openPanel(); };
           var d=document.createElement("button"); d.type="button"; d.textContent="মুছুন";
           d.style.cssText="background:#7f1d1d;color:#fecaca;border:none;padding:4px 8px;border-radius:4px;font-size:11px;cursor:pointer;";
-          d.addEventListener("click",function(){us.splice(i,1);saveUsers(us);m.remove();openPanel();},true);
+          d.onclick = function(){ us.splice(i,1); saveUsers(us); m.remove(); openPanel(); };
           wrap.appendChild(b); wrap.appendChild(d); row.appendChild(wrap);
         }
         ul.appendChild(row);
       });
 
-      var invs=[]; try{invs=JSON.parse(localStorage.getItem(IK)||"[]");}catch(e){}
+      var invs=[]; try{ invs=JSON.parse(localStorage.getItem(IK)||"[]"); }catch(e){}
       if(!Array.isArray(invs)) invs=[];
-      var il=document.getElementById("invList37");
+      var il=document.getElementById("invList38");
       invs.forEach(function(it,idx){
         var r=document.createElement("div"); r.style.cssText="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid #173d30;";
         r.innerHTML="<span><strong>"+it.code+"</strong></span>";
         var rm=document.createElement("button"); rm.type="button"; rm.textContent="মুছুন";
         rm.style.cssText="background:#7f1d1d;color:#fecaca;border:none;padding:2px 6px;border-radius:4px;font-size:11px;cursor:pointer;";
-        rm.addEventListener("click",function(){invs.splice(idx,1);localStorage.setItem(IK,JSON.stringify(invs));m.remove();openPanel();},true);
+        rm.onclick = function(){ invs.splice(idx,1); localStorage.setItem(IK,JSON.stringify(invs)); m.remove(); openPanel(); };
         r.appendChild(rm); il.appendChild(r);
       });
-      document.getElementById("invAdd37").addEventListener("click",function(){
-        var v=(document.getElementById("invIn37").value||"").trim()||("SUB"+Math.floor(1000+Math.random()*9000));
+      document.getElementById("invAdd38").onclick = function(){
+        var v=(document.getElementById("invIn38").value||"").trim()||("SUB"+Math.floor(1000+Math.random()*9000));
         invs.unshift({code:v,role:"sub_admin",at:new Date().toLocaleString("bn-BD")});
         localStorage.setItem(IK,JSON.stringify(invs)); m.remove(); openPanel();
-      },true);
+      };
     }
   }
 
