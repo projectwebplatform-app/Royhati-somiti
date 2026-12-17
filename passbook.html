@@ -1346,6 +1346,69 @@
   setTimeout(runV46, 300);
 })();
 </script>
+<script>
+/* royhati_btn_restore_v39 */
+(function(){
+  function dn(v){
+    var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+    return String(v||"").replace(/[০-৯]/g,function(c){return m[c]||c;}).replace(/[^0-9]/g,"").trim();
+  }
+
+  function unlockAllButtons(){
+    document.querySelectorAll("button,a,[role=button],select,input").forEach(function(el){
+      if(el.hasAttribute("disabled") && !/passbook/i.test(el.id||"")){
+        el.removeAttribute("disabled");
+      }
+      el.style.pointerEvents = "auto";
+    });
+  }
+
+  function bindDeleteFallback(){
+    document.querySelectorAll("button").forEach(function(btn){
+      if(btn.dataset && btn.dataset.r39Bound) return;
+      var label = (btn.innerText || btn.textContent || "").trim();
+      if(/সদস্য ডিলিট করুন|ডিলিট করুন|অ্যাকাউন্ট ডিলিট/i.test(label)){
+        btn.dataset.r39Bound = "1";
+        btn.addEventListener("click", function(){
+          setTimeout(function(){
+            var sels = document.querySelectorAll("select");
+            sels.forEach(function(s){
+              if(s.options && s.options.length > 0){
+                var opt = s.options[s.selectedIndex];
+                if(opt && opt.value){
+                  try{
+                    var uKey = "royhati_samiti_users_v2";
+                    var users = JSON.parse(localStorage.getItem(uKey) || "[]");
+                    if(Array.isArray(users)){
+                      var target = dn(opt.value);
+                      var filtered = users.filter(function(u){
+                        return dn(u.mobile || u.phone || u.id || "") !== target && String(u.name || "") !== String(opt.textContent || "").trim();
+                      });
+                      localStorage.setItem(uKey, JSON.stringify(filtered));
+                    }
+                  }catch(e){}
+                }
+              }
+            });
+          }, 80);
+        });
+      }
+    });
+  }
+
+  function run(){
+    unlockAllButtons();
+    bindDeleteFallback();
+  }
+
+  if(document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded", run);
+  } else {
+    run();
+  }
+  window.addEventListener("load", run);
+})();
+</script>
 </body>
 </html>
 
