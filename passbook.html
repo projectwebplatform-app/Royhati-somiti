@@ -109,6 +109,7 @@
             <button class="admin-btn" onclick="withdrawProfit()">💵 প্রফিট উত্তোলন (Withdraw)</button>
             <button class="admin-btn" onclick="toggleAccountStatus()">🔒 অ্যাকাউন্ট স্ট্যাটাস (বন্ধ/চালু)</button>
             <button class="admin-btn danger" onclick="deleteMemberData()">🗑️ সদস্য ডিলিট করুন</button>
+          <button class="admin-btn" style="background:#334155;color:#fff;" onclick="fixAccountPermanent()">🔒 অ্যাকাউন্ট ফিক্স করুন</button>
             <button class="admin-btn" style="background:#17a2b8; color:white;" onclick="sharePassbookLink()">🔗 শেয়ার লিংক</button>
         </div>
 
@@ -146,1267 +147,169 @@
             </table>
         </div>
     </div>
-    <script>
-        let currentMemberId = "";
-        let currentMember = null;
-        let availableProfit = 0;
-
-        window.onload = function() {
-            let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
-            const select = document.getElementById('globalMemberSelect');
-            members.forEach(m => {
-                let opt = document.createElement('option');
-                opt.value = m.memberId;
-                opt.innerText = m.fullName + ' (আইডি: ' + m.memberId + ')';
-                select.appendChild(opt);
-            });
-
-            const urlParams = new URLSearchParams(window.location.search);
-            const idParam = urlParams.get('id');
-            if(idParam) {
-                select.value = idParam;
-                loadSelectedMemberPassbook();
-            }
-        };
-
-        function loadSelectedMemberPassbook() {
-            let memberId = document.getElementById('globalMemberSelect').value;
-            if(!memberId) {
-                document.getElementById('profileCard').style.display = 'none';
-                document.getElementById('statsGridContainer').style.display = 'none';
-                document.getElementById('loanDetailsContainer').style.display = 'none';
-                document.getElementById('loanHistoryContainer').style.display = 'none';
-                document.getElementById('adminControlsContainer').style.display = 'none';
-                document.getElementById('historySectionContainer').style.display = 'none';
-                return;
-            }
-
-            let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
-            currentMember = members.find(m => m.memberId === memberId);
-            currentMemberId = memberId;
-
-            if(currentMember) {
-                document.getElementById('profileCard').style.display = 'block';
-                document.getElementById('statsGridContainer').style.display = 'grid';
-                document.getElementById('loanDetailsContainer').style.display = 'block';
-                document.getElementById('adminControlsContainer').style.display = 'block';
-                document.getElementById('historySectionContainer').style.display = 'block';
-
-                document.getElementById('pName').innerText = currentMember.fullName;
-                document.getElementById('pId').innerText = currentMember.memberId;
-                document.getElementById('pMobile').innerText = currentMember.mobile;
-                document.getElementById('pAdmDate').innerText = currentMember.admissionDate || '০২-১০-২০২৬';
-                document.getElementById('pDob').innerText = currentMember.dob || currentMember.birthRegNo || 'প্রযোজ্য নয়';
-                document.getElementById('pStatus').innerText = currentMember.status || 'সক্রিয়';
-
-                let savingsList = JSON.parse(localStorage.getItem('oikko_savings') || '[]');
-                let memberSavings = savingsList.filter(s =>
-                    (s.memberId === currentMember.memberId || (s.memberName && s.memberName === currentMember.fullName)) &&
-                    (!s.status || !s.status.includes('বাতিল'))
-                );
-
-                let totalSav = 0;
-                const tbody = document.getElementById('passbookTableBody');
-                tbody.innerHTML = '';
-
-                let combinedHistory = [];
-                memberSavings.forEach(s => {
-                    let amt = parseFloat(s.amount) || 0;
-                    totalSav += amt;
-                    combinedHistory.push({
-                        date: s.depositDate || 'তারিখ নেই',
-                        desc: s.weekName || 'সঞ্চয় জমা',
-                        amount: '৳' + amt.toLocaleString(),
-                        category: s.collector || s.payMethod || 'ক্যাশিয়ার'
-                    });
-                });
-
-                let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
-                let memberLogs = passbookLogs.filter(l => l.memberId === currentMember.memberId);
-                memberLogs.forEach(l => {
-                    let logAmt = parseFloat(l.amount) || 0;
-                    combinedHistory.push({
-                        date: l.date || 'তারিখ নেই',
-                        desc: l.desc || 'লেনদেন',
-                        amount: '৳' + logAmt.toLocaleString(),
-                        category: l.category || 'পাসবুক'
-                    });
-                });
-
-                if(combinedHistory.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="4" style="color:#777;">কোনো লেনদেন রেকর্ড পাওয়া যায়নি।</td></tr>`;
-                } else {
-                    combinedHistory.sort((a,b) => new Date(b.date) - new Date(a.date));
-                    combinedHistory.forEach(h => {
-                        let tr = document.createElement('tr');
-                        tr.innerHTML = `<td>${h.date}</td><td>${h.desc}</td><td style="font-weight:bold; color:#198754;">${h.amount}</td><td>${h.category}</td>`;
-                        tbody.appendChild(tr);
-                    });
-                }
-
-                let repayments = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
-                let memberRepays = repayments.filter(r => r.memberId === currentMember.memberId || (r.memberName && r.memberName === currentMember.fullName));
-                let accumulatedAdvanceReturn = 0;
-                memberRepays.forEach(r => {
-                    accumulatedAdvanceReturn += parseFloat(r.advancePart) || 0;
-                });
-
-                let customActions = JSON.parse(localStorage.getItem('oikko_member_actions_' + currentMemberId) || '{"reinvest":0, "withdraw":0, "paidFromProfit":0}');
-                let reinvestAmt = parseFloat(customActions.reinvest) || 0;
-                let withdrawAmt = parseFloat(customActions.withdraw) || 0;
-                let paidFromProfitAmt = parseFloat(customActions.paidFromProfit) || 0;
-
-                var advReturnFromAct = parseFloat((customActions && customActions.advanceSavings) || 0) || 0;
-                var effectiveAdvReturn = Math.max(accumulatedAdvanceReturn, advReturnFromAct);
-                availableProfit = Math.round(effectiveAdvReturn - reinvestAmt - withdrawAmt - paidFromProfitAmt);
-                if(availableProfit < 0) availableProfit = 0;
-
-                let currentSavingsBalance = totalSav + reinvestAmt;
-
-                let admDate = new Date(currentMember.admissionDate || '2026-10-02');
-                let today = new Date();
-                let diffWeeks = Math.floor((today - admDate) / (1000 * 60 * 60 * 24 * 7)) + 1;
-                if(diffWeeks < 0) diffWeeks = 0;
-                let paidWeeks = memberSavings.length;
-                let dueWeeks = diffWeeks - paidWeeks;
-                if(dueWeeks < 0) dueWeeks = 0;
-                let weeklyRate = (parseFloat(currentMember.shareCount) || 1) * 50;
-                let dueAmount = dueWeeks * weeklyRate;
-
-                document.getElementById('boxSavings').innerText = '৳' + totalSav.toLocaleString();
-                document.getElementById('boxBalance').innerText = '৳' + currentSavingsBalance.toLocaleString();
-                document.getElementById('boxProfit').innerText = '৳' + availableProfit.toLocaleString();
-                document.getElementById('boxReinvest').innerText = '৳' + reinvestAmt.toLocaleString();
-                document.getElementById('boxWithdraw').innerText = '৳' + withdrawAmt.toLocaleString();
-                document.getElementById('boxDue').innerText = dueWeeks + ' সপ্তাহ (৳' + dueAmount.toLocaleString() + ')';
-
-                let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
-                let memberLoan = loansList.find(l => l.memberId === currentMember.memberId || (l.memberName && l.memberName === currentMember.fullName));
-                let loanContainer = document.getElementById('loanDetailsContent');
-                let loanHistoryContainer = document.getElementById('loanHistoryContainer');
-                let loanHistoryTableBody = document.getElementById('loanHistoryTableBody');
-
-                if(!memberLoan) {
-                    loanContainer.innerHTML = `<b>স্ট্যাটাস:</b> এই সদস্যের নামে বর্তমানে কোনো ঋণ বা বিনিয়োগ নেওয়া নেই।`;
-                    loanHistoryContainer.style.display = 'none';
-                } else {
-                    let paidTotal = 0;
-                    memberRepays.forEach(r => { paidTotal += parseFloat(r.collectAmount) || 0; });
-
-                    let totalRec = parseFloat(memberLoan.totalReceivable) || parseFloat(memberLoan.loanAmount) || 0;
-                    let remainingDue = totalRec - paidTotal;
-                    if(remainingDue < 0) remainingDue = 0;
-                    let totalWeeks = parseInt(memberLoan.totalWeeks) || 24;
-                    let weeklyInst = totalWeeks > 0 ? Math.ceil(totalRec / totalWeeks) : 0;
-                    let paidInstallmentsCount = memberRepays.length;
-                    let remainingInstallmentsCount = totalWeeks - paidInstallmentsCount;
-                    if(remainingInstallmentsCount < 0) remainingInstallmentsCount = 0;
-
-                    loanContainer.innerHTML = `
-                        <b>ঋণ আইডি:</b> ${memberLoan.loanId} | <b>পণ্য:</b> ${memberLoan.productName || 'বিনিয়োগ'}<br>
-                        <b>ঋণ গ্রহণের তারিখ:</b> ${memberLoan.disburseDate || 'প্রযোজ্য নয়'}<br>
-                        <b>মোট ঋণ / পাওনা:</b> ৳${totalRec.toLocaleString()}<br>
-                        <b>প্রতি সপ্তাহের কিস্তি:</b> ৳${weeklyInst.toLocaleString()}<br>
-                        <b>পরিশোধিত কিস্তি সংখ্যা:</b> ${paidInstallmentsCount}টি (মোট পরিশোধ: ৳${paidTotal.toLocaleString()})<br>
-                        <b>বাকি কিস্তি সংখ্যা:</b> ${remainingInstallmentsCount}টি<br>
-                        <b>বর্তমানে পরিশোধ করতে হবে (বকেয়া):</b> <span style="color:#d9534f; font-weight:bold;">৳${remainingDue.toLocaleString()}</span>
-                    `;
-
-                    loanHistoryContainer.style.display = 'block';
-                    loanHistoryTableBody.innerHTML = '';
-
-                    if(memberRepays.length === 0) {
-                        loanHistoryTableBody.innerHTML = `<tr><td colspan="4" style="color:#777;">এখনো কোনো কিস্তি পরিশোধ করা হয়নি।</td></tr>`;
-                    } else {
-                        memberRepays.forEach(r => {
-                            let tr = document.createElement('tr');
-                            tr.innerHTML = `
-                                <td>${r.payDate || 'তারিখ নেই'}</td>
-                                <td><b>${r.installNo || 'কিস্তি'}</b></td>
-                                <td style="color:#198754; font-weight:bold;">৳${parseFloat(r.collectAmount || 0).toLocaleString()}</td>
-                                <td>${r.payMethod || 'নগদ'}</td>
-                            `;
-                            loanHistoryTableBody.appendChild(tr);
-                        });
-                    }
-                }
-            }
-        }
-
-        function payLoanFromProfit() {
-            if(!currentMember) return;
-            let loansList = JSON.parse(localStorage.getItem('oikko_loans') || '[]');
-            let memberLoan = loansList.find(l => l.memberId === currentMember.memberId || (l.memberName && l.memberName === currentMember.fullName));
-
-            if(!memberLoan) {
-                alert("⚠️ এই সদস্যের কোনো সক্রিয় ঋণ নেই, তাই কিস্তি পরিশোধের প্রয়োজন নেই!");
-                return;
-            }
-
-            let totalWeeks = parseInt(memberLoan.totalWeeks) || 24;
-            let totalRec = parseFloat(memberLoan.totalReceivable) || parseFloat(memberLoan.loanAmount) || 0;
-            let weeklyInst = Math.ceil(totalRec / totalWeeks);
-
-            if(availableProfit < weeklyInst) {
-                alert("⚠️ পর্যাপ্ত প্রফিট বা ফান্ড নেই! কিস্তি পরিশোধের জন্য অন্তত ৳" + weeklyInst + " প্রয়োজন (বর্তমান প্রফিট ফান্ড: ৳" + availableProfit + ")");
-                return;
-            }
-
-            if(confirm("⚠️ কনফার্মেশন: আপনি কি নিশ্চিতভাবে সদস্যের প্রফিট ফান্ড থেকে ৳" + weeklyInst + " কিস্তি পরিশোধ করতে চান?")) {
-                let repayments = JSON.parse(localStorage.getItem('oikko_repayments') || '[]');
-                let memberRepays = repayments.filter(r => r.loanId === memberLoan.loanId);
-                let nextInstallmentNo = memberRepays.length + 1;
-                let todayStr = new Date().toISOString().split('T')[0];
-
-                repayments.push({
-                    loanId: memberLoan.loanId,
-                    memberId: currentMember.memberId,
-                    memberName: currentMember.fullName,
-                    collectAmount: weeklyInst,
-                    profitPart: 0,
-                    advancePart: 0,
-                    installNo: 'সপ্তাহ - ' + nextInstallmentNo,
-                    payDate: todayStr,
-                    payMethod: 'প্রফিট ফান্ড',
-                    sourceModule: 'পাসবুক প্রফিট পেমেন্ট'
-                });
-                localStorage.setItem('oikko_repayments', JSON.stringify(repayments));
-
-                let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
-                passbookLogs.push({
-                    memberId: currentMember.memberId,
-                    date: todayStr,
-                    desc: 'প্রফিট থেকে কিস্তি পরিশোধ (সপ্তাহ - ' + nextInstallmentNo + ')',
-                    amount: weeklyInst,
-                    category: 'কিস্তি পরিশোধ'
-                });
-                localStorage.setItem('oikko_passbook_logs', JSON.stringify(passbookLogs));
-
-                let customActions = JSON.parse(localStorage.getItem('oikko_member_actions_' + currentMemberId) || '{"reinvest":0, "withdraw":0, "paidFromProfit":0}');
-                customActions.paidFromProfit = (parseFloat(customActions.paidFromProfit) || 0) + weeklyInst;
-                localStorage.setItem('oikko_member_actions_' + currentMemberId, JSON.stringify(customActions));
-
-                alert("✅ সফলভাবে প্রফিট ফান্ড থেকে এক সপ্তাহের কিস্তি পরিশোধ করা হয়েছে!");
-                loadSelectedMemberPassbook();
-            }
-        }
-
-        function reinvestProfit() {
-            if(!currentMember || availableProfit <= 0) {
-                alert("⚠️ রি-ইনভেস্ট করার মতো পর্যাপ্ত প্রফিট বা ফান্ড নেই!");
-                return;
-            }
-            if(confirm("⚠️ কনফার্মেশন: আপনি কি নিশ্চিতভাবে ৳" + availableProfit + " প্রফিট রি-ইনভেস্ট করে আসল সঞ্চয়ের সাথে যুক্ত করতে চান?")) {
-                let todayStr = new Date().toISOString().split('T')[0];
-                let customActions = JSON.parse(localStorage.getItem('oikko_member_actions_' + currentMemberId) || '{"reinvest":0, "withdraw":0, "paidFromProfit":0}');
-                customActions.reinvest = (parseFloat(customActions.reinvest) || 0) + availableProfit;
-                localStorage.setItem('oikko_member_actions_' + currentMemberId, JSON.stringify(customActions));
-
-                let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
-                passbookLogs.push({
-                    memberId: currentMember.memberId,
-                    date: todayStr,
-                    desc: 'প্রফিট রি-ইনভেস্ট',
-                    amount: availableProfit,
-                    category: 'রি-ইনভেস্ট'
-                });
-                localStorage.setItem('oikko_passbook_logs', JSON.stringify(passbookLogs));
-
-                alert("✅ সফলভাবে প্রফিট রি-ইনভেস্ট করা হয়েছে!");
-                loadSelectedMemberPassbook();
-            }
-        }
-
-        function withdrawProfit() {
-            if(!currentMember || availableProfit <= 0) {
-                alert("⚠️ উত্তোলনের জন্য পর্যাপ্ত প্রফিট ফান্ড নেই!");
-                return;
-            }
-            let amt = parseFloat(prompt("উত্তোলন করার পরিমাণ লিখুন:"));
-            if(isNaN(amt) || amt <= 0) return;
-
-            if(amt > availableProfit) {
-                alert("⚠️ ত্রুটি: আপনার ফান্ডে পর্যাপ্ত টাকা নেই!");
-                return;
-            }
-
-            if(confirm("⚠️ কনফার্মেশন: আপনি কি ৳" + amt + " প্রফিট ফান্ড থেকে উত্তোলন করতে চান?")) {
-                let todayStr = new Date().toISOString().split('T')[0];
-                let customActions = JSON.parse(localStorage.getItem('oikko_member_actions_' + currentMemberId) || '{"reinvest":0, "withdraw":0, "paidFromProfit":0}');
-                customActions.withdraw = (parseFloat(customActions.withdraw) || 0) + amt;
-                localStorage.setItem('oikko_member_actions_' + currentMemberId, JSON.stringify(customActions));
-
-                let passbookLogs = JSON.parse(localStorage.getItem('oikko_passbook_logs') || '[]');
-                passbookLogs.push({
-                    memberId: currentMember.memberId,
-                    date: todayStr,
-                    desc: 'প্রফিট উত্তোলন (Withdraw)',
-                    amount: amt,
-                    category: 'উত্তোলন'
-                });
-                localStorage.setItem('oikko_passbook_logs', JSON.stringify(passbookLogs));
-
-                alert("✅ সফলভাবে প্রফিট উত্তোলন করা হয়েছে!");
-                loadSelectedMemberPassbook();
-            }
-        }
-
-        function toggleAccountStatus() {
-            if(!currentMember) return;
-            let newStatus = currentMember.status === 'সাময়িক বন্ধ' ? 'সক্রিয়' : 'সাময়িক বন্ধ';
-            if(confirm("⚠️ কনফার্মেশন: আপনি কি এই সদস্যের অ্যাকাউন্ট স্ট্যাটাস পরিবর্তন করে '" + newStatus + "' করতে চান?")) {
-                let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
-                let mIndex = members.findIndex(m => m.memberId === currentMemberId);
-                if(mIndex !== -1) {
-                    members[mIndex].status = newStatus;
-                    localStorage.setItem('oikko_members', JSON.stringify(members));
-                    alert("অ্যাকাউন্ট স্ট্যাটাস আপডেট করা হয়েছে!");
-                    loadSelectedMemberPassbook();
-                }
-            }
-        }
-
-        function deleteMemberData() {
-            if(!currentMember) return;
-            if(confirm("⚠️ চূড়ান্ত সতর্কতা: আপনি কি নিশ্চিতভাবে এই সদস্যকে সিস্টেম থেকে স্থায়ীভাবে ডিলিট করতে চান?")) {
-                let members = JSON.parse(localStorage.getItem('oikko_members') || '[]');
-                members = members.filter(m => m.memberId !== currentMemberId);
-                localStorage.setItem('oikko_members', JSON.stringify(members));
-                alert("সদস্য সফলভাবে মুছে ফেলা হয়েছে।");
-                location.reload();
-            }
-        }
-
-        function sharePassbookLink() {
-            if(!currentMember) return;
-            navigator.clipboard.writeText(window.location.origin + window.location.pathname + '?id=' + currentMemberId);
-            alert("🔗 সদস্যের ডিজিটাল পাসবুক লিংক কপি করা হয়েছে!");
-        }
-    </script>
-
-
-
+    
 <script>
-(function(){
-  if(typeof window.loadSelectedMemberPassbook === "function"){
-    var origLoad = window.loadSelectedMemberPassbook;
-    window.loadSelectedMemberPassbook = function(){
-      origLoad.apply(this, arguments);
-      try{
-        var sel = document.getElementById("globalMemberSelect");
-        var mid = sel ? String(sel.value || "").trim() : "";
-        if(!mid) return;
-        var logs = JSON.parse(localStorage.getItem("oikko_passbook_logs") || "[]");
-        var totalDist = 0;
-        logs.forEach(function(l){
-          if(String(l.memberId || "").trim() === mid && (l.category === "প্রফিট বন্টন" || l.type === "profit_distribution" || /বন্টন|বণ্টন/i.test(String(l.category || "")))){
-            totalDist += (parseFloat(l.amount) || 0);
-          }
-        });
-        var act = JSON.parse(localStorage.getItem("oikko_member_actions_" + mid) || '{"reinvest":0,"withdraw":0,"paidFromProfit":0}');
-        var objDist = parseFloat(act.distributedProfit) || 0;
-        var grossProfit = Math.max(totalDist, objDist);
-        var netProfit = Math.max(0, Math.round((grossProfit - (parseFloat(act.reinvest)||0) - (parseFloat(act.withdraw)||0) - (parseFloat(act.paidFromProfit)||0)) * 100) / 100);
-        availableProfit = netProfit;
-        var box = document.getElementById("boxProfit");
-        if(box) box.innerText = "৳" + netProfit.toLocaleString();
-      }catch(e){}
-    };
-    window.loadSelectedMemberPassbook();
-  }
-})();
-</script>
-
-<!-- OIKKO_PASSBOOK_SHARES_V5 -->
-<script>
-(function(){
-  function getShareNum(m){
-    if(!m || typeof m !== "object") return 0;
-    var keys = ["shareCount", "shares", "share", "totalShares", "shareQty", "share_count", "memberShares"];
-    for(var i=0;i<keys.length;i++){
-      if(m[keys[i]] !== undefined && m[keys[i]] !== null && String(m[keys[i]]).trim() !== ""){
-        var n = parseInt(String(m[keys[i]]).replace(/[^0-9]/g, ""), 10);
-        if(isFinite(n) && n >= 0) return n;
-      }
-    }
-    return 1;
-  }
-
-  function renderShareBadge(){
-    var sel = document.getElementById("globalMemberSelect");
-    var mid = sel ? String(sel.value || "").trim() : "";
-    var members = [];
-    try{ members = JSON.parse(localStorage.getItem("oikko_members") || "[]") || []; }catch(e){}
-    var m = members.find(function(x){
-      return String(x.memberId || x.id || x.rollNo || x.roll || "").trim() === mid;
-    }) || members[0];
-    if(!m) return;
-
-    var count = getShareNum(m);
-    var badge = document.getElementById("oikkoMemberShareBadge");
-    if(!badge){
-      badge = document.createElement("div");
-      badge.id = "oikkoMemberShareBadge";
-      badge.style.cssText = "margin-top:6px;padding:6px 10px;background:#ecfdf5;border:1px solid #10b981;border-radius:6px;font-weight:600;color:#065f46;font-size:13px;";
-      var card = document.getElementById("profileCard") || (sel && sel.parentElement) || document.body;
-      card.appendChild(badge);
-    }
-    badge.textContent = "শেয়ার সংখ্যা: " + count + " টি";
-  }
-
-  if(typeof window.loadSelectedMemberPassbook === "function"){
-    var orig = window.loadSelectedMemberPassbook;
-    window.loadSelectedMemberPassbook = function(){
-      orig.apply(this, arguments);
-      renderShareBadge();
-    };
-  }
-  window.addEventListener("load", function(){
-    renderShareBadge();
-    setInterval(renderShareBadge, 600);
-  });
-  document.addEventListener("change", function(){ setTimeout(renderShareBadge, 40); }, true);
-})();
-</script>
-
-<!-- OIKKO_PASSBOOK_ADV_PROF_SYNC -->
-<script>
-(function(){
-  function syncPassbookAdvProf(){
-    try{
-      var reps = JSON.parse(localStorage.getItem("oikko_repayments") || "[]");
-      var loans = JSON.parse(localStorage.getItem("oikko_loans") || "[]");
-      var members = JSON.parse(localStorage.getItem("oikko_members") || "[]");
-      if(!Array.isArray(reps)) return;
-
-      var loanMap = {};
-      (Array.isArray(loans) ? loans : []).forEach(function(ln){
-        var k = String(ln.loanId || ln.id || "");
-        if(k) loanMap[k] = ln;
-      });
-
-      var advByMember = {}, profByMember = {};
-      reps.forEach(function(r){
-        var ln = loanMap[String(r.loanId || r.id || "")] || {};
-        var mNum = String(r.memberNumber || ln.memberNumber || "").trim();
-        var mName = String(r.memberName || ln.memberName || "").trim();
-        var key = mNum || mName;
-        if(!key) return;
-        var adv = parseFloat(r.advancePart || 0) || 0;
-        var prf = parseFloat(r.profitPart || 0) || 0;
-        advByMember[key] = (advByMember[key] || 0) + adv;
-        profByMember[key] = (profByMember[key] || 0) + prf;
-        if(mNum && mName && mNum !== mName){
-          advByMember[mName] = (advByMember[mName] || 0) + adv;
-          profByMember[mName] = (profByMember[mName] || 0) + prf;
-        }
-      });
-
-      (Array.isArray(members) ? members : []).forEach(function(m){
-        var mid = String(m.memberNumber || m.id || m.memberId || "").trim();
-        var mnm = String(m.memberName || m.name || "").trim();
-        var k = mid || mnm;
-        if(!k) return;
-        var actKey = "oikko_member_actions_" + (mid || mnm);
-        var act = {};
-        try{ act = JSON.parse(localStorage.getItem(actKey) || "{}"); }catch(e){ act = {}; }
-        act.advanceSavings = Math.round(((advByMember[mid] || advByMember[mnm] || 0)) * 100) / 100;
-        act.memberProfit = Math.round(((profByMember[mid] || profByMember[mnm] || 0)) * 100) / 100;
-        localStorage.setItem(actKey, JSON.stringify(act));
-      });
-    }catch(e){}
-  }
-
-  window.addEventListener("storage", syncPassbookAdvProf);
-  setTimeout(syncPassbookAdvProf, 180);
-})();
-</script>
-
-<!-- OIKKO_ADVANCE_TO_PROFIT_AND_INSTALLMENT_LABEL_FIX -->
-<script>
-(function(){
-  function num(v){
-    var n = parseFloat(String(v === undefined || v === null ? 0 : v).replace(/[^0-9.-]/g, ""));
-    return isNaN(n) ? 0 : n;
-  }
-  function arr(k){
-    try { var v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; }
-    catch(e){ return []; }
-  }
-  function obj(k){
-    try { var v = JSON.parse(localStorage.getItem(k) || "{}"); return (v && typeof v === "object") ? v : {}; }
-    catch(e){ return {}; }
-  }
-
-  function getCurMember(){
-    var members = arr("oikko_members");
-    var sel = document.getElementById("globalMemberSelect");
-    var mid = "";
-    try { if (typeof currentMemberId !== "undefined" && currentMemberId) mid = String(currentMemberId).trim(); } catch(e){}
-    if (!mid && sel && sel.value) mid = String(sel.value).trim();
-    var m = null;
-    if (mid && members.length){
-      m = members.find(function(x){
-        return String(x.memberId || x.id || x.rollNo || "").trim() === mid;
-      });
-    }
-    if (!m){
-      try { if (typeof currentMember !== "undefined" && currentMember) m = currentMember; } catch(e){}
-    }
-    return m || null;
-  }
-
-  function detectInstallmentLabel(memberLoan){
-    var rawText = "";
-    if (memberLoan && typeof memberLoan === "object"){
-      rawText = [
-        memberLoan.loanType, memberLoan.type, memberLoan.installmentType,
-        memberLoan.paymentType, memberLoan.mode, memberLoan.scheduleType, memberLoan.termType
-      ].filter(Boolean).join(" ").toLowerCase();
-      var weeks = parseInt(memberLoan.totalWeeks || memberLoan.weeks || 0);
-      var months = parseInt(memberLoan.totalMonths || memberLoan.months || 0);
-      if (rawText.indexOf("monthly") !== -1 || rawText.indexOf("মাস") !== -1 || (months > 0 && !weeks)){
-        return "মাসিক কিস্তি";
-      }
-      if (rawText.indexOf("weekly") !== -1 || rawText.indexOf("সপ্তাহ") !== -1 || weeks > 0){
-        return "সাপ্তাহিক কিস্তি";
-      }
-    }
-    // Check visible text inside loan/investment detail container for monthly hints
-    var pageTxt = (document.body && document.body.innerText) ? document.body.innerText : "";
-    if (pageTxt.indexOf("মাসিক") !== -1 && pageTxt.indexOf("সাপ্তাহিক কিস্তি") !== -1){
-      var loanSection = Array.from(document.querySelectorAll("div, section, table")).find(function(el){
-        var t = el.innerText || "";
-        return t.indexOf("ঋণ") !== -1 && t.indexOf("সাপ্তাহিক কিস্তি") !== -1 && t.length < 2500;
-      });
-      if (loanSection && (loanSection.innerText || "").indexOf("মাসিক") !== -1){
-        return "মাসিক কিস্তি";
-      }
-    }
-    return "সাপ্তাহিক কিস্তি";
-  }
-
-  function updateInstallmentLabels(memberLoan){
-    var targetLabel = detectInstallmentLabel(memberLoan);
-    var oppositeLabel = (targetLabel === "মাসিক কিস্তি") ? "সাপ্তাহিক কিস্তি" : "মাসিক কিস্তি";
-    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
-    var node;
-    while ((node = walker.nextNode())){
-      if (!node.nodeValue || node.nodeValue.indexOf(oppositeLabel) === -1) continue;
-      var parentEl = node.parentElement;
-      if (!parentEl) continue;
-      var secTxt = parentEl.closest ? ((parentEl.closest("div, section, tr, li") || parentEl).innerText || "") : "";
-      if (targetLabel === "মাসিক কিস্তি"){
-        if (secTxt.indexOf("ঋণ") !== -1 || secTxt.indexOf("বিনিয়োগ") !== -1 || secTxt.indexOf("কিস্তি") !== -1){
-          node.nodeValue = node.nodeValue.replace(/সাপ্তাহিক কিস্তি/g, "মাসিক কিস্তি");
-        }
-      }
-    }
-  }
-
-  function applyAdvanceToProfitAndLabels(){
-    var m = getCurMember();
-    if (!m) return;
-    var mid = String(m.memberId || m.id || m.rollNo || "").trim();
-    var mName = String(m.fullName || m.name || "").trim();
-
-    var loans = arr("oikko_loans");
-    var memberLoans = loans.filter(function(ln){
-      if (!ln || typeof ln !== "object") return false;
-      var lid = String(ln.memberId || ln.id || "").trim();
-      var lnm = String(ln.memberName || "").trim();
-      return (mid && lid && lid === mid) || (!lid && mName && lnm && lnm === mName);
-    });
-    var loanIdSet = {};
-    memberLoans.forEach(function(ln){
-      if (ln.loanId) loanIdSet[String(ln.loanId).trim()] = true;
-    });
-
-    var reps = arr("oikko_repayments");
-    var advTotal = 0;
-    reps.forEach(function(rp){
-      if (!rp || typeof rp !== "object") return;
-      var rid = String(rp.memberId || rp.id || "").trim();
-      var rnm = String(rp.memberName || "").trim();
-      var rLoanId = String(rp.loanId || "").trim();
-      var match = (mid && rid && rid === mid) || (!rid && mName && rnm && rnm === mName) || (rLoanId && loanIdSet[rLoanId]);
-      if (match){
-        advTotal += num(rp.advancePart || rp.advanceReturn || rp.advanceAmount);
-      }
-    });
-
-    var act = obj("oikko_member_actions_" + mid);
-    var reinvestUsed = num(act.reinvest);
-    var withdrawUsed = num(act.withdraw);
-    var paidLoanUsed = num(act.paidFromProfit);
-
-    var profitEl = document.getElementById("netProfit") || document.getElementById("availableProfitBox");
-    var currentShownProfit = profitEl ? num(profitEl.innerText) : 0;
-    var baseAvail = (typeof availableProfit !== "undefined") ? num(availableProfit) : currentShownProfit;
-
-    var finalProfit = Math.max(0, Math.round(Math.max(baseAvail, currentShownProfit + advTotal) - reinvestUsed - withdrawUsed - paidLoanUsed));
-    if (advTotal > 0 && finalProfit < Math.round(advTotal)){
-      finalProfit = Math.round(advTotal - reinvestUsed - withdrawUsed - paidLoanUsed);
-      if (finalProfit < 0) finalProfit = 0;
-    }
-
-    try { availableProfit = finalProfit; } catch(e){}
-    if (profitEl){
-      profitEl.innerText = "৳" + finalProfit.toLocaleString("en-BD");
-    }
-
-    updateInstallmentLabels(memberLoans[0] || null);
-  }
-
-  window.addEventListener("load", function(){ setTimeout(applyAdvanceToProfitAndLabels, 150); });
-  document.addEventListener("change", function(e){
-    if (e && e.target && e.target.id === "globalMemberSelect"){
-      setTimeout(applyAdvanceToProfitAndLabels, 150);
-    }
-  });
-  if (typeof window.loadSelectedMemberPassbook === "function" && !window.loadSelectedMemberPassbook.__advProfitHook){
-    var prevFn = window.loadSelectedMemberPassbook;
-    var nextFn = function(){
-      var res = prevFn.apply(this, arguments);
-      setTimeout(applyAdvanceToProfitAndLabels, 100);
-      return res;
-    };
-    nextFn.__advProfitHook = true;
-    window.loadSelectedMemberPassbook = nextFn;
-  }
-})();
-</script>
-<!-- /OIKKO_ADVANCE_TO_PROFIT_AND_INSTALLMENT_LABEL_FIX -->
-
-
-<!-- OIKKO_PROFIT_ADVANCE_AND_INSTALLMENT_MODE_FIX -->
-<script>
-(function(){
-  function num(v){
-    var n = parseFloat(String(v === undefined || v === null ? 0 : v).replace(/[^0-9.-]/g, ""));
-    return isNaN(n) ? 0 : n;
-  }
-  function getArr(k){
-    try { var v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; }
-    catch(e){ return []; }
-  }
-  function getObj(k){
-    try { var v = JSON.parse(localStorage.getItem(k) || "{}"); return (v && typeof v === "object") ? v : {}; }
-    catch(e){ return {}; }
-  }
-  function curMem(){
-    var members = getArr("oikko_members");
-    var sel = document.getElementById("globalMemberSelect");
-    var mid = "";
-    try { if (typeof currentMemberId !== "undefined" && currentMemberId) mid = String(currentMemberId).trim(); } catch(e){}
-    if (!mid && sel && sel.value) mid = String(sel.value).trim();
-    if (mid && members.length){
-      var f = members.find(function(x){ return String(x.memberId || x.id || x.rollNo || "").trim() === mid; });
-      if (f) return f;
-    }
-    try { if (typeof currentMember !== "undefined" && currentMember) return currentMember; } catch(e){}
-    return null;
-  }
-
-  function applyFixes(){
-    var m = curMem();
-    if (!m) return;
-    var mid = String(m.memberId || m.id || m.rollNo || "").trim();
-    var mName = String(m.fullName || m.name || "").trim();
-
-    var loans = getArr("oikko_loans");
-    var mLoans = loans.filter(function(ln){
-      if (!ln || typeof ln !== "object") return false;
-      var lid = String(ln.memberId || ln.id || "").trim();
-      var lnm = String(ln.memberName || "").trim();
-      return (mid && lid && lid === mid) || (!lid && mName && lnm && lnm === mName);
-    });
-    var loanMap = {};
-    mLoans.forEach(function(ln){ if (ln.loanId) loanMap[String(ln.loanId).trim()] = ln; });
-
-    var reps = getArr("oikko_repayments");
-    var advSum = 0;
-    reps.forEach(function(rp){
-      if (!rp || typeof rp !== "object") return;
-      var rid = String(rp.memberId || rp.id || "").trim();
-      var rnm = String(rp.memberName || "").trim();
-      var rLid = String(rp.loanId || "").trim();
-      if ((mid && rid && rid === mid) || (!rid && mName && rnm && rnm === mName) || (rLid && loanMap[rLid])){
-        advSum += num(rp.advancePart || rp.advanceReturn || rp.advanceAmount);
-      }
-    });
-
-    var act = getObj("oikko_member_actions_" + mid);
-    var actAdv = num(act.advanceSavings);
-    var totalAdv = Math.max(advSum, actAdv);
-    var reinv = num(act.reinvest);
-    var withd = num(act.withdraw);
-    var paidFromP = num(act.paidFromProfit);
-
-    var pBox = document.getElementById("boxProfit") || document.getElementById("netProfit");
-    var shownP = pBox ? num(pBox.innerText) : 0;
-    var curAvail = (typeof availableProfit !== "undefined") ? num(availableProfit) : shownP;
-    var finalP = Math.max(0, Math.round(Math.max(curAvail, shownP, totalAdv - reinv - withd - paidFromP)));
-    if (totalAdv > 0 && finalP < Math.round(totalAdv - reinv - withd - paidFromP)){
-      finalP = Math.max(0, Math.round(totalAdv - reinv - withd - paidFromP));
-    }
-    try { availableProfit = finalP; } catch(e){}
-    if (pBox) pBox.innerText = "৳" + finalP.toLocaleString("en-BD");
-
-    // Detect monthly vs weekly loan type for detail section
-    var isMonthly = false;
-    mLoans.forEach(function(ln){
-      var t = [ln.loanType, ln.type, ln.installmentType, ln.mode, ln.paymentType, ln.scheduleType].filter(Boolean).join(" ").toLowerCase();
-      if (t.indexOf("monthly") !== -1 || t.indexOf("মাস") !== -1) isMonthly = true;
-    });
-
-    var container = document.getElementById("rawLoanDetailContent");
-    if (container){
-      var txt = container.innerHTML || "";
-      if (isMonthly && txt.indexOf("সাপ্তাহিক কিস্তি") !== -1){
-        container.innerHTML = txt.replace(/সাপ্তাহিক কিস্তি/g, "মাসিক কিস্তি");
-      } else if (!isMonthly && txt.indexOf("মাসিক কিস্তি") !== -1){
-        container.innerHTML = txt.replace(/মাসিক কিস্তি/g, "সাপ্তাহিক কিস্তি");
-      }
-    }
-  }
-
-  window.addEventListener("load", function(){ setTimeout(applyFixes, 140); });
-  document.addEventListener("change", function(e){
-    if (e && e.target && e.target.id === "globalMemberSelect") setTimeout(applyFixes, 140);
-  });
-  if (typeof window.loadSelectedMemberPassbook === "function" && !window.loadSelectedMemberPassbook.__fixedAdvMode){
-    var orig = window.loadSelectedMemberPassbook;
-    var wrapped = function(){
-      var r = orig.apply(this, arguments);
-      setTimeout(applyFixes, 90);
-      return r;
-    };
-    wrapped.__fixedAdvMode = true;
-    window.loadSelectedMemberPassbook = wrapped;
-  }
-})();
-</script>
-<!-- /OIKKO_PROFIT_ADVANCE_AND_INSTALLMENT_MODE_FIX -->
-
-
-<!-- OIKKO_SHARE_LINK_STRICT_READONLY_LOCK -->
-<script>
-(function(){
-  function getSharedId(){
-    try {
-      var params = new URLSearchParams(window.location.search || "");
-      var qid = params.get("id") || params.get("memberId") || params.get("roll");
-      if (qid && String(qid).trim()) return String(qid).trim();
-    } catch(e){}
-    var h = String(window.location.hash || "");
-    var m = h.match(/(?:id|memberId)=([^&]+)/i);
-    return m ? decodeURIComponent(m[1]).trim() : "";
-  }
-
-  var sharedId = getSharedId();
-  if (!sharedId) return;
-
-  function hideAdminPanelAndBanner(){
-    // 1. Remove Read-Only bottom badge if present
-    var badge = document.getElementById("oikkoReadOnlyBanner");
-    if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
-
-    // 2. Hide Admin Control Panel container & its buttons for shared member view
-    var actionNames = ["payLoanFromProfit", "reinvestProfit", "withdrawProfit", "toggleAccountStatus", "deleteMemberData", "sharePassbookLink"];
-    document.querySelectorAll("div, section, fieldset, aside").forEach(function(box){
-      if (!box || box.tagName === "HTML" || box.tagName === "BODY") return;
-      var txt = String(box.innerText || "");
-      var hasAdminTitle = txt.indexOf("অ্যাডমিন কন্ট্রোল প্যানেল") !== -1;
-      var hasActionBtn = Array.from(box.querySelectorAll("button")).some(function(b){
-        var oc = String(b.getAttribute("onclick") || "");
-        var bt = String(b.innerText || "");
-        return actionNames.some(function(fn){ return oc.indexOf(fn) !== -1; }) ||
-               bt.indexOf("প্রফিট ফান্ড থেকে কিস্তি") !== -1 ||
-               bt.indexOf("প্রফিট রি-ইনভেস্ট") !== -1 ||
-               bt.indexOf("প্রফিট উত্তোলন") !== -1 ||
-               bt.indexOf("অ্যাকাউন্ট স্ট্যাটাস") !== -1 ||
-               bt.indexOf("সদস্য ডিলিট") !== -1 ||
-               bt.indexOf("শেয়ার লিংক") !== -1;
-      });
-      if ((hasAdminTitle || hasActionBtn) && txt.length < 1800 && !box.querySelector("table")){
-        box.style.display = "none";
-      }
-    });
-
-    document.querySelectorAll("button").forEach(function(b){
-      var oc = String(b.getAttribute("onclick") || "");
-      var bt = String(b.innerText || "");
-      if (actionNames.some(function(fn){ return oc.indexOf(fn) !== -1; }) ||
-          bt.indexOf("প্রফিট ফান্ড থেকে কিস্তি") !== -1 ||
-          bt.indexOf("প্রফিট রি-ইনভেস্ট") !== -1 ||
-          bt.indexOf("প্রফিট উত্তোলন") !== -1 ||
-          bt.indexOf("অ্যাকাউন্ট স্ট্যাটাস") !== -1 ||
-          bt.indexOf("সদস্য ডিলিট") !== -1 ||
-          bt.indexOf("শেয়ার লিংক") !== -1){
-        b.style.display = "none";
-        b.disabled = true;
-      }
-    });
-  }
-
-  function lockToSharedMember(){
-    var sel = document.getElementById("globalMemberSelect");
-    var members = [];
-    try { members = JSON.parse(localStorage.getItem("oikko_members") || "[]"); } catch(e){}
-
-    var targetMember = members.find(function(x){
-      return String(x.memberId || x.id || x.rollNo || "").trim().toLowerCase() === sharedId.toLowerCase();
-    });
-    var exactId = targetMember ? String(targetMember.memberId || targetMember.id || targetMember.rollNo || "").trim() : sharedId;
-
-    if (sel){
-      Array.from(sel.options || []).forEach(function(opt){
-        var ov = String(opt.value || "").trim().toLowerCase();
-        var ot = String(opt.textContent || "").trim().toLowerCase();
-        var matchOpt = (ov === exactId.toLowerCase()) || (ot.indexOf(exactId.toLowerCase()) !== -1);
-        if (!matchOpt && ov !== ""){
-          opt.disabled = true;
-          opt.hidden = true;
-          if (opt.parentNode) opt.parentNode.removeChild(opt);
-        }
-      });
-      if (sel.value !== exactId) sel.value = exactId;
-      sel.disabled = true;
-      sel.style.pointerEvents = "none";
-      if (sel.parentElement && sel.parentElement.tagName !== "BODY"){
-        sel.parentElement.style.display = "none";
-      }
-    }
-
-    try { currentMemberId = exactId; window.currentMemberId = exactId; } catch(e){}
-    if (targetMember){
-      try { currentMember = targetMember; window.currentMember = targetMember; } catch(e){}
-    }
-
-    ["payLoanFromProfit", "reinvestProfit", "withdrawProfit", "toggleAccountStatus", "deleteMemberData"].forEach(function(fn){
-      window[fn] = function(){
-        alert("🔒 এই লিংকটি শুধু দেখার জন্য। কোনো পরিবর্তন করা যাবে না।");
-        return false;
-      };
-    });
-
-    hideAdminPanelAndBanner();
-  }
-
-  document.addEventListener("change", function(e){
-    if (e && e.target && e.target.id === "globalMemberSelect"){
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      lockToSharedMember();
-      return false;
-    }
-  }, true);
-
-  document.addEventListener("click", function(e){
-    var target = e.target;
-    if (!target) return;
-    if (target.id === "globalMemberSelect" || (target.closest && target.closest("#globalMemberSelect"))){
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      lockToSharedMember();
-      return false;
-    }
-    var btn = target.closest ? target.closest("button, a") : null;
-    if (btn){
-      var oc = String(btn.getAttribute("onclick") || "");
-      var txt = String(btn.innerText || "");
-      if (["payLoanFromProfit", "reinvestProfit", "withdrawProfit", "toggleAccountStatus", "deleteMemberData"].some(function(fn){ return oc.indexOf(fn) !== -1; }) ||
-          txt.indexOf("কিস্তি পরিশোধ") !== -1 || txt.indexOf("রি-ইনভেস্ট") !== -1 ||
-          txt.indexOf("উত্তোলন") !== -1 || txt.indexOf("বন্ধ") !== -1 || txt.indexOf("ডিলিট") !== -1){
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        alert("🔒 এই লিংকটি শুধু দেখার জন্য। কোনো পরিবর্তন অনুমোদিত নয়।");
-        return false;
-      }
-    }
-  }, true);
-
-  if (typeof window.loadSelectedMemberPassbook === "function" && !window.loadSelectedMemberPassbook.__sharedLocked){
-    var origLoad = window.loadSelectedMemberPassbook;
-    window.loadSelectedMemberPassbook = function(){
-      var sel = document.getElementById("globalMemberSelect");
-      if (sel && sel.value !== sharedId) sel.value = sharedId;
-      try { currentMemberId = sharedId; } catch(e){}
-      var res = origLoad.apply(this, arguments);
-      setTimeout(lockToSharedMember, 60);
-      return res;
-    };
-    window.loadSelectedMemberPassbook.__sharedLocked = true;
-  }
-
-  window.addEventListener("load", function(){
-    lockToSharedMember();
-    setTimeout(lockToSharedMember, 150);
-  });
-  setInterval(lockToSharedMember, 700);
-})();
-</script>
-<!-- /OIKKO_SHARE_LINK_STRICT_READONLY_LOCK -->
-
-
-<script src="security-system.js"></script>
-<script src="gate_ui.js"></script>
-<script src="owner_ui.js"></script>
-<script src="security-gate.js"></script>
-
-<script id="royhatiPassbookDropdownFixV42">
-(function () {
-  if (window.__royhatiPassbookDropdownFixV42) return;
-  window.__royhatiPassbookDropdownFixV42 = true;
-
-  function collectMembersFromStorage() {
-    const found = [];
-    const seen = new Set();
-
-    function pushCandidate(item) {
-      if (!item || typeof item !== "object") return;
-      const name = String(
-        item.name || item.memberName || item.fullName || item.sodossoName || item.নাম || ""
-      ).trim();
-      const roll = String(
-        item.roll || item.rollNo || item.memberId || item.id || item.code || item.রোল || ""
-      ).trim();
-      const mob = String(item.mobile || item.phone || item.mob || "").trim();
-      if (!name && !roll) return;
-      const key = (roll + "|" + name + "|" + mob).toLowerCase();
-      if (seen.has(key)) return;
-      seen.add(key);
-      found.push({
-        id: item.id || roll || name,
-        roll: roll,
-        name: name || roll,
-        mobile: mob,
-        raw: item
-      });
-    }
-
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i) || "";
-        if (/member|sodosso|samity|somiti|royhati|oikko|user/i.test(k) && !/log|inv/i.test(k)) {
-          const raw = localStorage.getItem(k);
-          if (!raw) continue;
-          try {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-              parsed.forEach(pushCandidate);
-            } else if (parsed && typeof parsed === "object") {
-              if (Array.isArray(parsed.members)) parsed.members.forEach(pushCandidate);
-              else if (Array.isArray(parsed.data)) parsed.data.forEach(pushCandidate);
-              else pushCandidate(parsed);
-            }
-          } catch (_) {}
-        }
-      }
-    } catch (_) {}
-
-    if (Array.isArray(window.members)) window.members.forEach(pushCandidate);
-    if (Array.isArray(window.allMembers)) window.allMembers.forEach(pushCandidate);
-    return found;
-  }
-
-  function populatePassbookSelects() {
-    const selects = Array.from(document.querySelectorAll("select"));
-    if (selects.length === 0) return;
-
-    const members = collectMembersFromStorage();
-
-    selects.forEach((sel) => {
-      sel.disabled = false;
-      sel.style.pointerEvents = "auto";
-      sel.style.opacity = "1";
-
-      const realOptions = Array.from(sel.options).filter((o) => String(o.value || "").trim() !== "");
-      if (realOptions.length === 0 && members.length > 0) {
-        const firstOpt = sel.options[0];
-        sel.innerHTML = "";
-        if (firstOpt) {
-          sel.appendChild(firstOpt);
-        } else {
-          const ph = document.createElement("option");
-          ph.value = "";
-          ph.textContent = "-- সকল সদস্যের তালিকা থেকে একজন সদস্য সিলেক্ট করুন --";
-          sel.appendChild(ph);
-        }
-
-        members.forEach((m, idx) => {
-          const opt = document.createElement("option");
-          opt.value = String(m.id || m.roll || idx);
-          opt.textContent = (m.roll ? m.roll + " - " : "") + m.name + (m.mobile ? " (" + m.mobile + ")" : "");
-          sel.appendChild(opt);
-        });
-      }
-
-      if (!sel.__royhatiBoundV42) {
-        sel.__royhatiBoundV42 = true;
-        sel.addEventListener("change", function () {
-          const val = sel.value;
-          if (!val) return;
-          const chosen = members.find((m) => String(m.id) === String(val) || String(m.roll) === String(val));
-          if (chosen) {
-            try {
-              localStorage.setItem("selectedPassbookMember", JSON.stringify(chosen.raw || chosen));
-              localStorage.setItem("currentPassbookMemberId", String(chosen.id));
-            } catch (_) {}
-          }
-          if (typeof window.loadSelectedMemberPassbook === "function") {
-            try { window.loadSelectedMemberPassbook(val); } catch (_) {}
-          }
-          if (typeof window.loadMemberPassbook === "function") {
-            try { window.loadMemberPassbook(val); } catch (_) {}
-          }
-          if (typeof window.renderPassbook === "function") {
-            try { window.renderPassbook(val); } catch (_) {}
-          }
-        });
-      }
-    });
-  }
-
-  setInterval(populatePassbookSelects, 400);
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", populatePassbookSelects);
-  } else {
-    populatePassbookSelects();
-  }
-})();
-</script>
-
-
-
-<script id="royhatiSteadyPassbookPanelV45">
-(function () {
-  if (window.__royhatiSteadyPassbookPanelV45) return;
-  window.__royhatiSteadyPassbookPanelV45 = true;
-
-  var q = window.location.search || "";
-  var hsh = window.location.hash || "";
-  var isSharedMemberUrl = /[?&](member|roll|id|code|pb|passbook_id)=/i.test(q + hsh);
-
-  function findAdminPanelBox() {
-    var all = Array.from(document.querySelectorAll("div,section,article"));
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i];
-      var txt = (el.textContent || "").trim();
-      if (
-        txt.indexOf("অ্যাডমিন কন্ট্রোল প্যানেল") !== -1 &&
-        (txt.indexOf("প্রফিট ফান্ড") !== -1 || txt.indexOf("শেয়ার লিংক") !== -1 || el.querySelector(".admin-btn")) &&
-        txt.length < 600
-      ) {
-        return el;
-      }
-    }
-    return null;
-  }
-
-  function updateAdminPanelSteady() {
-    var panel = findAdminPanelBox();
-    var sel = document.getElementById("globalMemberSelect") || document.querySelector("select");
-
-    if (isSharedMemberUrl) {
-      // Shared member passbook link: NEVER show admin control panel or select box or dashboard links
-      if (panel) panel.style.setProperty("display", "none", "important");
-      var selBox = sel ? sel.closest(".select-box-section,div") : null;
-      if (selBox && /ডিজিটালs*পাসবুকs*দেখতেs*সদস্যs*সিলেক্ট/.test(selBox.textContent || "")) {
-        selBox.style.setProperty("display", "none", "important");
-      }
-      document.querySelectorAll("a,button").forEach(function (el) {
-        var href = (el.getAttribute && el.getAttribute("href")) || "";
-        var txt = (el.textContent || "").trim();
-        if (/index.html|ড্যাশবোর্ড|dashboard|অ্যাডমিন|admin/i.test(href + " " + txt)) {
-          el.style.setProperty("display", "none", "important");
-        }
-      });
-      return;
-    }
-
-    // Admin view: show admin control panel ONLY AFTER a member is selected
-    var selectedVal = sel ? String(sel.value || "").trim() : "";
-    if (!panel) return;
-
-    if (!selectedVal) {
-      panel.style.setProperty("display", "none", "important");
-    } else {
-      panel.style.setProperty("display", "block", "important");
-      panel.style.setProperty("visibility", "visible", "important");
-      panel.style.setProperty("opacity", "1", "important");
-      panel.querySelectorAll("button,.admin-btn,div").forEach(function (child) {
-        child.hidden = false;
-        child.style.setProperty("visibility", "visible", "important");
-        child.style.setProperty("opacity", "1", "important");
-        if (child.tagName === "BUTTON" || /admin-btn/i.test(child.className || "")) {
-          child.style.setProperty("display", "inline-block", "important");
-        }
-      });
-    }
-  }
-
-  function bindSteadyListeners() {
-    updateAdminPanelSteady();
-    var sel = document.getElementById("globalMemberSelect") || document.querySelector("select");
-    if (sel && !sel.__royhatiSteadyBoundV45) {
-      sel.__royhatiSteadyBoundV45 = true;
-      sel.addEventListener("change", function () {
-        setTimeout(updateAdminPanelSteady, 20);
-      });
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bindSteadyListeners);
-  } else {
-    bindSteadyListeners();
-  }
-  window.addEventListener("load", bindSteadyListeners);
-  setTimeout(bindSteadyListeners, 500);
-})();
-</script>
-
-<script id="royhatiBackBtnAndRefreshV46">
-(function () {
-  if (window.__royhatiBackBtnAndRefreshV46) return;
-  window.__royhatiBackBtnAndRefreshV46 = true;
-
-  const MOD_KEY = "royhati_active_module_v46";
-  const AUTH_PERSIST_KEY = "royhati_keep_logged_in_v46";
-
-  // Remove "← ড্যাশবোর্ডে ফিরে যান" button cleanly
-  function removeDashboardBackButtons() {
-    if (!document.body) return;
-    document.querySelectorAll("a,button,div,span").forEach((el) => {
-      const txt = (el.textContent || "").replace(/s+/g, " ").trim();
-      if (txt === "← ড্যাশবোর্ডে ফিরে যান" || txt === "ড্যাশবোর্ডে ফিরে যান") {
-        el.remove();
-      }
-    });
-  }
-
-  // Track active module / tab / modal so refresh stays right where user is
-  function saveCurrentLocationState() {
-    try {
-      const hash = window.location.hash || "";
-      const activeMod =
-        document.querySelector(".module-card.active, .tab-pane.active, [data-module].active, .modal.show, .modal.active");
-      const modId = activeMod ? (activeMod.id || activeMod.getAttribute("data-module") || "") : "";
-      localStorage.setItem(MOD_KEY, JSON.stringify({ hash, modId, ts: Date.now() }));
-      localStorage.setItem(AUTH_PERSIST_KEY, "1");
-    } catch (_) {}
-  }
-
-  function restoreCurrentLocationState() {
-    try {
-      const raw = localStorage.getItem(MOD_KEY);
-      if (!raw) return;
-      const st = JSON.parse(raw);
-      if (st && st.modId) {
-        const target = document.getElementById(st.modId);
-        if (target && typeof target.click === "function" && !target.classList.contains("active")) {
-          target.click();
-        }
-      }
-    } catch (_) {}
-  }
-
-  // Keep session alive on reload/refresh (only clear when explicit logout button is clicked)
-  document.addEventListener("click", (e) => {
-    const btn = e.target && e.target.closest ? e.target.closest("button,a") : null;
-    if (btn) {
-      const t = (btn.textContent || "").trim();
-      if (/লগআউট|logout|বেরs*হোন/i.test(t) && !/ড্যাশবোর্ডেs*ফিরে/i.test(t)) {
-        try {
-          localStorage.removeItem(MOD_KEY);
-          localStorage.removeItem(AUTH_PERSIST_KEY);
-          sessionStorage.removeItem("royhati_tab_unlocked_v36");
-        } catch (_) {}
-      } else {
-        setTimeout(saveCurrentLocationState, 80);
-      }
-    }
-  }, true);
-
-  window.addEventListener("beforeunload", saveCurrentLocationState);
-  window.addEventListener("hashchange", saveCurrentLocationState);
-
-  function runV46() {
-    removeDashboardBackButtons();
-    restoreCurrentLocationState();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", runV46);
-  } else {
-    runV46();
-  }
-  setTimeout(runV46, 300);
-})();
-</script>
-<script>
-/* royhati_btn_restore_v39 */
+/* royhati_pb_v41 */
 (function(){
   function dn(v){
     var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
     return String(v||"").replace(/[০-৯]/g,function(c){return m[c]||c;}).replace(/[^0-9]/g,"").trim();
   }
 
-  function unlockAllButtons(){
-    document.querySelectorAll("button,a,[role=button],select,input").forEach(function(el){
-      if(el.hasAttribute("disabled") && !/passbook/i.test(el.id||"")){
-        el.removeAttribute("disabled");
-      }
-      el.style.pointerEvents = "auto";
+  function getSelectedMemberKey(){
+    var sel = document.querySelector("select");
+    if(!sel) return "";
+    var opt = sel.options && sel.options[sel.selectedIndex];
+    return ((opt && (opt.value || opt.textContent)) || sel.value || "").trim();
+  }
+
+  function getStatusMap(){
+    try{ return JSON.parse(localStorage.getItem("royhati_pb_account_status_v41") || "{}"); }catch(e){ return {}; }
+  }
+
+  function saveStatusMap(map){
+    try{ localStorage.setItem("royhati_pb_account_status_v41", JSON.stringify(map)); }catch(e){}
+  }
+
+  function applyStatusRules(){
+    var key = getSelectedMemberKey();
+    if(!key) return;
+    var map = getStatusMap();
+    var st = map[key] || "";
+    var delBtn = Array.prototype.slice.call(document.querySelectorAll("button")).find(function(b){
+      return /সদস্য ডিলিট করুন/.test(b.textContent||"");
     });
-  }
-
-  function bindDeleteFallback(){
-    document.querySelectorAll("button").forEach(function(btn){
-      if(btn.dataset && btn.dataset.r39Bound) return;
-      var label = (btn.innerText || btn.textContent || "").trim();
-      if(/সদস্য ডিলিট করুন|ডিলিট করুন|অ্যাকাউন্ট ডিলিট/i.test(label)){
-        btn.dataset.r39Bound = "1";
-        btn.addEventListener("click", function(){
-          setTimeout(function(){
-            var sels = document.querySelectorAll("select");
-            sels.forEach(function(s){
-              if(s.options && s.options.length > 0){
-                var opt = s.options[s.selectedIndex];
-                if(opt && opt.value){
-                  try{
-                    var uKey = "royhati_samiti_users_v2";
-                    var users = JSON.parse(localStorage.getItem(uKey) || "[]");
-                    if(Array.isArray(users)){
-                      var target = dn(opt.value);
-                      var filtered = users.filter(function(u){
-                        return dn(u.mobile || u.phone || u.id || "") !== target && String(u.name || "") !== String(opt.textContent || "").trim();
-                      });
-                      localStorage.setItem(uKey, JSON.stringify(filtered));
-                    }
-                  }catch(e){}
-                }
-              }
-            });
-          }, 80);
-        });
-      }
+    var togBtn = Array.prototype.slice.call(document.querySelectorAll("button")).find(function(b){
+      return /অ্যাকাউন্ট স্ট্যাটাস/.test(b.textContent||"");
     });
+    if(st === "fixed"){
+      if(delBtn){ delBtn.disabled = true; delBtn.style.opacity = "0.5"; }
+      if(togBtn){ togBtn.disabled = true; togBtn.style.opacity = "0.5"; }
+    } else {
+      if(delBtn){ delBtn.disabled = false; delBtn.style.opacity = "1"; }
+      if(togBtn){ togBtn.disabled = false; togBtn.style.opacity = "1"; }
+    }
   }
 
-  function run(){
-    unlockAllButtons();
-    bindDeleteFallback();
+  window.fixAccountPermanent = function(){
+    var key = getSelectedMemberKey();
+    if(!key){ alert("আগে সদস্য সিলেক্ট করুন।"); return; }
+    var map = getStatusMap();
+    if(map[key] === "fixed"){
+      alert("এই অ্যাকাউন্টটি ইতিমধ্যে স্থায়ীভাবে ফিক্স করা আছে।");
+      return;
+    }
+    if(!confirm("সতর্কতা: অ্যাকাউন্টটি ফিক্স করলে আর চালু বা ডিলিট করা যাবে না, তবে তথ্য সংরক্ষিত থাকবে। নিশ্চিতভাবে ফিক্স করতে চান?")) return;
+    map[key] = "fixed";
+    saveStatusMap(map);
+    applyStatusRules();
+    alert("অ্যাকাউন্ট ফিক্স করা হয়েছে (চালু বা ডিলিট করা যাবে না, তথ্য সংরক্ষিত আছে)।");
+  };
+
+  var origToggle = window.toggleAccountStatus;
+  window.toggleAccountStatus = function(){
+    var key = getSelectedMemberKey();
+    var map = getStatusMap();
+    if(key && map[key] === "fixed"){
+      alert("এই অ্যাকাউন্টটি ফিক্স করা আছে, তাই চালু বা বন্ধ করা যাবে না।");
+      return;
+    }
+    if(typeof origToggle === "function"){
+      origToggle.apply(this, arguments);
+    }
+    if(key){
+      map[key] = (map[key] === "closed") ? "active" : "closed";
+      saveStatusMap(map);
+    }
+  };
+
+  var origDelete = window.deleteMemberData;
+  window.deleteMemberData = function(){
+    var key = getSelectedMemberKey();
+    var map = getStatusMap();
+    if(key && map[key] === "fixed"){
+      alert("এই অ্যাকাউন্টটি ফিক্স করা আছে, তাই ডিলিট করা যাবে না।");
+      return;
+    }
+    if(!confirm("সদস্য এবং তার সমস্ত সঞ্চয়, ঋণ ও পাসবুক তথ্য স্থায়ীভাবে মুছে ফেলতে চান?")) return;
+    if(typeof origDelete === "function"){
+      origDelete.apply(this, arguments);
+    }
+    var digits = dn(key);
+    Object.keys(localStorage).forEach(function(k){
+      if(k === "royhati_pb_account_status_v41") return;
+      try{
+        var raw = localStorage.getItem(k);
+        if(!raw) return;
+        var parsed = JSON.parse(raw);
+        if(Array.isArray(parsed)){
+          var next = parsed.filter(function(item){
+            if(!item || typeof item !== "object") return true;
+            var blob = JSON.stringify(item);
+            return (!digits || blob.indexOf(digits) === -1) && (!key || blob.indexOf(key) === -1);
+          });
+          localStorage.setItem(k, JSON.stringify(next));
+        }
+      }catch(e){}
+    });
+    if(key && map[key]){ delete map[key]; saveStatusMap(map); }
+    alert("সদস্য এবং তার সমস্ত তথ্য মুছে ফেলা হয়েছে।");
+  };
+
+  var origShare = window.sharePassbookLink;
+  window.sharePassbookLink = function(){
+    var key = getSelectedMemberKey();
+    var base = location.href.split("#")[0].split("?")[0];
+    var url = base + "?passbook_view=1&pb_member=" + encodeURIComponent(key || "");
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).catch(function(){});
+    }
+    if(typeof origShare === "function"){
+      try{ origShare.call(this, url); }catch(e){}
+    }
+    alert("সদস্য পাসবুক লিংক কপি হয়েছে (লগইন ছাড়া সরাসরি পাসবুক দেখা যাবে):
+" + url);
+  };
+
+  function setupSharedPassbookDirectView(){
+    var sp = new URLSearchParams(location.search);
+    if(sp.get("passbook_view") === "1" || sp.get("pb_member")){
+      try{ sessionStorage.setItem("royhati_passbook_mode_v21", "1"); }catch(e){}
+      var target = sp.get("pb_member") || "";
+      var sel = document.querySelector("select");
+      if(sel && target){
+        for(var i = 0; i < sel.options.length; i++){
+          var o = sel.options[i];
+          if((o.value && o.value === target) || ((o.textContent||"").trim() === target)){
+            sel.selectedIndex = i;
+            sel.dispatchEvent(new Event("change", {bubbles:true}));
+            break;
+          }
+        }
+        sel.disabled = true;
+      }
+      document.querySelectorAll(".admin-panel, .admin-controls, button, a").forEach(function(el){
+        var txt = (el.innerText || el.textContent || "").trim();
+        if(/অ্যাডমিন কন্ট্রোল প্যানেল|প্রফিট ফান্ড|রি-ইনভেস্ট|উত্তোলন|অ্যাকাউন্ট স্ট্যাটাস|সদস্য ডিলিট|ফিক্স করুন|ড্যাশবোর্ড|লগআউট/i.test(txt)){
+          if(el.tagName === "BUTTON" || el.tagName === "A") el.style.display = "none";
+        }
+      });
+    }
   }
 
-  if(document.readyState === "loading"){
-    document.addEventListener("DOMContentLoaded", run);
-  } else {
-    run();
+  function init(){
+    applyStatusRules();
+    setupSharedPassbookDirectView();
+    var sel = document.querySelector("select");
+    if(sel && !sel.dataset.r41Sel){
+      sel.dataset.r41Sel = "1";
+      sel.addEventListener("change", applyStatusRules);
+    }
   }
-  window.addEventListener("load", run);
+
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+  window.addEventListener("load", init);
 })();
 </script>
 </body>
