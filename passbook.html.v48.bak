@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+
+<meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ঐক্য সঞ্চয় ও উন্নয়ন সমিতি - ডিজিটাল সদস্য পাসবুক</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4fbf7; position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+        .watermark { position: fixed; top: 55%; left: 50%; transform: translate(-50%, -50%); width: 70%; max-width: 400px; opacity: 0.25; z-index: -1; pointer-events: none; }
+        .header-container { position: relative; width: 100%; text-align: center; background: linear-gradient(135deg, #093820, #0f5132, #198754, #157347); color: white; padding: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border-bottom: 4px solid #062615; box-sizing: border-box; }
+        .header-title { margin: 0 0 2px 0; font-size: 16px; font-weight: 800; }
+        .header-main { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; }
+        .left-info, .right-info { font-size: 9px; font-weight: bold; }
+        .center-logo { height: 65px; width: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.12); padding: 2px; }
+        .header-address { font-size: 10px; font-weight: 600; opacity: 0.95; }
+        .main-container { width: 96%; max-width: 720px; margin: 12px auto; padding: 12px; background: rgba(255, 255, 255, 0.98); border-radius: 12px; border: 2px solid #198754; box-shadow: 0 4px 15px rgba(25, 135, 84, 0.15); box-sizing: border-box; }
+        .back-btn { display: inline-block; background: #6c757d; color: white; padding: 5px 10px; border-radius: 5px; text-decoration: none; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+        .select-box-section { background: #e9f7ef; border: 1.5px solid #198754; border-radius: 8px; padding: 10px; margin-bottom: 12px; text-align: center; }
+        .select-box-section label { display: block; font-size: 12px; font-weight: bold; color: #0f5132; margin-bottom: 5px; }
+        .select-box-section select { width: 100%; padding: 8px; border: 1px solid #198754; border-radius: 5px; font-size: 13px; font-weight: bold; background: #fff; }
+        .profile-card { background: linear-gradient(135deg, #0f5132, #198754); color: white; border-radius: 10px; padding: 12px; text-align: center; margin-bottom: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.15); display: none; }
+        .profile-card h3 { margin: 0 0 3px 0; font-size: 16px; }
+        .profile-card p { margin: 2px 0; font-size: 11.5px; opacity: 0.95; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; display: none; }
+        .stat-card { background: #f9fdfb; border: 1.5px solid #c3e6cb; border-radius: 8px; padding: 8px; text-align: center; }
+        .stat-card h4 { margin: 0 0 3px 0; font-size: 10.5px; color: #555; }
+        .stat-card .amount { font-size: 13px; font-weight: bold; color: #0f5132; }
+        .loan-details-box { background: #fff8e1; border: 1.5px solid #ffecb3; border-radius: 8px; padding: 10px; margin-bottom: 10px; display: none; }
+        .loan-details-box h3 { color: #856404; font-size: 12.5px; margin: 0 0 8px 0; border-bottom: 1px dashed #ffeeba; padding-bottom: 3px; }
+        .admin-controls { background: #fff3cd; border: 1px solid #ffeeba; border-radius: 8px; padding: 10px; margin-bottom: 10px; display: none; }
+        .admin-controls h4 { margin: 0 0 6px 0; font-size: 12px; color: #856404; border-bottom: 1px dashed #ffeeba; padding-bottom: 3px; }
+        .admin-btn { background: #ffc107; color: #000; border: none; padding: 6px 10px; font-size: 11px; font-weight: bold; border-radius: 4px; cursor: pointer; margin: 2px; }
+        .admin-btn.danger { background: #dc3545; color: white; }
+        .admin-btn.success { background: #198754; color: white; }
+        .compact-section { background: #f9fdfb; border: 1px solid #c3e6cb; border-radius: 8px; padding: 10px; margin-bottom: 10px; display: none; }
+        .compact-section h3 { color: #198754; font-size: 12.5px; margin: 0 0 8px 0; border-bottom: 1px dashed #b7e4c7; padding-bottom: 3px; }
+        .passbook-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+        .passbook-table th, .passbook-table td { border: 1px solid #c3e6cb; padding: 5px; text-align: center; }
+        .passbook-table th { background: #e9f7ef; color: #0f5132; }
+    </style>
+</head>
+<body>
+    <img src="logo.png" alt="Watermark Logo" class="watermark">
+    <div class="header-container">
+        <h1 class="header-title">ঐক্য সঞ্চয় ও উন্নয়ন সমিতি</h1>
+        <div class="header-main">
+            <div class="left-info">“একসাথে সঞ্চয়,<br>একসাথে উন্নয়ন”</div>
+            <img src="logo.png" alt="Logo" class="center-logo">
+            <div class="right-info">প্রতিষ্ঠা: ০২/১০/২০২৬</div>
+        </div>
+        <div class="header-address">রয়হাটি মধ্যপাড়া, ঘুরকা, রায়গঞ্জ, সিরাজগঞ্জ</div>
+    </div>
+
+    <div class="main-container">
+        
+        
+        <div class="select-box-section">
+            <label>🔍 ডিজিটাল পাসবুক দেখতে সদস্য সিলেক্ট করুন</label>
+            <select id="globalMemberSelect" onchange="loadSelectedMemberPassbook()">
+                <option value="">-- সকল সদস্যের তালিকা থেকে একজন সদস্য সিলেক্ট করুন --</option>
+            </select>
+        </div>
+
+        <div class="profile-card" id="profileCard">
+            <h3 id="pName">--</h3>
+            <p>আইডি: <span id="pId">--</span> | মোবাইল: <span id="pMobile">--</span></p>
+            <p style="background: rgba(255,255,255,0.2); display: inline-block; padding: 2px 8px; border-radius: 4px; margin-top: 4px; font-weight: bold;">
+                📅 সদস্য ভর্তির তারিখ: <span id="pAdmDate">--</span> | জন্ম তারিখ: <span id="pDob">--</span> | স্ট্যাটাস: <span id="pStatus" style="color: #ffeb3b;">সক্রিয়</span>
+            </p>
+        </div>
+
+        <div class="stats-grid" id="statsGridContainer">
+            <div class="stat-card">
+                <h4>১. মোট সাপ্তাহিক সঞ্চয় জমা</h4>
+                <div class="amount" id="boxSavings">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>২. বর্তমান সঞ্চয় ব্যালেন্স</h4>
+                <div class="amount" id="boxBalance" style="color: #198754;">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৩. অর্জিত লভ্যাংশ / প্রফিট ফান্ড</h4>
+                <div class="amount" id="boxProfit">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৪. রি-ইনভেস্টকৃত প্রফিট</h4>
+                <div class="amount" id="boxReinvest">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৫. মোট উত্তোলিত টাকা (Withdraw)</h4>
+                <div class="amount" id="boxWithdraw">৳০</div>
+            </div>
+            <div class="stat-card">
+                <h4>৬. বকেয়া সাপ্তাহিক সঞ্চয়</h4>
+                <div class="amount" id="boxDue" style="color: #dc3545;">০ সপ্তাহ (৳০)</div>
+            </div>
+        </div>
+
+        <div class="loan-details-box" id="loanDetailsContainer">
+            <h3>📉 ঋণ ও বিনিয়োগের বিস্তারিত হিসাব</h3>
+            <div style="font-size: 11.5px; line-height: 1.6;" id="loanDetailsContent"></div>
+        </div>
+
+        <div class="admin-controls" id="adminControlsContainer">
+            <h4>⚙️ অ্যাডমিন কন্ট্রোল প্যানেল (কনফার্মেশন সহ)</h4>
+            <button class="admin-btn success" onclick="payLoanFromProfit()">💳 প্রফিট ফান্ড থেকে কিস্তি পরিশোধ</button>
+            <button class="admin-btn success" onclick="reinvestProfit()">📈 প্রফিট রি-ইনভেস্ট করুন</button>
+            <button class="admin-btn" onclick="withdrawProfit()">💵 প্রফিট উত্তোলন (Withdraw)</button>
+            <button class="admin-btn" onclick="toggleAccountStatus()">🔒 অ্যাকাউন্ট স্ট্যাটাস (বন্ধ/চালু)</button>
+            <button class="admin-btn danger" onclick="deleteMemberData()">🗑️ সদস্য ডিলিট করুন</button>
+          <button class="admin-btn" style="background:#334155;color:#fff;" onclick="fixAccountPermanent()">🔒 অ্যাকাউন্ট ফিক্স করুন</button>
+            <button class="admin-btn" style="background:#17a2b8; color:white;" onclick="sharePassbookLink()">🔗 শেয়ার লিংক</button>
+        </div>
+
+        <div class="compact-section" id="historySectionContainer">
+            <h3>📜 সাপ্তাহিক সঞ্চয় ও লেনদেন পাসবুক হিস্ট্রি (তারিখ সহ)</h3>
+            <table class="passbook-table">
+                <thead>
+                    <tr>
+                        <th>তারিখ</th>
+                        <th>বিবরণ / সপ্তাহ</th>
+                        <th>পরিমাণ</th>
+                        <th>মাধ্যম / ক্যাটাগরি</th>
+                    </tr>
+                </thead>
+                <tbody id="passbookTableBody">
+                    <tr><td colspan="4" style="color:#777;">কোনো লেনদেন রেকর্ড নেই।</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="loan-details-box" id="loanHistoryContainer" style="display:none; background:#e8f8f0; border-color:#28a745;">
+            <h3 style="color:#0f5132; border-color:#b7e4c7;">📅 ঋণ ও কিস্তি পরিশোধের তারিখভিত্তিক হিস্ট্রি</h3>
+            <table class="passbook-table">
+                <thead>
+                    <tr>
+                        <th>তারিখ</th>
+                        <th>কিস্তি / সপ্তাহ</th>
+                        <th>পরিমাণ</th>
+                        <th>মাধ্যম</th>
+                    </tr>
+                </thead>
+                <tbody id="loanHistoryTableBody">
+                    <tr><td colspan="4" style="color:#777;">কোনো কিস্তি পরিশোধের রেকর্ড নেই।</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+<script>
+/* royhati_pb_v48 */
+(function(){
+  var SUPER_MOB = "01774609182";
+  function dn(v){
+    var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+    return String(v||"").replace(/[০-৯]/g,function(c){return m[c]||c;}).replace(/[^0-9]/g,"").trim();
+  }
+  function isSuper(m){
+    if(!m || typeof m !== "object") return false;
+    var mob = dn(m.mobile || m.phone || "");
+    var name = String(m.fullName || m.name || m.memberName || "").toUpperCase();
+    return mob === SUPER_MOB || name.indexOf("ABDUR SOBUR") > -1 || name.indexOf("আব্দুস সবুর") > -1;
+  }
+  function getMembers(){
+    var list = [];
+    try{ list = JSON.parse(localStorage.getItem("oikko_members") || "[]"); }catch(e){ list = []; }
+    if(!Array.isArray(list)) return [];
+    return list.filter(function(m){ return m && typeof m === "object" && !isSuper(m); });
+  }
+  function showCards(){
+    ["profileCard","statsGridContainer","loanDetailsContainer","adminControlsContainer","historySectionContainer"].forEach(function(id){
+      var el = document.getElementById(id);
+      if(!el) return;
+      el.style.display = (id === "statsGridContainer") ? "grid" : "block";
+    });
+  }
+  function syncSelect(){
+    var sel = document.getElementById("globalMemberSelect");
+    if(!sel) return;
+    sel.disabled = false;
+    sel.style.pointerEvents = "auto";
+    var members = getMembers();
+    if(!members.length) return;
+    var prev = sel.value;
+    var first = sel.options && sel.options[0] ? sel.options[0].cloneNode(true) : null;
+    sel.innerHTML = "";
+    if(first) sel.appendChild(first);
+    members.forEach(function(m, idx){
+      var mid = String(m.memberId || m.id || ("M-" + idx)).trim();
+      var name = String(m.fullName || m.name || m.memberName || ("সদস্য " + (idx + 1))).trim();
+      var mob = dn(m.mobile || m.phone || "");
+      var opt = document.createElement("option");
+      opt.value = mid;
+      opt.textContent = mid + " - " + name + (mob ? " (" + mob + ")" : "");
+      sel.appendChild(opt);
+    });
+    var sp = new URLSearchParams(location.search);
+    var sharedId = sp.get("pb_member") || "";
+    if(sharedId && Array.prototype.some.call(sel.options, function(o){ return o.value === sharedId; })){
+      sel.value = sharedId;
+    } else if(prev && Array.prototype.some.call(sel.options, function(o){ return o.value === prev; })){
+      sel.value = prev;
+    } else if(sel.options.length > 1){
+      sel.selectedIndex = 1;
+    }
+    if(typeof window.loadSelectedMemberPassbook === "function"){
+      try{ window.loadSelectedMemberPassbook(); }catch(e){}
+    }
+    if(document.getElementById("globalMemberSelect").value) showCards();
+    applyShareMode();
+  }
+  function applyShareMode(){
+    var sp = new URLSearchParams(location.search);
+    if(sp.get("passbook_view") !== "1" && !sp.get("pb_member")) return;
+    var sel = document.getElementById("globalMemberSelect");
+    if(sel) sel.disabled = true;
+    var adm = document.getElementById("adminControlsContainer");
+    if(adm) adm.style.display = "none";
+    document.querySelectorAll("a, button").forEach(function(el){
+      var t = (el.innerText || el.textContent || "").trim();
+      if(/ড্যাশবোর্ড|dashboard|লগআউট|logout|অ্যাডমিন কন্ট্রোল/i.test(t)){
+        el.style.display = "none";
+      }
+    });
+  }
+  var origShare = window.sharePassbookLink;
+  window.sharePassbookLink = function(){
+    var sel = document.getElementById("globalMemberSelect");
+    var mid = sel ? sel.value : "";
+    var url = location.href.split("#")[0].split("?")[0] + "?passbook_view=1&pb_member=" + encodeURIComponent(mid);
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(function(){});
+    if(typeof origShare === "function"){ try{ origShare.call(this, url); }catch(e){} }
+    alert("সদস্য পাসবুক লিংক কপি হয়েছে (লগইন ছাড়া শুধু পাসবুক দেখা যাবে):
+" + url);
+  };
+  function boot(){ syncSelect(); setTimeout(syncSelect, 250); setTimeout(syncSelect, 800); }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+  window.addEventListener("load", boot);
+  window.addEventListener("change", function(e){
+    if(e.target && e.target.id === "globalMemberSelect"){
+      if(typeof window.loadSelectedMemberPassbook === "function"){
+        try{ window.loadSelectedMemberPassbook(); }catch(er){}
+      }
+      setTimeout(showCards, 60);
+    }
+  });
+})();
+</script>
+</body>
+</html>
+
+</html>
+
+</html>
+
+</html>
