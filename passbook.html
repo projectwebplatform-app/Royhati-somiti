@@ -151,16 +151,22 @@
 
 
 
+
 <script>
-/* royhati_pb_v51_dropdown_admin */
+/* royhati_pb_v52_select_gate_summary */
 (function(){
   const SUPER_MOB = "01774609182";
   const sp = new URLSearchParams(location.search);
   const IS_SHARE = sp.get("passbook_view") === "1" || Boolean(sp.get("pb_member") || sp.get("member"));
+  const SECTIONS = ["profileCard","statsGridContainer","loanDetailsContainer","adminControlsContainer","historySectionContainer"];
 
   function dn(v){
     const map = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
     return String(v || "").replace(/[০-৯]/g, c => map[c] || c).replace(/[^0-9]/g, "").trim();
+  }
+  function toBn(n){
+    const map = {"0":"০","1":"১","2":"২","3":"৩","4":"৪","5":"৫","6":"৬","7":"৭","8":"৮","9":"৯"};
+    return String(n).replace(/[0-9]/g, c => map[c] || c);
   }
   function isSuper(m){
     if(!m || typeof m !== "object") return false;
@@ -168,82 +174,147 @@
     const nm = String(m.fullName || m.name || m.memberName || "").toUpperCase();
     return mob === SUPER_MOB || nm.includes("ABDUR SOBUR") || nm.includes("আব্দুস সবুর");
   }
+  function readJson(key){
+    try{
+      const raw = localStorage.getItem(key);
+      if(!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }catch(e){ return []; }
+  }
   function getMembers(){
-    let list = [];
-    try{ list = JSON.parse(localStorage.getItem("oikko_members") || "[]"); }catch(e){ list = []; }
-    if(!Array.isArray(list)) return [];
+    let list = readJson("oikko_members");
+    if(!list.length){
+      for(let i = 0; i < localStorage.length; i++){
+        const k = localStorage.key(i) || "";
+        if(/member/i.test(k) && !/auth|session|log/i.test(k)){
+          const arr = readJson(k);
+          if(arr.length && (arr[0].fullName || arr[0].name || arr[0].memberId || arr[0].mobile)){
+            list = arr;
+            break;
+          }
+        }
+      }
+    }
     return list.filter(m => m && typeof m === "object" && !isSuper(m));
   }
-  function enableAdminControls(){
-    const adm = document.getElementById("adminControlsContainer");
-    if(!adm) return;
-    if(IS_SHARE){
-      adm.remove();
-      return;
-    }
-    adm.style.display = "block";
-    adm.style.visibility = "visible";
-    adm.querySelectorAll("button, input, select").forEach(el => {
-      el.disabled = false;
-      el.removeAttribute("disabled");
-      if(el.tagName === "BUTTON") el.style.display = "";
-    });
-  }
-  function populateDropdownAndLoad(){
+  function ensureSummaryBar(members){
     const sel = document.getElementById("globalMemberSelect");
-    const members = getMembers();
-    if(sel){
-      const prev = sel.value;
-      const keepFirst = sel.options && sel.options.length ? sel.options[0].cloneNode(true) : null;
-      sel.innerHTML = "";
-      if(keepFirst){
-        keepFirst.textContent = members.length ? "সদস্য নির্বাচন করুন..." : "কোনো সদস্য পাওয়া যায়নি";
-        sel.appendChild(keepFirst);
-      }
-      members.forEach((m, i) => {
-        const mid = String(m.memberId || m.id || m.roll || ("M-" + (i + 1))).trim();
-        const name = String(m.fullName || m.name || m.memberName || ("সদস্য " + (i + 1))).trim();
-        const mob = dn(m.mobile || m.phone || "");
-        const opt = document.createElement("option");
-        opt.value = mid;
-        opt.textContent = mid + " - " + name + (mob ? " (" + mob + ")" : "");
-        sel.appendChild(opt);
-      });
-      const target = sp.get("pb_member") || sp.get("member") || prev;
-      if(target && Array.prototype.some.call(sel.options, o => o.value === target)){
-        sel.value = target;
-      } else if(sel.options.length > 1){
-        sel.selectedIndex = 1;
-      }
+    if(!sel || !sel.parentElement) return;
+    let bar = document.getElementById("passbookOverviewBar");
+    if(!bar){
+      bar = document.createElement("div");
+      bar.id = "passbookOverviewBar";
+      bar.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 14px;";
+      sel.parentElement.insertBefore(bar, sel.nextSibling);
     }
-    ["profileCard","statsGridContainer","loanDetailsContainer","historySectionContainer"].forEach(id => {
+    const total = members.length;
+    const active = members.filter(m => !String(m.status || "").includes("বন্ধ") && !String(m.status || "").includes("নিষ্ক্রিয়")).length;
+    const inactive = total - active;
+    const savings = readJson("oikko_savings").filter(s => s && (!s.status || !String(s.status).includes("বাতিল")));
+    const totalSav = savings.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+
+    const cards = [
+      ["মোট সদস্য", toBn(total) + " জন"],
+      ["সক্রিয় সদস্য", toBn(active) + " জন"],
+      ["বন্ধ/অন্যান্য", toBn(inactive) + " জন"],
+      ["মোট সঞ্চয়", "৳" + toBn(totalSav.toLocaleString())]
+    ];
+    bar.innerHTML = cards.map(([label, val]) =>
+      '<div style="background:#f2fbf5;border:1px solid #b7e1c4;border-radius:10px;padding:10px;text-align:center;">' +
+      '<div style="font-size:12px;color:#2f5d3e;">' + label + '</div>' +
+      '<div style="font-size:16px;font-weight:700;color:#0f5132;margin-top:2px;">' + val + '</div></div>'
+    ).join("");
+  }
+  function setSectionsVisible(hasMember){
+    SECTIONS.forEach(id => {
       const el = document.getElementById(id);
-      if(el) el.style.display = id === "statsGridContainer" ? "grid" : "block";
+      if(!el) return;
+      if(!hasMember){
+        el.style.display = "none";
+        return;
+      }
+      if(id === "adminControlsContainer" && IS_SHARE){
+        el.style.display = "none";
+        return;
+      }
+      el.style.display = id === "statsGridContainer" ? "grid" : "block";
     });
-    if(typeof window.loadSelectedMemberPassbook === "function"){
+    const adm = document.getElementById("adminControlsContainer");
+    if(adm && hasMember && !IS_SHARE){
+      adm.querySelectorAll("button, input, select").forEach(el => {
+        el.disabled = false;
+        el.removeAttribute("disabled");
+        if(el.tagName === "BUTTON") el.style.display = "";
+      });
+    }
+    if(IS_SHARE){
+      const sel = document.getElementById("globalMemberSelect");
+      if(sel) sel.disabled = true;
+      document.querySelectorAll("a, button").forEach(el => {
+        const txt = (el.innerText || el.textContent || "").trim();
+        const href = (el.getAttribute("href") || "").toLowerCase();
+        if(/ড্যাশবোর্ড|dashboard|লগআউট|logout|অ্যাডমিন|admin|ডিলিট|delete|withdraw|loan|reinvest/i.test(txt) || /index.html|dashboard|admin|login/i.test(href)){
+          el.style.display = "none";
+        }
+      });
+    }
+  }
+  function syncPassbook(){
+    const members = getMembers();
+    ensureSummaryBar(members);
+    const sel = document.getElementById("globalMemberSelect");
+    if(!sel) return;
+
+    const prev = sel.value;
+    const targetParam = sp.get("pb_member") || sp.get("member") || "";
+    const desired = IS_SHARE ? targetParam : prev;
+
+    sel.innerHTML = "";
+    const ph = document.createElement("option");
+    ph.value = "";
+    ph.textContent = members.length ? "-- সদস্য সিলেক্ট করুন (মোট " + toBn(members.length) + " জন) --" : "কোনো সদস্য পাওয়া যায়নি";
+    sel.appendChild(ph);
+
+    members.forEach((m, i) => {
+      const mid = String(m.memberId || m.id || m.roll || ("M-" + (i + 1))).trim();
+      const name = String(m.fullName || m.name || m.memberName || ("সদস্য " + (i + 1))).trim();
+      const mob = dn(m.mobile || m.phone || "");
+      const opt = document.createElement("option");
+      opt.value = mid;
+      opt.textContent = toBn(i + 1) + ". " + mid + " - " + name + (mob ? " (" + mob + ")" : "");
+      sel.appendChild(opt);
+    });
+
+    if(desired && Array.prototype.some.call(sel.options, o => o.value === desired)){
+      sel.value = desired;
+    } else {
+      sel.value = "";
+    }
+
+    const hasMember = Boolean(sel.value);
+    setSectionsVisible(hasMember);
+
+    if(hasMember && typeof window.loadSelectedMemberPassbook === "function"){
       try{ window.loadSelectedMemberPassbook(); }catch(e){}
     }
-    enableAdminControls();
   }
-  function boot(){
-    populateDropdownAndLoad();
-    setTimeout(populateDropdownAndLoad, 200);
-    setTimeout(populateDropdownAndLoad, 700);
-  }
-  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-  else boot();
-  window.addEventListener("load", boot);
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncPassbook);
+  else syncPassbook();
+  window.addEventListener("load", () => setTimeout(syncPassbook, 150));
   window.addEventListener("storage", e => {
-    if(!e.key || /oikko_(members|savings|loans|repayments)/.test(e.key)) populateDropdownAndLoad();
+    if(!e.key || /oikko_|member/i.test(e.key)) syncPassbook();
   });
   document.addEventListener("change", e => {
     if(e.target && e.target.id === "globalMemberSelect"){
-      setTimeout(() => {
-        if(typeof window.loadSelectedMemberPassbook === "function"){
+      const hasMember = Boolean(e.target.value);
+      setSectionsVisible(hasMember);
+      if(hasMember && typeof window.loadSelectedMemberPassbook === "function"){
+        setTimeout(() => {
           try{ window.loadSelectedMemberPassbook(); }catch(err){}
-        }
-        enableAdminControls();
-      }, 40);
+          setSectionsVisible(true);
+        }, 40);
+      }
     }
   });
 })();
