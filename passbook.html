@@ -152,8 +152,9 @@
 
 
 
+
 <script>
-/* royhati_pb_v52_select_gate_summary */
+/* royhati_pb_v53_strict_gate */
 (function(){
   const SUPER_MOB = "01774609182";
   const sp = new URLSearchParams(location.search);
@@ -205,7 +206,7 @@
     if(!bar){
       bar = document.createElement("div");
       bar.id = "passbookOverviewBar";
-      bar.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 14px;";
+      bar.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:8px;margin:10px 0 14px;";
       sel.parentElement.insertBefore(bar, sel.nextSibling);
     }
     const total = members.length;
@@ -226,19 +227,19 @@
       '<div style="font-size:16px;font-weight:700;color:#0f5132;margin-top:2px;">' + val + '</div></div>'
     ).join("");
   }
-  function setSectionsVisible(hasMember){
+  function enforceGate(hasMember){
     SECTIONS.forEach(id => {
       const el = document.getElementById(id);
       if(!el) return;
       if(!hasMember){
-        el.style.display = "none";
+        el.style.setProperty("display", "none", "important");
         return;
       }
       if(id === "adminControlsContainer" && IS_SHARE){
-        el.style.display = "none";
+        el.style.setProperty("display", "none", "important");
         return;
       }
-      el.style.display = id === "statsGridContainer" ? "grid" : "block";
+      el.style.setProperty("display", id === "statsGridContainer" ? "grid" : "block", "important");
     });
     const adm = document.getElementById("adminControlsContainer");
     if(adm && hasMember && !IS_SHARE){
@@ -293,14 +294,16 @@
     }
 
     const hasMember = Boolean(sel.value);
-    setSectionsVisible(hasMember);
-
     if(hasMember && typeof window.loadSelectedMemberPassbook === "function"){
       try{ window.loadSelectedMemberPassbook(); }catch(e){}
     }
+    enforceGate(hasMember);
   }
-  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncPassbook);
-  else syncPassbook();
+  syncPassbook();
+  setInterval(() => {
+    const sel = document.getElementById("globalMemberSelect");
+    enforceGate(Boolean(sel && sel.value));
+  }, 400);
   window.addEventListener("load", () => setTimeout(syncPassbook, 150));
   window.addEventListener("storage", e => {
     if(!e.key || /oikko_|member/i.test(e.key)) syncPassbook();
@@ -308,12 +311,13 @@
   document.addEventListener("change", e => {
     if(e.target && e.target.id === "globalMemberSelect"){
       const hasMember = Boolean(e.target.value);
-      setSectionsVisible(hasMember);
       if(hasMember && typeof window.loadSelectedMemberPassbook === "function"){
         setTimeout(() => {
           try{ window.loadSelectedMemberPassbook(); }catch(err){}
-          setSectionsVisible(true);
+          enforceGate(true);
         }, 40);
+      } else {
+        enforceGate(false);
       }
     }
   });
