@@ -148,102 +148,152 @@
         </div>
     </div>
     
+
 <script>
-/* royhati_pb_v48 */
+/* royhati_pb_v49 */
 (function(){
-  var SUPER_MOB = "01774609182";
+  const SUPER_MOB = "01774609182";
+  const sp = new URLSearchParams(location.search);
+  const IS_SHARE_VIEW = sp.get("passbook_view") === "1" || Boolean(sp.get("pb_member"));
+
   function dn(v){
-    var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
-    return String(v||"").replace(/[০-৯]/g,function(c){return m[c]||c;}).replace(/[^0-9]/g,"").trim();
+    const map = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+    return String(v || "").replace(/[০-৯]/g, c => map[c] || c).replace(/[^0-9]/g, "").trim();
   }
   function isSuper(m){
     if(!m || typeof m !== "object") return false;
-    var mob = dn(m.mobile || m.phone || "");
-    var name = String(m.fullName || m.name || m.memberName || "").toUpperCase();
-    return mob === SUPER_MOB || name.indexOf("ABDUR SOBUR") > -1 || name.indexOf("আব্দুস সবুর") > -1;
+    const mob = dn(m.mobile || m.phone || "");
+    const nm = String(m.fullName || m.name || m.memberName || "").toUpperCase();
+    return mob === SUPER_MOB || nm.includes("ABDUR SOBUR") || nm.includes("আব্দুস সবুর");
   }
   function getMembers(){
-    var list = [];
+    let list = [];
     try{ list = JSON.parse(localStorage.getItem("oikko_members") || "[]"); }catch(e){ list = []; }
     if(!Array.isArray(list)) return [];
-    return list.filter(function(m){ return m && typeof m === "object" && !isSuper(m); });
+    return list.filter(m => m && typeof m === "object" && !isSuper(m));
   }
-  function showCards(){
-    ["profileCard","statsGridContainer","loanDetailsContainer","adminControlsContainer","historySectionContainer"].forEach(function(id){
-      var el = document.getElementById(id);
-      if(!el) return;
-      el.style.display = (id === "statsGridContainer") ? "grid" : "block";
-    });
+  function setText(id, val){
+    const el = document.getElementById(id);
+    if(el) el.textContent = val;
   }
-  function syncSelect(){
-    var sel = document.getElementById("globalMemberSelect");
-    if(!sel) return;
-    sel.disabled = false;
-    sel.style.pointerEvents = "auto";
-    var members = getMembers();
-    if(!members.length) return;
-    var prev = sel.value;
-    var first = sel.options && sel.options[0] ? sel.options[0].cloneNode(true) : null;
-    sel.innerHTML = "";
-    if(first) sel.appendChild(first);
-    members.forEach(function(m, idx){
-      var mid = String(m.memberId || m.id || ("M-" + idx)).trim();
-      var name = String(m.fullName || m.name || m.memberName || ("সদস্য " + (idx + 1))).trim();
-      var mob = dn(m.mobile || m.phone || "");
-      var opt = document.createElement("option");
-      opt.value = mid;
-      opt.textContent = mid + " - " + name + (mob ? " (" + mob + ")" : "");
-      sel.appendChild(opt);
-    });
-    var sp = new URLSearchParams(location.search);
-    var sharedId = sp.get("pb_member") || "";
-    if(sharedId && Array.prototype.some.call(sel.options, function(o){ return o.value === sharedId; })){
-      sel.value = sharedId;
-    } else if(prev && Array.prototype.some.call(sel.options, function(o){ return o.value === prev; })){
-      sel.value = prev;
-    } else if(sel.options.length > 1){
-      sel.selectedIndex = 1;
-    }
-    if(typeof window.loadSelectedMemberPassbook === "function"){
-      try{ window.loadSelectedMemberPassbook(); }catch(e){}
-    }
-    if(document.getElementById("globalMemberSelect").value) showCards();
-    applyShareMode();
-  }
-  function applyShareMode(){
-    var sp = new URLSearchParams(location.search);
-    if(sp.get("passbook_view") !== "1" && !sp.get("pb_member")) return;
-    var sel = document.getElementById("globalMemberSelect");
+  function lockReadOnlyView(){
+    if(!IS_SHARE_VIEW) return;
+    const adm = document.getElementById("adminControlsContainer");
+    if(adm) adm.remove();
+    const sel = document.getElementById("globalMemberSelect");
     if(sel) sel.disabled = true;
-    var adm = document.getElementById("adminControlsContainer");
-    if(adm) adm.style.display = "none";
-    document.querySelectorAll("a, button").forEach(function(el){
-      var t = (el.innerText || el.textContent || "").trim();
-      if(/ড্যাশবোর্ড|dashboard|লগআউট|logout|অ্যাডমিন কন্ট্রোল/i.test(t)){
+    document.querySelectorAll("a, button").forEach(el => {
+      const txt = (el.innerText || el.textContent || "").trim();
+      const href = (el.getAttribute("href") || "").toLowerCase();
+      if(/ড্যাশবোর্ড|dashboard|লগআউট|logout|অ্যাডমিন|admin|ডিলিট|delete|ফিক্স|fix|withdraw|reinvest|loan/i.test(txt) || /index.html|dashboard|admin|login/i.test(href)){
         el.style.display = "none";
       }
     });
+    document.querySelectorAll("input, select, textarea").forEach(el => {
+      el.disabled = true;
+    });
   }
-  var origShare = window.sharePassbookLink;
+  function renderFallback(member){
+    if(!member) return;
+    ["profileCard","statsGridContainer","loanDetailsContainer","adminControlsContainer","historySectionContainer"].forEach(id => {
+      const el = document.getElementById(id);
+      if(!el) return;
+      el.style.display = id === "statsGridContainer" ? "grid" : "block";
+    });
+    const mid = String(member.memberId || member.id || member.roll || "");
+    setText("pName", member.fullName || member.name || member.memberName || "সদস্য");
+    setText("pId", mid);
+    setText("pMobile", member.mobile || member.phone || "");
+    setText("pAdmDate", member.admissionDate || "০২-১০-২০২৬");
+    setText("pDob", member.dob || member.birthRegNo || "পর্যায়ক্রমে");
+    setText("pStatus", member.status || "সক্রিয়");
+
+    let savings = [];
+    try{ savings = JSON.parse(localStorage.getItem("oikko_savings") || "[]"); }catch(e){ savings = []; }
+    const mName = String(member.fullName || member.name || "").trim();
+    const rows = (Array.isArray(savings) ? savings : []).filter(s => {
+      if(!s || typeof s !== "object") return false;
+      const okId = s.memberId && String(s.memberId) === mid;
+      const okName = mName && s.memberName && String(s.memberName).trim() === mName;
+      const okStatus = !s.status || !String(s.status).includes("বাতিল");
+      return (okId || okName) && okStatus;
+    });
+    let total = 0;
+    const tbody = document.getElementById("passbookTableBody");
+    if(tbody){
+      if(!rows.length){
+        tbody.innerHTML = '<tr><td colspan="4" style="color:#777;">কোনো লেনদেন পাওয়া যায়নি।</td></tr>';
+      }else{
+        tbody.innerHTML = rows.map(r => {
+          const amt = parseFloat(r.amount) || 0;
+          total += amt;
+          return '<tr><td>' + (r.depositDate || "তারিখ নেই") + '</td><td>' + (r.weekName || "সঞ্চয় জমা") + '</td><td>৳' + amt.toLocaleString() + '</td><td>' + (r.collector || r.payMethod || "হিসাব") + '</td></tr>';
+        }).join("");
+      }
+    }
+    setText("totalSavingsAmount", "৳" + total.toLocaleString());
+  }
+  function syncAndLoad(){
+    const sel = document.getElementById("globalMemberSelect");
+    const members = getMembers();
+    if(sel && members.length){
+      const prev = sel.value;
+      const first = sel.options && sel.options[0] ? sel.options[0].cloneNode(true) : null;
+      sel.innerHTML = "";
+      if(first) sel.appendChild(first);
+      members.forEach((m, i) => {
+        const mid = String(m.memberId || m.id || m.roll || ("M-" + i)).trim();
+        const name = String(m.fullName || m.name || m.memberName || ("সদস্য " + (i + 1))).trim();
+        const mob = dn(m.mobile || m.phone || "");
+        const opt = document.createElement("option");
+        opt.value = mid;
+        opt.textContent = mid + " - " + name + (mob ? " (" + mob + ")" : "");
+        sel.appendChild(opt);
+      });
+      const targetId = sp.get("pb_member") || prev;
+      if(targetId && Array.prototype.some.call(sel.options, o => o.value === targetId)){
+        sel.value = targetId;
+      } else if(sel.options.length > 1){
+        sel.selectedIndex = 1;
+      }
+    }
+    const chosenId = sel ? String(sel.value || "").trim() : "";
+    const chosen = members.find((m, i) => {
+      const ids = [m.memberId, m.id, m.roll, m.rollNo, String(i)].filter(Boolean).map(String);
+      return ids.includes(chosenId) || (dn(chosenId) && dn(m.mobile || m.phone || "") === dn(chosenId));
+    }) || members[0];
+
+    if(typeof window.loadSelectedMemberPassbook === "function"){
+      try{ window.loadSelectedMemberPassbook(); }catch(e){ renderFallback(chosen); }
+    } else {
+      renderFallback(chosen);
+    }
+
+    const adm = document.getElementById("adminControlsContainer");
+    if(adm && !IS_SHARE_VIEW){
+      adm.style.display = "block";
+      adm.querySelectorAll("button").forEach(b => { b.disabled = false; b.style.display = ""; });
+    }
+    lockReadOnlyView();
+  }
   window.sharePassbookLink = function(){
-    var sel = document.getElementById("globalMemberSelect");
-    var mid = sel ? sel.value : "";
-    var url = location.href.split("#")[0].split("?")[0] + "?passbook_view=1&pb_member=" + encodeURIComponent(mid);
-    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(function(){});
-    if(typeof origShare === "function"){ try{ origShare.call(this, url); }catch(e){} }
-    alert("সদস্য পাসবুক লিংক কপি হয়েছে (লগইন ছাড়া শুধু পাসবুক দেখা যাবে):
+    const sel = document.getElementById("globalMemberSelect");
+    const mid = encodeURIComponent((sel && sel.value) || sp.get("pb_member") || "");
+    const base = location.href.split("#")[0].split("?")[0];
+    const url = base + "?passbook_view=1&pb_member=" + mid;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    alert("সদস্যের রিড-অনলি পাসবুক লিংক কপি হয়েছে:
 " + url);
   };
-  function boot(){ syncSelect(); setTimeout(syncSelect, 250); setTimeout(syncSelect, 800); }
+  function boot(){ syncAndLoad(); setTimeout(syncAndLoad, 250); setTimeout(syncAndLoad, 800); }
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
   window.addEventListener("load", boot);
-  window.addEventListener("change", function(e){
+  window.addEventListener("change", e => {
     if(e.target && e.target.id === "globalMemberSelect"){
-      if(typeof window.loadSelectedMemberPassbook === "function"){
-        try{ window.loadSelectedMemberPassbook(); }catch(er){}
-      }
-      setTimeout(showCards, 60);
+      setTimeout(syncAndLoad, 40);
     }
   });
 })();
