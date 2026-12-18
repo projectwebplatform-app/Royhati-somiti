@@ -148,57 +148,104 @@
         </div>
     </div>
     
-
-
-
 <script>
-/* royhati_pb_global_v46 */
+/* royhati_pb_v48 */
 (function(){
   var SUPER_MOB = "01774609182";
   function dn(v){
     var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
     return String(v||"").replace(/[০-৯]/g,function(c){return m[c]||c;}).replace(/[^0-9]/g,"").trim();
   }
-  function readOikkoMembers(){
-    var raw = localStorage.getItem("oikko_members") || "[]";
+  function isSuper(m){
+    if(!m || typeof m !== "object") return false;
+    var mob = dn(m.mobile || m.phone || "");
+    var name = String(m.fullName || m.name || m.memberName || "").toUpperCase();
+    return mob === SUPER_MOB || name.indexOf("ABDUR SOBUR") > -1 || name.indexOf("আব্দুস সবুর") > -1;
+  }
+  function getMembers(){
     var list = [];
-    try{ list = JSON.parse(raw); }catch(e){ list = []; }
+    try{ list = JSON.parse(localStorage.getItem("oikko_members") || "[]"); }catch(e){ list = []; }
     if(!Array.isArray(list)) return [];
-    return list.filter(function(m){
-      if(!m || typeof m !== "object") return false;
-      var mob = dn(m.mobile || m.phone || "");
-      var name = String(m.name || m.fullName || m.memberName || "").toUpperCase();
-      return mob !== SUPER_MOB && name.indexOf("ABDUR SOBUR") === -1 && name.indexOf("আব্দুস সবুর") === -1;
+    return list.filter(function(m){ return m && typeof m === "object" && !isSuper(m); });
+  }
+  function showCards(){
+    ["profileCard","statsGridContainer","loanDetailsContainer","adminControlsContainer","historySectionContainer"].forEach(function(id){
+      var el = document.getElementById(id);
+      if(!el) return;
+      el.style.display = (id === "statsGridContainer") ? "grid" : "block";
     });
   }
-  function syncGlobalSelect(){
-    var sel = document.getElementById("globalMemberSelect") || document.querySelector("select");
+  function syncSelect(){
+    var sel = document.getElementById("globalMemberSelect");
     if(!sel) return;
     sel.disabled = false;
     sel.style.pointerEvents = "auto";
-    var members = readOikkoMembers();
+    var members = getMembers();
+    if(!members.length) return;
     var prev = sel.value;
     var first = sel.options && sel.options[0] ? sel.options[0].cloneNode(true) : null;
     sel.innerHTML = "";
     if(first) sel.appendChild(first);
     members.forEach(function(m, idx){
-      var name = String(m.name || m.fullName || m.memberName || ("সদস্য " + (idx + 1))).trim();
-      var roll = String(m.roll || m.rollNo || m.memberId || m.id || "").trim();
+      var mid = String(m.memberId || m.id || ("M-" + idx)).trim();
+      var name = String(m.fullName || m.name || m.memberName || ("সদস্য " + (idx + 1))).trim();
       var mob = dn(m.mobile || m.phone || "");
-      var val = roll || mob || name;
       var opt = document.createElement("option");
-      opt.value = val;
-      opt.textContent = (roll ? roll + " - " : "") + name + (mob ? " (" + mob + ")" : "");
+      opt.value = mid;
+      opt.textContent = mid + " - " + name + (mob ? " (" + mob + ")" : "");
       sel.appendChild(opt);
     });
-    if(prev && Array.prototype.some.call(sel.options, function(o){ return o.value === prev; })){
+    var sp = new URLSearchParams(location.search);
+    var sharedId = sp.get("pb_member") || "";
+    if(sharedId && Array.prototype.some.call(sel.options, function(o){ return o.value === sharedId; })){
+      sel.value = sharedId;
+    } else if(prev && Array.prototype.some.call(sel.options, function(o){ return o.value === prev; })){
       sel.value = prev;
+    } else if(sel.options.length > 1){
+      sel.selectedIndex = 1;
     }
+    if(typeof window.loadSelectedMemberPassbook === "function"){
+      try{ window.loadSelectedMemberPassbook(); }catch(e){}
+    }
+    if(document.getElementById("globalMemberSelect").value) showCards();
+    applyShareMode();
   }
-  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncGlobalSelect);
-  else syncGlobalSelect();
-  window.addEventListener("load", function(){ syncGlobalSelect(); setTimeout(syncGlobalSelect, 300); });
-  window.addEventListener("storage", syncGlobalSelect);
+  function applyShareMode(){
+    var sp = new URLSearchParams(location.search);
+    if(sp.get("passbook_view") !== "1" && !sp.get("pb_member")) return;
+    var sel = document.getElementById("globalMemberSelect");
+    if(sel) sel.disabled = true;
+    var adm = document.getElementById("adminControlsContainer");
+    if(adm) adm.style.display = "none";
+    document.querySelectorAll("a, button").forEach(function(el){
+      var t = (el.innerText || el.textContent || "").trim();
+      if(/ড্যাশবোর্ড|dashboard|লগআউট|logout|অ্যাডমিন কন্ট্রোল/i.test(t)){
+        el.style.display = "none";
+      }
+    });
+  }
+  var origShare = window.sharePassbookLink;
+  window.sharePassbookLink = function(){
+    var sel = document.getElementById("globalMemberSelect");
+    var mid = sel ? sel.value : "";
+    var url = location.href.split("#")[0].split("?")[0] + "?passbook_view=1&pb_member=" + encodeURIComponent(mid);
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(function(){});
+    if(typeof origShare === "function"){ try{ origShare.call(this, url); }catch(e){} }
+    alert("সদস্য পাসবুক লিংক কপি হয়েছে (লগইন ছাড়া শুধু পাসবুক দেখা যাবে):
+" + url);
+  };
+  function boot(){ syncSelect(); setTimeout(syncSelect, 250); setTimeout(syncSelect, 800); }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+  window.addEventListener("load", boot);
+  window.addEventListener("change", function(e){
+    if(e.target && e.target.id === "globalMemberSelect"){
+      if(typeof window.loadSelectedMemberPassbook === "function"){
+        try{ window.loadSelectedMemberPassbook(); }catch(er){}
+      }
+      setTimeout(showCards, 60);
+    }
+  });
 })();
 </script>
 </body>
