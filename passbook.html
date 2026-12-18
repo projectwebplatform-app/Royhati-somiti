@@ -148,168 +148,57 @@
         </div>
     </div>
     
+
+
+
 <script>
-/* royhati_pb_v41 */
+/* royhati_pb_global_v46 */
 (function(){
+  var SUPER_MOB = "01774609182";
   function dn(v){
     var m = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
     return String(v||"").replace(/[০-৯]/g,function(c){return m[c]||c;}).replace(/[^0-9]/g,"").trim();
   }
-
-  function getSelectedMemberKey(){
-    var sel = document.querySelector("select");
-    if(!sel) return "";
-    var opt = sel.options && sel.options[sel.selectedIndex];
-    return ((opt && (opt.value || opt.textContent)) || sel.value || "").trim();
-  }
-
-  function getStatusMap(){
-    try{ return JSON.parse(localStorage.getItem("royhati_pb_account_status_v41") || "{}"); }catch(e){ return {}; }
-  }
-
-  function saveStatusMap(map){
-    try{ localStorage.setItem("royhati_pb_account_status_v41", JSON.stringify(map)); }catch(e){}
-  }
-
-  function applyStatusRules(){
-    var key = getSelectedMemberKey();
-    if(!key) return;
-    var map = getStatusMap();
-    var st = map[key] || "";
-    var delBtn = Array.prototype.slice.call(document.querySelectorAll("button")).find(function(b){
-      return /সদস্য ডিলিট করুন/.test(b.textContent||"");
+  function readOikkoMembers(){
+    var raw = localStorage.getItem("oikko_members") || "[]";
+    var list = [];
+    try{ list = JSON.parse(raw); }catch(e){ list = []; }
+    if(!Array.isArray(list)) return [];
+    return list.filter(function(m){
+      if(!m || typeof m !== "object") return false;
+      var mob = dn(m.mobile || m.phone || "");
+      var name = String(m.name || m.fullName || m.memberName || "").toUpperCase();
+      return mob !== SUPER_MOB && name.indexOf("ABDUR SOBUR") === -1 && name.indexOf("আব্দুস সবুর") === -1;
     });
-    var togBtn = Array.prototype.slice.call(document.querySelectorAll("button")).find(function(b){
-      return /অ্যাকাউন্ট স্ট্যাটাস/.test(b.textContent||"");
+  }
+  function syncGlobalSelect(){
+    var sel = document.getElementById("globalMemberSelect") || document.querySelector("select");
+    if(!sel) return;
+    sel.disabled = false;
+    sel.style.pointerEvents = "auto";
+    var members = readOikkoMembers();
+    var prev = sel.value;
+    var first = sel.options && sel.options[0] ? sel.options[0].cloneNode(true) : null;
+    sel.innerHTML = "";
+    if(first) sel.appendChild(first);
+    members.forEach(function(m, idx){
+      var name = String(m.name || m.fullName || m.memberName || ("সদস্য " + (idx + 1))).trim();
+      var roll = String(m.roll || m.rollNo || m.memberId || m.id || "").trim();
+      var mob = dn(m.mobile || m.phone || "");
+      var val = roll || mob || name;
+      var opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = (roll ? roll + " - " : "") + name + (mob ? " (" + mob + ")" : "");
+      sel.appendChild(opt);
     });
-    if(st === "fixed"){
-      if(delBtn){ delBtn.disabled = true; delBtn.style.opacity = "0.5"; }
-      if(togBtn){ togBtn.disabled = true; togBtn.style.opacity = "0.5"; }
-    } else {
-      if(delBtn){ delBtn.disabled = false; delBtn.style.opacity = "1"; }
-      if(togBtn){ togBtn.disabled = false; togBtn.style.opacity = "1"; }
+    if(prev && Array.prototype.some.call(sel.options, function(o){ return o.value === prev; })){
+      sel.value = prev;
     }
   }
-
-  window.fixAccountPermanent = function(){
-    var key = getSelectedMemberKey();
-    if(!key){ alert("আগে সদস্য সিলেক্ট করুন।"); return; }
-    var map = getStatusMap();
-    if(map[key] === "fixed"){
-      alert("এই অ্যাকাউন্টটি ইতিমধ্যে স্থায়ীভাবে ফিক্স করা আছে।");
-      return;
-    }
-    if(!confirm("সতর্কতা: অ্যাকাউন্টটি ফিক্স করলে আর চালু বা ডিলিট করা যাবে না, তবে তথ্য সংরক্ষিত থাকবে। নিশ্চিতভাবে ফিক্স করতে চান?")) return;
-    map[key] = "fixed";
-    saveStatusMap(map);
-    applyStatusRules();
-    alert("অ্যাকাউন্ট ফিক্স করা হয়েছে (চালু বা ডিলিট করা যাবে না, তথ্য সংরক্ষিত আছে)।");
-  };
-
-  var origToggle = window.toggleAccountStatus;
-  window.toggleAccountStatus = function(){
-    var key = getSelectedMemberKey();
-    var map = getStatusMap();
-    if(key && map[key] === "fixed"){
-      alert("এই অ্যাকাউন্টটি ফিক্স করা আছে, তাই চালু বা বন্ধ করা যাবে না।");
-      return;
-    }
-    if(typeof origToggle === "function"){
-      origToggle.apply(this, arguments);
-    }
-    if(key){
-      map[key] = (map[key] === "closed") ? "active" : "closed";
-      saveStatusMap(map);
-    }
-  };
-
-  var origDelete = window.deleteMemberData;
-  window.deleteMemberData = function(){
-    var key = getSelectedMemberKey();
-    var map = getStatusMap();
-    if(key && map[key] === "fixed"){
-      alert("এই অ্যাকাউন্টটি ফিক্স করা আছে, তাই ডিলিট করা যাবে না।");
-      return;
-    }
-    if(!confirm("সদস্য এবং তার সমস্ত সঞ্চয়, ঋণ ও পাসবুক তথ্য স্থায়ীভাবে মুছে ফেলতে চান?")) return;
-    if(typeof origDelete === "function"){
-      origDelete.apply(this, arguments);
-    }
-    var digits = dn(key);
-    Object.keys(localStorage).forEach(function(k){
-      if(k === "royhati_pb_account_status_v41") return;
-      try{
-        var raw = localStorage.getItem(k);
-        if(!raw) return;
-        var parsed = JSON.parse(raw);
-        if(Array.isArray(parsed)){
-          var next = parsed.filter(function(item){
-            if(!item || typeof item !== "object") return true;
-            var blob = JSON.stringify(item);
-            return (!digits || blob.indexOf(digits) === -1) && (!key || blob.indexOf(key) === -1);
-          });
-          localStorage.setItem(k, JSON.stringify(next));
-        }
-      }catch(e){}
-    });
-    if(key && map[key]){ delete map[key]; saveStatusMap(map); }
-    alert("সদস্য এবং তার সমস্ত তথ্য মুছে ফেলা হয়েছে।");
-  };
-
-  var origShare = window.sharePassbookLink;
-  window.sharePassbookLink = function(){
-    var key = getSelectedMemberKey();
-    var base = location.href.split("#")[0].split("?")[0];
-    var url = base + "?passbook_view=1&pb_member=" + encodeURIComponent(key || "");
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(url).catch(function(){});
-    }
-    if(typeof origShare === "function"){
-      try{ origShare.call(this, url); }catch(e){}
-    }
-    alert("সদস্য পাসবুক লিংক কপি হয়েছে (লগইন ছাড়া সরাসরি পাসবুক দেখা যাবে):
-" + url);
-  };
-
-  function setupSharedPassbookDirectView(){
-    var sp = new URLSearchParams(location.search);
-    if(sp.get("passbook_view") === "1" || sp.get("pb_member")){
-      try{ sessionStorage.setItem("royhati_passbook_mode_v21", "1"); }catch(e){}
-      var target = sp.get("pb_member") || "";
-      var sel = document.querySelector("select");
-      if(sel && target){
-        for(var i = 0; i < sel.options.length; i++){
-          var o = sel.options[i];
-          if((o.value && o.value === target) || ((o.textContent||"").trim() === target)){
-            sel.selectedIndex = i;
-            sel.dispatchEvent(new Event("change", {bubbles:true}));
-            break;
-          }
-        }
-        sel.disabled = true;
-      }
-      document.querySelectorAll(".admin-panel, .admin-controls, button, a").forEach(function(el){
-        var txt = (el.innerText || el.textContent || "").trim();
-        if(/অ্যাডমিন কন্ট্রোল প্যানেল|প্রফিট ফান্ড|রি-ইনভেস্ট|উত্তোলন|অ্যাকাউন্ট স্ট্যাটাস|সদস্য ডিলিট|ফিক্স করুন|ড্যাশবোর্ড|লগআউট/i.test(txt)){
-          if(el.tagName === "BUTTON" || el.tagName === "A") el.style.display = "none";
-        }
-      });
-    }
-  }
-
-  function init(){
-    applyStatusRules();
-    setupSharedPassbookDirectView();
-    var sel = document.querySelector("select");
-    if(sel && !sel.dataset.r41Sel){
-      sel.dataset.r41Sel = "1";
-      sel.addEventListener("change", applyStatusRules);
-    }
-  }
-
-  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
-  window.addEventListener("load", init);
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncGlobalSelect);
+  else syncGlobalSelect();
+  window.addEventListener("load", function(){ syncGlobalSelect(); setTimeout(syncGlobalSelect, 300); });
+  window.addEventListener("storage", syncGlobalSelect);
 })();
 </script>
 </body>
