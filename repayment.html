@@ -704,6 +704,16 @@
 <script src="gate_ui.js"></script>
 <script src="owner_ui.js"></script>
 <script src="security-gate.js"></script>
+<script>
+/* royhati_page_gate_guard */
+(function(){
+  const p = new URLSearchParams(location.search);
+  const isShare = /passbook\.html$/i.test(location.pathname) && (p.get("passbook_view") === "1" || Boolean(p.get("pb_member")));
+  if (isShare) return;
+  const ok = !!(window.SecuritySystem && typeof window.SecuritySystem.getActiveSession === "function" && window.SecuritySystem.getActiveSession());
+  if (!ok && typeof window.showGate === "function") { try { window.showGate(); } catch(e){} }
+})();
+</script>
 </body>
 </html>
 

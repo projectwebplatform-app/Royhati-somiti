@@ -18,3 +18,11 @@ if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathna
   setInterval(sync, 1500);
 })();
 
+
+/* royhati_strict_gate_v1 */
+(function(){
+  const p = new URLSearchParams(location.search);
+  const isMemberShare = /passbook\.html$/i.test(location.pathname) && (p.get("passbook_view") === "1" || Boolean(p.get("pb_member")));
+  if (isMemberShare) return;
+  window.__ROYHATI_STRICT_GATE__ = true;
+})();
