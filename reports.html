@@ -2,39 +2,30 @@
 <html lang="bn">
 <head>
 
+
 <script>
-/* royhati_blank_screen_guard */
+/* royhati_reports_restore_v1 */
 (function(){
-  function showContent(){
-    document.documentElement.style.visibility = "visible";
-    document.documentElement.style.opacity = "1";
-    if(document.body){
-      document.body.style.visibility = "visible";
-      document.body.style.opacity = "1";
-    }
-  }
-  window.addEventListener("error", showContent);
-  window.addEventListener("unhandledrejection", showContent);
-  setTimeout(showContent, 300);
-  setTimeout(showContent, 1500);
-})();
-</script>
-<script>
-/* royhati_mod3_8_safe_render */
-(function(){
-  function reveal(){
+  function showAll(){
     document.documentElement.style.setProperty("visibility", "visible", "important");
     document.documentElement.style.setProperty("opacity", "1", "important");
-    if(document.body){
+    if (document.body) {
       document.body.style.setProperty("visibility", "visible", "important");
       document.body.style.setProperty("opacity", "1", "important");
     }
+    document.querySelectorAll("main, section, .container, .card, .report-card, #app, #reportsContainer").forEach(el => {
+      const id = (el.id || "").toLowerCase();
+      if (id.includes("modal") || id.includes("gate")) return;
+      if (getComputedStyle(el).display === "none") el.style.setProperty("display", "block", "important");
+      el.style.setProperty("visibility", "visible", "important");
+      el.style.setProperty("opacity", "1", "important");
+    });
   }
-  window.addEventListener("error", reveal);
-  window.addEventListener("unhandledrejection", reveal);
-  reveal();
-  setTimeout(reveal, 250);
-  setTimeout(reveal, 1200);
+  window.addEventListener("error", showAll);
+  window.addEventListener("unhandledrejection", showAll);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(showAll, 150));
+  else setTimeout(showAll, 150);
+  setTimeout(showAll, 900);
 })();
 </script>
 </body>
