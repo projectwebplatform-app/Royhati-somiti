@@ -244,6 +244,59 @@
 </div>
 <!-- OIKKO_LOAN_SCHEDULE_DROPDOWN -->
 
+<script>
+/* royhati_cash_in_hand_fix */
+(function(){
+  function toBn(v){
+    const map = {"0":"০","1":"১","2":"২","3":"৩","4":"৪","5":"৫","6":"৬","7":"৭","8":"৮","9":"৯"};
+    return String(v).replace(/[0-9]/g, c => map[c] || c);
+  }
+  function readArr(key){
+    try{
+      const d = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(d) ? d : [];
+    }catch(e){ return []; }
+  }
+  function sumAmt(arr, filterFn){
+    return arr.reduce((acc, item) => {
+      if(!item || typeof item !== "object") return acc;
+      if(filterFn && !filterFn(item)) return acc;
+      const n = parseFloat(item.amount ?? item.total ?? item.loanAmount ?? 0);
+      return acc + (Number.isFinite(n) ? n : 0);
+    }, 0);
+  }
+  function calcCash(){
+    const savings = sumAmt(readArr("oikko_savings"), r => !String(r.status || "").includes("বাতিল"));
+    const repayments = sumAmt(readArr("oikko_repayments"), r => !String(r.status || "").includes("বাতিল"));
+    const loans = sumAmt(readArr("oikko_loans"), r => !String(r.status || "").includes("বাতিল"));
+    const investments = sumAmt(readArr("oikko_investments"), r => !String(r.status || "").includes("বাতিল"));
+    const expenses = sumAmt(readArr("oikko_expenses"), r => !String(r.status || "").includes("বাতিল"));
+    const cash = (savings + repayments) - (loans + investments + expenses);
+    return Number.isFinite(cash) ? cash : 0;
+  }
+  function updateCashLabel(){
+    const cash = calcCash();
+    const formatted = "৳" + toBn(Math.max(0, cash).toLocaleString("en-US"));
+    const nodes = document.querySelectorAll("div, span, p, h2, h3, h4, strong, b");
+    nodes.forEach(el => {
+      if(el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+      if(txt.includes("হিসাব হচ্ছে") || /ক্যাশ ইন হ্যান্ড/i.test(txt)){
+        if(txt.includes("হিসাব হচ্ছে")){
+          el.textContent = txt.replace(/হিসাব হচ্ছে.*/g, formatted);
+        }
+      }
+    });
+    const banner = Array.from(document.querySelectorAll("div, p")).find(el => (el.innerText || "").includes("ক্যাশ ইন হ্যান্ড"));
+    if(banner && (banner.innerText || "").includes("হিসাব হচ্ছে")){
+      banner.innerHTML = banner.innerHTML.replace(/হিসাব হচ্ছে.*/g, formatted);
+    }
+  }
+  updateCashLabel();
+  setInterval(updateCashLabel, 1200);
+  window.addEventListener("storage", updateCashLabel);
+})();
+</script>
 </body>
 </html>
 

@@ -2,6 +2,23 @@
 <html lang="bn">
 <head>
 
+<script>
+/* royhati_blank_screen_guard */
+(function(){
+  function showContent(){
+    document.documentElement.style.visibility = "visible";
+    document.documentElement.style.opacity = "1";
+    if(document.body){
+      document.body.style.visibility = "visible";
+      document.body.style.opacity = "1";
+    }
+  }
+  window.addEventListener("error", showContent);
+  window.addEventListener("unhandledrejection", showContent);
+  setTimeout(showContent, 300);
+  setTimeout(showContent, 1500);
+})();
+</script>
 </body>
 </html>
 
