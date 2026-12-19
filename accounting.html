@@ -37,6 +37,113 @@
   setTimeout(reveal, 1200);
 })();
 </script>
+<script>
+/* royhati_acc_autosync_v1 */
+(function(){
+  const bnMap = {"0":"০","1":"১","2":"২","3":"৩","4":"৪","5":"৫","6":"৬","7":"৭","8":"৮","9":"৯"};
+  const toBn = v => String(v).replace(/[0-9]/g, c => bnMap[c] || c);
+
+  function readArr(key){
+    try{
+      const raw = localStorage.getItem(key);
+      if(!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }catch(e){ return []; }
+  }
+  function sumAmt(arr, filterFn){
+    return arr.reduce((acc, r) => {
+      if(!r || typeof r !== "object") return acc;
+      if(filterFn && !filterFn(r)) return acc;
+      const n = parseFloat(r.amount ?? r.total ?? r.loanAmount ?? 0);
+      return acc + (Number.isFinite(n) ? n : 0);
+    }, 0);
+  }
+  function revealAll(){
+    document.documentElement.style.setProperty("visibility", "visible", "important");
+    document.documentElement.style.setProperty("opacity", "1", "important");
+    if(document.body){
+      document.body.style.setProperty("visibility", "visible", "important");
+      document.body.style.setProperty("opacity", "1", "important");
+    }
+    document.querySelectorAll("main, section, .container, .card, #app, #dashboard, #accountingContainer").forEach(el => {
+      const cs = getComputedStyle(el);
+      if(cs.display === "none" && !el.id.toLowerCase().includes("modal") && !el.id.toLowerCase().includes("gate")){
+        el.style.setProperty("display", "block", "important");
+      }
+      el.style.setProperty("visibility", "visible", "important");
+      el.style.setProperty("opacity", "1", "important");
+    });
+  }
+  function ensureSyncPanel(){
+    if(!document.body) return;
+    const members = readArr("oikko_members");
+    const savings = readArr("oikko_savings").filter(r => !String(r.status || "").includes("বাতিল"));
+    const repayments = readArr("oikko_repayments").filter(r => !String(r.status || "").includes("বাতিল"));
+    const loans = readArr("oikko_loans").filter(r => !String(r.status || "").includes("বাতিল"));
+    const investments = readArr("oikko_investments").filter(r => !String(r.status || "").includes("বাতিল"));
+    const expenses = readArr("oikko_expenses").filter(r => !String(r.status || "").includes("বাতিল"));
+
+    const totalSav = sumAmt(savings);
+    const totalRep = sumAmt(repayments);
+    const totalLoan = sumAmt(loans);
+    const totalInv = sumAmt(investments);
+    const totalExp = sumAmt(expenses);
+    const cashInHand = (totalSav + totalRep) - (totalLoan + totalInv + totalExp);
+
+    let panel = document.getElementById("royhatiAccAutoSyncBar");
+    const hasVisibleContent = Array.from(document.body.children).some(el => {
+      if(el.tagName === "SCRIPT" || el.id === "royhatiAccAutoSyncBar") return false;
+      const r = el.getBoundingClientRect();
+      return r.height > 80 && getComputedStyle(el).display !== "none";
+    });
+
+    if(!panel){
+      panel = document.createElement("div");
+      panel.id = "royhatiAccAutoSyncBar";
+      panel.style.cssText = "max-width:960px;margin:16px auto;padding:14px;background:#f4fbf6;border:1px solid #b7e1c4;border-radius:12px;font-family:sans-serif;";
+      document.body.insertBefore(panel, document.body.firstChild);
+    }
+
+    const cards = [
+      ["মোট সদস্য", toBn(members.length) + " জন"],
+      ["মোট সঞ্চয়", "৳" + toBn(totalSav.toLocaleString("en-US"))],
+      ["কিস্তি আদায়", "৳" + toBn(totalRep.toLocaleString("en-US"))],
+      ["ঋণ বিতরণ", "৳" + toBn(totalLoan.toLocaleString("en-US"))],
+      ["বিনিয়োগ", "৳" + toBn(totalInv.toLocaleString("en-US"))],
+      ["ক্যাশ ইন হ্যান্ড", "৳" + toBn(cashInHand.toLocaleString("en-US"))]
+    ];
+
+    panel.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+      '<strong style="color:#0f5132;font-size:15px;">৩. হিসাবরক্ষণ অটো-সিঙ্ক সামারি</strong>' +
+      '<a href="index.html" style="text-decoration:none;background:#198754;color:#fff;padding:6px 12px;border-radius:8px;font-size:13px;">ড্যাশবোর্ডে ফিরুন</a>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;">' +
+      cards.map(([k, v]) =>
+        '<div style="background:#fff;border:1px solid #d4eadb;border-radius:10px;padding:10px;text-align:center;">' +
+        '<div style="font-size:12px;color:#3d5a47;">' + k + '</div>' +
+        '<div style="font-size:16px;font-weight:700;color:#0f5132;margin-top:4px;">' + v + '</div></div>'
+      ).join("") +
+      '</div>' +
+      (!hasVisibleContent ? '<div style="margin-top:10px;padding:10px;background:#fff8e6;border:1px solid #f0c36d;border-radius:8px;color:#5c3d00;font-size:13px;">মূল হিসাব কন্টেইনার লোড না হলেও অটো-সিঙ্ক ব্যালেন্স সক্রিয় আছে।</div>' : '');
+  }
+
+  function runSync(){
+    revealAll();
+    ensureSyncPanel();
+  }
+
+  window.addEventListener("error", runSync);
+  window.addEventListener("unhandledrejection", runSync);
+  window.addEventListener("storage", e => {
+    if(!e.key || /oikko_/.test(e.key)) runSync();
+  });
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", runSync);
+  else runSync();
+  setInterval(runSync, 1500);
+})();
+</script>
 </body>
 </html>
 
