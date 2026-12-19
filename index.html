@@ -511,49 +511,83 @@
 })();
 </script>
 
-<script id="royhati_m1_autofix">
+
+<script id="royhati_m1_share_fee_v2">
 (function(){
-  if (window.__royhatiM1Patch) return; window.__royhatiM1Patch = true;
+  if (window.__royhatiM1V2) return; window.__royhatiM1V2 = true;
   const FEE_PER_SHARE = 100;
+  function isShareField(el) {
+    if (!el || !/INPUT|SELECT/.test(el.tagName)) return false;
+    const meta = (el.id + " " + el.name + " " + (el.placeholder || "") + " " + (el.getAttribute("aria-label") || "")).toLowerCase();
+    if (/fee|admission|entry|amount|total|৳|tk/.test(meta)) return false;
+    return /share|শেয়ার|শেয়ার/.test(meta);
+  }
+  function isFeeField(el) {
+    if (!el || !/INPUT|SELECT/.test(el.tagName)) return false;
+    const meta = (el.id + " " + el.name + " " + (el.placeholder || "") + " " + (el.getAttribute("aria-label") || "")).toLowerCase();
+    return /fee|admission|entry|ভর্তি/.test(meta);
+  }
+  function unlockField(el) {
+    if (!el) return;
+    el.readOnly = false;
+    el.disabled = false;
+    el.removeAttribute("readonly");
+    el.removeAttribute("disabled");
+    if (el.type === "number") el.min = "1";
+  }
   function findShareInput() {
-    return document.querySelector("input[name*=share i], input[id*=share i], #shareCount, #shares, #memberShares");
+    const all = Array.from(document.querySelectorAll("input, select"));
+    return all.find(isShareField) || null;
   }
-  function findFeeInput() {
-    return document.querySelector("input[name*=fee i], input[id*=fee i], input[name*=admission i], input[id*=admission i], #admissionFee, #entryFee");
+  function findFeeInputs() {
+    const all = Array.from(document.querySelectorAll("input"));
+    return all.filter(isFeeField);
   }
-  function syncFee() {
-    const s = findShareInput(), f = findFeeInput();
-    if (!f) return;
-    const raw = s ? parseInt(s.value, 10) : 1;
-    const shares = Number.isFinite(raw) && raw > 0 ? raw : 1;
-    if (s && (!s.value || Number(s.value) < 1)) s.value = String(shares);
-    f.value = String(shares * FEE_PER_SHARE);
-    f.dispatchEvent(new Event("input", { bubbles: true }));
-    f.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-  function broadcastSync() {
-    try {
-      const keys = ["oikko_members", "members", "samity_members", "royhati_members"];
-      const primaryKey = keys.find(k => localStorage.getItem(k)) || "oikko_members";
-      const raw = localStorage.getItem(primaryKey);
-      if (raw) {
-        keys.forEach(k => { if (!localStorage.getItem(k)) localStorage.setItem(k, raw); });
-      }
-      window.dispatchEvent(new StorageEvent("storage", { key: primaryKey, newValue: raw || "" }));
-      window.dispatchEvent(new CustomEvent("royhati:sync", { detail: { source: "module1" } }));
-    } catch (_) {}
-  }
-  document.addEventListener("input", e => { if (e.target && /share/i.test(e.target.id + e.target.name)) syncFee(); }, true);
-  document.addEventListener("change", e => { if (e.target && /share/i.test(e.target.id + e.target.name)) syncFee(); }, true);
-  document.addEventListener("submit", () => { syncFee(); setTimeout(broadcastSync, 120); setTimeout(broadcastSync, 500); }, true);
-  document.addEventListener("click", e => {
-    const btn = e.target && e.target.closest("button, input[type=submit]");
-    if (btn && /ভর্তি|save|submit|confirm|add/i.test(btn.textContent || btn.value || "")) {
-      syncFee(); setTimeout(broadcastSync, 200);
+  function syncShareAndFee(forceShares) {
+    const s = findShareInput();
+    const fees = findFeeInputs();
+    if (s) unlockField(s);
+    let shares = forceShares;
+    if (shares == null) {
+      const raw = s ? parseInt(String(s.value || "").replace(/[^0-9]/g, ""), 10) : 1;
+      shares = Number.isFinite(raw) && raw >= 1 ? raw : 1;
     }
+    if (s && String(s.value) !== String(shares) && document.activeElement !== s) {
+      s.value = String(shares);
+    }
+    const totalFee = shares * FEE_PER_SHARE;
+    fees.forEach(f => {
+      if (String(f.value) !== String(totalFee)) {
+        f.value = String(totalFee);
+        f.dispatchEvent(new Event("input", { bubbles: true }));
+        f.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    document.querySelectorAll("[data-admission-fee], #admissionFeeText, #feePreview").forEach(el => {
+      el.textContent = "৳" + totalFee;
+    });
+  }
+  function handleShareEvent(e) {
+    const el = e.target;
+    if (!isShareField(el)) return;
+    unlockField(el);
+    const digits = String(el.value || "").replace(/[^0-9]/g, "");
+    if (digits === "") return;
+    const shares = Math.max(1, parseInt(digits, 10) || 1);
+    syncShareAndFee(shares);
+  }
+  document.addEventListener("input", handleShareEvent, true);
+  document.addEventListener("change", handleShareEvent, true);
+  document.addEventListener("blur", e => {
+    if (!isShareField(e.target)) return;
+    const shares = Math.max(1, parseInt(String(e.target.value || "1").replace(/[^0-9]/g, ""), 10) || 1);
+    syncShareAndFee(shares);
   }, true);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncFee);
-  else syncFee();
+  document.addEventListener("submit", () => { syncShareAndFee(); }, true);
+  const obs = new MutationObserver(() => { const s = findShareInput(); if (s) unlockField(s); });
+  if (document.documentElement) obs.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["readonly", "disabled"] });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => syncShareAndFee());
+  else syncShareAndFee();
 })();
 </script>
 </body>
