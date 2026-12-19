@@ -63,7 +63,7 @@ if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathna
     document.getElementById("tLg").onclick = () => { fLg.style.display="flex"; fRg.style.display="none"; fRc.style.display="none"; msg.style.display="none"; };
     document.getElementById("tRg").onclick = () => { fLg.style.display="none"; fRg.style.display="flex"; fRc.style.display="none"; msg.style.display="none"; };
     document.getElementById("tRc").onclick = () => { fLg.style.display="none"; fRg.style.display="none"; fRc.style.display="flex"; msg.style.display="none"; };
-    fLg.onsubmit = e => { e.preventDefault(); const r = S.login({ mobile:lMob.value, password:lPw.value }); if (r.ok){ box.remove(); onDone(); } else say(false, r.message); };
+    fLg.onsubmit = e => { e.preventDefault(); const r = S.login({ mobile:lMob.value, password:lPw.value }); if (r.ok){ box.remove(); sessionStorage.setItem("royhati_verified_tab_session", "ACTIVE"); onDone(); } else say(false, r.message); };
     fRg.onsubmit = e => {
       e.preventDefault();
       const iv = document.getElementById("rIv");
@@ -79,9 +79,9 @@ if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathna
         inviteCode: iv ? iv.value : ""
       });
       say(r.ok, r.message);
-      if (r.ok && !r.pending) setTimeout(()=>{ box.remove(); onDone(); }, 400);
+      if (r.ok && !r.pending) setTimeout(()=>{ box.remove(); sessionStorage.setItem("royhati_verified_tab_session", "ACTIVE"); onDone(); }, 400);
     };
-    fRc.onsubmit = e => { e.preventDefault(); const r = S.recoverOwnerAccount(cKy.value, cPw.value); say(r.ok, r.message); if (r.ok) setTimeout(()=>{ box.remove(); onDone(); }, 400); };
+    fRc.onsubmit = e => { e.preventDefault(); const r = S.recoverOwnerAccount(cKy.value, cPw.value); say(r.ok, r.message); if (r.ok) setTimeout(()=>{ box.remove(); sessionStorage.setItem("royhati_verified_tab_session", "ACTIVE"); onDone(); }, 400); };
   };
 })();
 
