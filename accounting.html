@@ -19,6 +19,24 @@
   setTimeout(showContent, 1500);
 })();
 </script>
+<script>
+/* royhati_mod3_8_safe_render */
+(function(){
+  function reveal(){
+    document.documentElement.style.setProperty("visibility", "visible", "important");
+    document.documentElement.style.setProperty("opacity", "1", "important");
+    if(document.body){
+      document.body.style.setProperty("visibility", "visible", "important");
+      document.body.style.setProperty("opacity", "1", "important");
+    }
+  }
+  window.addEventListener("error", reveal);
+  window.addEventListener("unhandledrejection", reveal);
+  reveal();
+  setTimeout(reveal, 250);
+  setTimeout(reveal, 1200);
+})();
+</script>
 </body>
 </html>
 

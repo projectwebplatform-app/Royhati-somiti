@@ -49,7 +49,7 @@
         <h2 class="section-heading">৪. ঋণ বিতরণ ও বিনিয়োগ ব্যবস্থাপনা</h2>
         
         <div class="fund-box">
-            💰 ক্যাশ ইন হ্যান্ড (হাতে নগদ তহবিল): <span id="availableCashDisp" style="color: #d9534f;">হিসাব হচ্ছে...</span>
+            💰 ক্যাশ ইন হ্যান্ড (হাতে নগদ তহবিল): <span id="availableCashDisp" style="color:#d9534f;">৳০</span>
         </div>
 
 <div id="success-msg">বিনিয়োগ চুক্তি ও বিতরণ সফলভাবে সম্পন্ন হয়েছে! আইডি: <span id="reg-id"></span></div>
@@ -295,6 +295,38 @@
   updateCashLabel();
   setInterval(updateCashLabel, 1200);
   window.addEventListener("storage", updateCashLabel);
+})();
+</script>
+<script>
+/* royhati_cash_disp_fix */
+(function(){
+  const bnMap = {"0":"০","1":"১","2":"২","3":"৩","4":"৪","5":"৫","6":"৬","7":"৭","8":"৮","9":"৯"};
+  const toBn = v => String(v).replace(/[0-9]/g, c => bnMap[c] || c);
+  function readArr(k){
+    try{ const x = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(x) ? x : []; }
+    catch(e){ return []; }
+  }
+  function sum(arr, fn){
+    return arr.reduce((a, r) => {
+      if(!r || typeof r !== "object" || (fn && !fn(r))) return a;
+      const n = parseFloat(r.amount ?? r.total ?? r.loanAmount ?? 0);
+      return a + (Number.isFinite(n) ? n : 0);
+    }, 0);
+  }
+  function applyCash(){
+    const el = document.getElementById("availableCashDisp");
+    if(!el) return;
+    const sav = sum(readArr("oikko_savings"), r => !String(r.status || "").includes("বাতিল"));
+    const rep = sum(readArr("oikko_repayments"), r => !String(r.status || "").includes("বাতিল"));
+    const loan = sum(readArr("oikko_loans"), r => !String(r.status || "").includes("বাতিল"));
+    const inv = sum(readArr("oikko_investments"), r => !String(r.status || "").includes("বাতিল"));
+    const exp = sum(readArr("oikko_expenses"), r => !String(r.status || "").includes("বাতিল"));
+    const cash = Math.max(0, (sav + rep) - (loan + inv + exp));
+    el.textContent = "৳" + toBn((Number.isFinite(cash) ? cash : 0).toLocaleString("en-US"));
+  }
+  applyCash();
+  setInterval(applyCash, 800);
+  window.addEventListener("storage", applyCash);
 })();
 </script>
 </body>
