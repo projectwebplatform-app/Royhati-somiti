@@ -229,3 +229,14 @@ if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathna
   setInterval(syncStrictAuth, 500);
 })();
 
+
+/* royhati_logout_clean_v4 */
+window.addEventListener("click", function(e){
+  const btn = e.target && e.target.closest("button, a");
+  if(!btn) return;
+  const t = (btn.innerText || btn.textContent || "").trim();
+  if(/লগআউট|logout/i.test(t)){
+    try { sessionStorage.removeItem("royhati_verified_tab_session"); localStorage.removeItem("oikko_active_session"); } catch(err){}
+    setTimeout(() => { if(typeof window.showGate === "function") window.showGate(); }, 80);
+  }
+});
