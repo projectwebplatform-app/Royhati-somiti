@@ -2,31 +2,5 @@
 <html lang="bn">
 <head>
 
-
-<script>
-/* royhati_reports_restore_v1 */
-(function(){
-  function showAll(){
-    document.documentElement.style.setProperty("visibility", "visible", "important");
-    document.documentElement.style.setProperty("opacity", "1", "important");
-    if (document.body) {
-      document.body.style.setProperty("visibility", "visible", "important");
-      document.body.style.setProperty("opacity", "1", "important");
-    }
-    document.querySelectorAll("main, section, .container, .card, .report-card, #app, #reportsContainer").forEach(el => {
-      const id = (el.id || "").toLowerCase();
-      if (id.includes("modal") || id.includes("gate")) return;
-      if (getComputedStyle(el).display === "none") el.style.setProperty("display", "block", "important");
-      el.style.setProperty("visibility", "visible", "important");
-      el.style.setProperty("opacity", "1", "important");
-    });
-  }
-  window.addEventListener("error", showAll);
-  window.addEventListener("unhandledrejection", showAll);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(showAll, 150));
-  else setTimeout(showAll, 150);
-  setTimeout(showAll, 900);
-})();
-</script>
 </body>
 </html>
