@@ -153,8 +153,9 @@
 
 
 
+
 <script>
-/* royhati_pb_v53_strict_gate */
+/* royhati_pb_v54_deep_reader */
 (function(){
   const SUPER_MOB = "01774609182";
   const sp = new URLSearchParams(location.search);
@@ -169,35 +170,81 @@
     const map = {"0":"০","1":"১","2":"২","3":"৩","4":"৪","5":"৫","6":"৬","7":"৭","8":"৮","9":"৯"};
     return String(n).replace(/[0-9]/g, c => map[c] || c);
   }
+  function normalizeList(val){
+    if(!val) return [];
+    if(Array.isArray(val)) return val;
+    if(typeof val === "string"){
+      try{ return normalizeList(JSON.parse(val)); }catch(e){ return []; }
+    }
+    if(typeof val === "object"){
+      if(Array.isArray(val.members)) return val.members;
+      if(Array.isArray(val.data)) return val.data;
+      const vals = Object.values(val).filter(x => x && typeof x === "object" && (x.fullName || x.name || x.memberName || x.mobile || x.phone || x.memberId));
+      return vals;
+    }
+    return [];
+  }
   function isSuper(m){
     if(!m || typeof m !== "object") return false;
     const mob = dn(m.mobile || m.phone || "");
     const nm = String(m.fullName || m.name || m.memberName || "").toUpperCase();
     return mob === SUPER_MOB || nm.includes("ABDUR SOBUR") || nm.includes("আব্দুস সবুর");
   }
-  function readJson(key){
-    try{
-      const raw = localStorage.getItem(key);
-      if(!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    }catch(e){ return []; }
+  function readStore(store, key){
+    try{ return normalizeList(store.getItem(key)); }catch(e){ return []; }
   }
   function getMembers(){
-    let list = readJson("oikko_members");
+    const keys = ["oikko_members","royhati_members","members","samity_members"];
+    let list = [];
+    for(const k of keys){
+      list = readStore(localStorage, k);
+      if(list.length) break;
+    }
     if(!list.length){
       for(let i = 0; i < localStorage.length; i++){
         const k = localStorage.key(i) || "";
-        if(/member/i.test(k) && !/auth|session|log/i.test(k)){
-          const arr = readJson(k);
-          if(arr.length && (arr[0].fullName || arr[0].name || arr[0].memberId || arr[0].mobile)){
-            list = arr;
-            break;
-          }
+        if(/member/i.test(k) && !/auth|session|log|gate/i.test(k)){
+          const arr = readStore(localStorage, k);
+          if(arr.length){ list = arr; break; }
         }
       }
     }
+    if(!list.length){
+      for(const k of keys){
+        list = readStore(sessionStorage, k);
+        if(list.length) break;
+      }
+    }
+    if(!list.length && Array.isArray(window.oikko_members)){
+      list = window.oikko_members;
+    }
     return list.filter(m => m && typeof m === "object" && !isSuper(m));
+  }
+  function ensureRecoverBox(members){
+    const sel = document.getElementById("globalMemberSelect");
+    if(!sel || !sel.parentElement) return;
+    let box = document.getElementById("passbookRecoverBox");
+    if(members.length || IS_SHARE){
+      if(box) box.remove();
+      return;
+    }
+    if(!box){
+      box = document.createElement("div");
+      box.id = "passbookRecoverBox";
+      box.style.cssText = "background:#fff8e6;border:1px solid #f0c36d;border-radius:10px;padding:10px;margin:8px 0 12px;font-size:13px;color:#5c3d00;";
+      box.innerHTML =
+        '<div><b>এই ব্রাউজারে সদস্য তালিকা খালি আছে।</b> অন্য ডিভাইস/ট্যাবের ব্যাকআপ থাকলে নিচে JSON পেস্ট করে ইমপোর্ট করুন:</div>' +
+        '<textarea id="pbImportJson" rows="3" placeholder='[{"memberId":"OUS001","fullName":"নাম","mobile":"017..."}]' style="width:100%;margin-top:6px;border-radius:6px;padding:6px;border:1px solid #d4b475;"></textarea>' +
+        '<button type="button" id="pbImportBtn" style="margin-top:6px;background:#198754;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;">সদস্য ইমপোর্ট করুন</button>';
+      sel.parentElement.insertBefore(box, sel.nextSibling);
+      document.getElementById("pbImportBtn").addEventListener("click", () => {
+        const raw = (document.getElementById("pbImportJson").value || "").trim();
+        const parsed = normalizeList(raw);
+        if(!parsed.length){ alert("সঠিক সদস্য JSON তালিকা দিন।"); return; }
+        localStorage.setItem("oikko_members", JSON.stringify(parsed));
+        syncPassbook();
+      });
+    }
   }
   function ensureSummaryBar(members){
     const sel = document.getElementById("globalMemberSelect");
@@ -212,9 +259,8 @@
     const total = members.length;
     const active = members.filter(m => !String(m.status || "").includes("বন্ধ") && !String(m.status || "").includes("নিষ্ক্রিয়")).length;
     const inactive = total - active;
-    const savings = readJson("oikko_savings").filter(s => s && (!s.status || !String(s.status).includes("বাতিল")));
+    const savings = readStore(localStorage, "oikko_savings").filter(s => s && (!s.status || !String(s.status).includes("বাতিল")));
     const totalSav = savings.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
-
     const cards = [
       ["মোট সদস্য", toBn(total) + " জন"],
       ["সক্রিয় সদস্য", toBn(active) + " জন"],
@@ -241,42 +287,21 @@
       }
       el.style.setProperty("display", id === "statsGridContainer" ? "grid" : "block", "important");
     });
-    const adm = document.getElementById("adminControlsContainer");
-    if(adm && hasMember && !IS_SHARE){
-      adm.querySelectorAll("button, input, select").forEach(el => {
-        el.disabled = false;
-        el.removeAttribute("disabled");
-        if(el.tagName === "BUTTON") el.style.display = "";
-      });
-    }
-    if(IS_SHARE){
-      const sel = document.getElementById("globalMemberSelect");
-      if(sel) sel.disabled = true;
-      document.querySelectorAll("a, button").forEach(el => {
-        const txt = (el.innerText || el.textContent || "").trim();
-        const href = (el.getAttribute("href") || "").toLowerCase();
-        if(/ড্যাশবোর্ড|dashboard|লগআউট|logout|অ্যাডমিন|admin|ডিলিট|delete|withdraw|loan|reinvest/i.test(txt) || /index.html|dashboard|admin|login/i.test(href)){
-          el.style.display = "none";
-        }
-      });
-    }
   }
   function syncPassbook(){
     const members = getMembers();
     ensureSummaryBar(members);
+    ensureRecoverBox(members);
     const sel = document.getElementById("globalMemberSelect");
     if(!sel) return;
-
     const prev = sel.value;
     const targetParam = sp.get("pb_member") || sp.get("member") || "";
     const desired = IS_SHARE ? targetParam : prev;
-
     sel.innerHTML = "";
     const ph = document.createElement("option");
     ph.value = "";
     ph.textContent = members.length ? "-- সদস্য সিলেক্ট করুন (মোট " + toBn(members.length) + " জন) --" : "কোনো সদস্য পাওয়া যায়নি";
     sel.appendChild(ph);
-
     members.forEach((m, i) => {
       const mid = String(m.memberId || m.id || m.roll || ("M-" + (i + 1))).trim();
       const name = String(m.fullName || m.name || m.memberName || ("সদস্য " + (i + 1))).trim();
@@ -286,13 +311,11 @@
       opt.textContent = toBn(i + 1) + ". " + mid + " - " + name + (mob ? " (" + mob + ")" : "");
       sel.appendChild(opt);
     });
-
     if(desired && Array.prototype.some.call(sel.options, o => o.value === desired)){
       sel.value = desired;
     } else {
       sel.value = "";
     }
-
     const hasMember = Boolean(sel.value);
     if(hasMember && typeof window.loadSelectedMemberPassbook === "function"){
       try{ window.loadSelectedMemberPassbook(); }catch(e){}
@@ -303,10 +326,10 @@
   setInterval(() => {
     const sel = document.getElementById("globalMemberSelect");
     enforceGate(Boolean(sel && sel.value));
-  }, 400);
+  }, 500);
   window.addEventListener("load", () => setTimeout(syncPassbook, 150));
   window.addEventListener("storage", e => {
-    if(!e.key || /oikko_|member/i.test(e.key)) syncPassbook();
+    if(!e.key || /oikko_|member|samity|royhati/i.test(e.key)) syncPassbook();
   });
   document.addEventListener("change", e => {
     if(e.target && e.target.id === "globalMemberSelect"){
