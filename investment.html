@@ -329,6 +329,59 @@
   window.addEventListener("storage", applyCash);
 })();
 </script>
+
+<script id="royhati_all_reset_btn">
+(function(){
+  if (window.__royhatiAllResetLoaded) return; window.__royhatiAllResetLoaded = true;
+  const APP_KEY_PATTERNS = [/member/i, /oikko/i, /samity/i, /royhati/i, /sanchay/i, /saving/i, /ledger/i, /account/i, /report/i, /passbook/i, /tx/i, /collection/i, /installment/i];
+  function clearAppStorage() {
+    const removed = [];
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (/firebase|auth|session|login|token|gate/i.test(k)) continue;
+      if (APP_KEY_PATTERNS.some(rx => rx.test(k))) {
+        localStorage.removeItem(k);
+        removed.push(k);
+      }
+    }
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (!k) continue;
+      if (/member|oikko|samity|royhati|sanchay|saving|passbook/i.test(k)) {
+        sessionStorage.removeItem(k);
+      }
+    }
+    window.dispatchEvent(new CustomEvent("royhati:reset", { detail: { removed } }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "oikko_members", newValue: "[]" }));
+    return removed;
+  }
+  function mountBottomBar() {
+    if (document.getElementById("royhatiAllResetWrap")) return;
+    const wrap = document.createElement("div");
+    wrap.id = "royhatiAllResetWrap";
+    wrap.style.cssText = "width:100%;display:flex;justify-content:center;align-items:center;padding:18px 12px 28px;margin-top:24px;border-top:1px solid rgba(148,163,184,.25);background:transparent;";
+    const btn = document.createElement("button");
+    btn.id = "royhatiAllResetBtn";
+    btn.type = "button";
+    btn.textContent = "All Reset (সমস্ত টেস্ট ডাটা মুছুন)";
+    btn.style.cssText = "background:#b91c1c;color:#fff;border:none;border-radius:10px;padding:11px 18px;font-size:14px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.22);cursor:pointer;";
+    btn.addEventListener("click", () => {
+      const ok1 = confirm("সতর্কতা: সমস্ত সদস্য, সঞ্চয়, হিসাব ও পাসবুকের টেস্ট ডাটা মুছে যাবে। আপনি কি নিশ্চিত?");
+      if (!ok1) return;
+      const typed = prompt("নিশ্চিত করতে RESET লিখুন:");
+      if (typed !== "RESET") { alert("রিসেট বাতিল করা হয়েছে।"); return; }
+      const removed = clearAppStorage();
+      alert("সব টেস্ট ডাটা মুছে ফেলা হয়েছে (" + removed.length + "টি কী)। পেজ রিলোড হচ্ছে...");
+      location.reload();
+    });
+    wrap.appendChild(btn);
+    document.body.appendChild(wrap);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountBottomBar);
+  else mountBottomBar();
+})();
+</script>
 </body>
 </html>
 
