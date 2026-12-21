@@ -240,136 +240,91 @@
     
 
 
-<script id="royhati_m1_share_fee_v2">
+
+<script id="royhati_m1_clean_sync">
 (function(){
-  if (window.__royhatiM1V2) return; window.__royhatiM1V2 = true;
+  if (window.__royhatiM1CleanSync) return;
+  window.__royhatiM1CleanSync = true;
   const FEE_PER_SHARE = 100;
-  function isShareField(el) {
-    if (!el || !/INPUT|SELECT/.test(el.tagName)) return false;
-    const meta = (el.id + " " + el.name + " " + (el.placeholder || "") + " " + (el.getAttribute("aria-label") || "")).toLowerCase();
-    if (/fee|admission|entry|amount|total|৳|tk/.test(meta)) return false;
-    return /share|শেয়ার|শেয়ার/.test(meta);
-  }
-  function isFeeField(el) {
-    if (!el || !/INPUT|SELECT/.test(el.tagName)) return false;
-    const meta = (el.id + " " + el.name + " " + (el.placeholder || "") + " " + (el.getAttribute("aria-label") || "")).toLowerCase();
-    return /fee|admission|entry|ভর্তি/.test(meta);
-  }
-  function unlockField(el) {
-    if (!el) return;
-    el.readOnly = false;
-    el.disabled = false;
-    el.removeAttribute("readonly");
-    el.removeAttribute("disabled");
-    if (el.type === "number") el.min = "1";
-  }
-  function findShareInput() {
-    const all = Array.from(document.querySelectorAll("input, select"));
-    return all.find(isShareField) || null;
-  }
-  function findFeeInputs() {
-    const all = Array.from(document.querySelectorAll("input"));
-    return all.filter(isFeeField);
-  }
-  function syncShareAndFee(forceShares) {
-    const s = findShareInput();
-    const fees = findFeeInputs();
-    if (s) unlockField(s);
-    let shares = forceShares;
-    if (shares == null) {
-      const raw = s ? parseInt(String(s.value || "").replace(/[^0-9]/g, ""), 10) : 1;
-      shares = Number.isFinite(raw) && raw >= 1 ? raw : 1;
+  const KEYS = ["oikko_members", "royhati_members", "samity_members"];
+  function unlockAndSyncFee() {
+    const s = document.getElementById("shareCount");
+    const f = document.getElementById("admissionFee");
+    if (s) {
+      s.readOnly = false;
+      s.disabled = false;
+      s.removeAttribute("readonly");
+      s.removeAttribute("disabled");
+      s.min = "1";
     }
-    if (s && String(s.value) !== String(shares) && document.activeElement !== s) {
-      s.value = String(shares);
-    }
-    const totalFee = shares * FEE_PER_SHARE;
-    fees.forEach(f => {
-      if (String(f.value) !== String(totalFee)) {
-        f.value = String(totalFee);
+    const raw = s ? parseInt(String(s.value || "1").replace(/[^0-9]/g, ""), 10) : 1;
+    const shares = Number.isFinite(raw) && raw >= 1 ? raw : 1;
+    if (f) {
+      const fee = shares * FEE_PER_SHARE;
+      if (String(f.value) !== String(fee)) {
+        f.value = String(fee);
         f.dispatchEvent(new Event("input", { bubbles: true }));
         f.dispatchEvent(new Event("change", { bubbles: true }));
       }
-    });
-    document.querySelectorAll("[data-admission-fee], #admissionFeeText, #feePreview").forEach(el => {
-      el.textContent = "৳" + totalFee;
-    });
+    }
+    return shares;
   }
-  function handleShareEvent(e) {
-    const el = e.target;
-    if (!isShareField(el)) return;
-    unlockField(el);
-    const digits = String(el.value || "").replace(/[^0-9]/g, "");
-    if (digits === "") return;
-    const shares = Math.max(1, parseInt(digits, 10) || 1);
-    syncShareAndFee(shares);
+  function readArr(k) {
+    try { const v = JSON.parse(localStorage.getItem(k) || "null"); return Array.isArray(v) ? v : []; } catch (_) { return []; }
   }
-  document.addEventListener("input", handleShareEvent, true);
-  document.addEventListener("change", handleShareEvent, true);
-  document.addEventListener("blur", e => {
-    if (!isShareField(e.target)) return;
-    const shares = Math.max(1, parseInt(String(e.target.value || "1").replace(/[^0-9]/g, ""), 10) || 1);
-    syncShareAndFee(shares);
+  function normalizeMember(m, fallbackShares) {
+    const obj = Object.assign({}, m);
+    const shares = Math.max(1, parseInt(obj.shareCount ?? obj.shares ?? obj.share ?? obj.totalShares ?? fallbackShares ?? 1, 10) || 1);
+    const id = String(obj.memberId || obj.rollNo || obj.roll || obj.id || "").trim();
+    const name = String(obj.fullName || obj.name || obj.memberName || "").trim();
+    const mobile = String(obj.mobile || obj.phone || "").trim();
+    obj.memberId = id;
+    obj.rollNo = obj.rollNo || id;
+    obj.fullName = name;
+    obj.name = obj.name || name;
+    obj.mobile = mobile;
+    obj.shareCount = shares;
+    obj.shares = shares;
+    obj.share = shares;
+    obj.totalShares = shares;
+    obj.admissionFee = shares * FEE_PER_SHARE;
+    obj.status = obj.status || "active";
+    return obj;
+  }
+  function syncAllMembers() {
+    const shares = unlockAndSyncFee();
+    const map = new Map();
+    KEYS.forEach(k => {
+      readArr(k).forEach(m => {
+        if (!m || typeof m !== "object") return;
+        const norm = normalizeMember(m, shares);
+        const key = String(norm.memberId || norm.mobile || norm.fullName || "").trim();
+        if (!key) return;
+        const prev = map.get(key) || {};
+        map.set(key, Object.assign({}, prev, norm));
+      });
+    });
+    const merged = Array.from(map.values());
+    if (merged.length) {
+      const json = JSON.stringify(merged);
+      KEYS.forEach(k => localStorage.setItem(k, json));
+      window.oikko_members = merged;
+      try { window.dispatchEvent(new StorageEvent("storage", { key: "oikko_members", newValue: json })); } catch (_) {}
+      window.dispatchEvent(new CustomEvent("royhati:members-updated", { detail: { count: merged.length } }));
+    }
+    return merged;
+  }
+  document.addEventListener("input", e => { if (e.target && e.target.id === "shareCount") unlockAndSyncFee(); }, true);
+  document.addEventListener("change", e => { if (e.target && e.target.id === "shareCount") unlockAndSyncFee(); }, true);
+  document.addEventListener("submit", e => {
+    if (e.target && e.target.id === "registerForm") {
+      unlockAndSyncFee();
+      setTimeout(() => { syncAllMembers(); if (typeof window.renderMemberTable === "function") try { window.renderMemberTable(); } catch (_) {} }, 120);
+      setTimeout(() => { syncAllMembers(); if (typeof window.renderMemberTable === "function") try { window.renderMemberTable(); } catch (_) {} }, 500);
+    }
   }, true);
-  document.addEventListener("submit", () => { syncShareAndFee(); }, true);
-  const obs = new MutationObserver(() => { const s = findShareInput(); if (s) unlockField(s); });
-  if (document.documentElement) obs.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["readonly", "disabled"] });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => syncShareAndFee());
-  else syncShareAndFee();
-})();
-</script>
-
-
-<script id="royhati_all_reset_btn">
-(function(){
-  if (window.__royhatiAllResetLoaded) return; window.__royhatiAllResetLoaded = true;
-  const APP_KEY_PATTERNS = [/member/i, /oikko/i, /samity/i, /royhati/i, /sanchay/i, /saving/i, /ledger/i, /account/i, /report/i, /passbook/i, /tx/i, /collection/i, /installment/i];
-  function clearAppStorage() {
-    const removed = [];
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const k = localStorage.key(i);
-      if (!k) continue;
-      if (/firebase|auth|session|login|token|gate/i.test(k)) continue;
-      if (APP_KEY_PATTERNS.some(rx => rx.test(k))) {
-        localStorage.removeItem(k);
-        removed.push(k);
-      }
-    }
-    for (let i = sessionStorage.length - 1; i >= 0; i--) {
-      const k = sessionStorage.key(i);
-      if (!k) continue;
-      if (/member|oikko|samity|royhati|sanchay|saving|passbook/i.test(k)) {
-        sessionStorage.removeItem(k);
-      }
-    }
-    window.dispatchEvent(new CustomEvent("royhati:reset", { detail: { removed } }));
-    window.dispatchEvent(new StorageEvent("storage", { key: "oikko_members", newValue: "[]" }));
-    return removed;
-  }
-  function mountBottomBar() {
-    if (document.getElementById("royhatiAllResetWrap")) return;
-    const wrap = document.createElement("div");
-    wrap.id = "royhatiAllResetWrap";
-    wrap.style.cssText = "width:100%;display:flex;justify-content:center;align-items:center;padding:18px 12px 28px;margin-top:24px;border-top:1px solid rgba(148,163,184,.25);background:transparent;";
-    const btn = document.createElement("button");
-    btn.id = "royhatiAllResetBtn";
-    btn.type = "button";
-    btn.textContent = "All Reset (সমস্ত টেস্ট ডাটা মুছুন)";
-    btn.style.cssText = "background:#b91c1c;color:#fff;border:none;border-radius:10px;padding:11px 18px;font-size:14px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.22);cursor:pointer;";
-    btn.addEventListener("click", () => {
-      const ok1 = confirm("সতর্কতা: সমস্ত সদস্য, সঞ্চয়, হিসাব ও পাসবুকের টেস্ট ডাটা মুছে যাবে। আপনি কি নিশ্চিত?");
-      if (!ok1) return;
-      const typed = prompt("নিশ্চিত করতে RESET লিখুন:");
-      if (typed !== "RESET") { alert("রিসেট বাতিল করা হয়েছে।"); return; }
-      const removed = clearAppStorage();
-      alert("সব টেস্ট ডাটা মুছে ফেলা হয়েছে (" + removed.length + "টি কী)। পেজ রিলোড হচ্ছে...");
-      location.reload();
-    });
-    wrap.appendChild(btn);
-    document.body.appendChild(wrap);
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountBottomBar);
-  else mountBottomBar();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { unlockAndSyncFee(); syncAllMembers(); });
+  else { unlockAndSyncFee(); syncAllMembers(); }
 })();
 </script>
 </body>
