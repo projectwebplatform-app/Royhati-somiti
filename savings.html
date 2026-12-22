@@ -368,5 +368,220 @@
   }
 })();
 </script>
+
+<script id="royhati_m2_savings_core_v1">
+(function(){
+  if (window.__royhatiM2SavingsCoreV1) return;
+  window.__royhatiM2SavingsCoreV1 = true;
+
+  const MEMBER_KEYS = ["oikko_members", "royhati_members", "samity_members"];
+
+  function readArr(key) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return Array.isArray(v) ? v : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeArr(key, arr) {
+    try { localStorage.setItem(key, JSON.stringify(arr)); } catch (_) {}
+  }
+
+  function getMembers() {
+    const map = new Map();
+    MEMBER_KEYS.forEach(k => {
+      readArr(k).forEach(m => {
+        if (!m || typeof m !== "object") return;
+        const id = String(m.memberId || m.rollNo || m.roll || m.id || "").trim();
+        const name = String(m.fullName || m.name || m.memberName || "").trim();
+        if (!id && !name) return;
+        const key = id || name;
+        map.set(key, Object.assign({}, map.get(key) || {}, m, {
+          memberId: id || name,
+          rollNo: m.rollNo || id || name,
+          fullName: name || id
+        }));
+      });
+    });
+    return Array.from(map.values());
+  }
+
+  function getBanglaDayName(dateStr) {
+    const days = ["রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার"];
+    const d = dateStr ? new Date(dateStr) : new Date();
+    return isNaN(d.getTime()) ? "শুক্রবার" : days[d.getDay()];
+  }
+
+  function populateMemberDropdown() {
+    const sel = document.getElementById("memberSelect");
+    if (!sel) return;
+    const prevVal = sel.value;
+    const members = getMembers();
+    sel.innerHTML = '<option value="">-- সদস্য সিলেক্ট করুন --</option>';
+    members.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m.memberId;
+      opt.textContent = m.memberId + " - " + m.fullName + (m.mobile ? " (" + m.mobile + ")" : "");
+      sel.appendChild(opt);
+    });
+    if (prevVal && members.some(m => m.memberId === prevVal)) {
+      sel.value = prevVal;
+    }
+  }
+
+  window.updateMemberDetails = function() {
+    const sel = document.getElementById("memberSelect");
+    const admDisp = document.getElementById("admDateDisp");
+    const weekDisp = document.getElementById("weekName");
+    const depDate = document.getElementById("depositDate");
+    const depAmt = document.getElementById("depositAmount");
+
+    if (depDate && !depDate.value) {
+      depDate.value = new Date().toISOString().slice(0, 10);
+    }
+
+    if (!sel || !sel.value) {
+      if (admDisp) admDisp.value = "";
+      if (weekDisp) weekDisp.value = "";
+      return;
+    }
+
+    const member = getMembers().find(m => m.memberId === sel.value);
+    if (!member) return;
+
+    if (admDisp) admDisp.value = member.admissionDate || "2026-10-02";
+    if (weekDisp) weekDisp.value = getBanglaDayName(depDate ? depDate.value : "");
+    if (depAmt && !depAmt.value) {
+      const shares = Math.max(1, parseInt(member.shareCount || member.shares || 1, 10) || 1);
+      depAmt.value = String(shares * 50);
+    }
+  };
+
+  window.saveSavings = function(event) {
+    if (event && typeof event.preventDefault === "function") event.preventDefault();
+    if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+
+    const sel = document.getElementById("memberSelect");
+    const payEl = document.getElementById("payMethod");
+    const depDateEl = document.getElementById("depositDate");
+    const depAmtEl = document.getElementById("depositAmount");
+    const colEl = document.getElementById("collector");
+
+    const memberId = sel ? String(sel.value || "").trim() : "";
+    if (!memberId) {
+      alert("প্রথমে ড্রপডাউন থেকে একজন সদস্য সিলেক্ট করুন।");
+      return false;
+    }
+
+    const member = getMembers().find(m => m.memberId === memberId);
+    const fullName = member ? member.fullName : memberId;
+    const amount = Number(depAmtEl ? depAmtEl.value : 0);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      alert("সঠিক সঞ্চয়ের টাকার পরিমাণ লিখুন।");
+      return false;
+    }
+
+    const depositDate = (depDateEl && depDateEl.value) ? depDateEl.value : new Date().toISOString().slice(0, 10);
+    const payMethod = payEl ? payEl.value : "নগদ";
+    const collector = (colEl && colEl.value.trim()) ? colEl.value.trim() : "ক্যাশিয়ার";
+    const txId = "SAV-" + Date.now();
+    const txRecord = {
+      id: txId,
+      txId,
+      memberId,
+      rollNo: memberId,
+      fullName,
+      name: fullName,
+      type: "savings",
+      category: "সাপ্তাহিক সঞ্চয়",
+      amount,
+      depositAmount: amount,
+      date: depositDate,
+      depositDate,
+      weekName: getBanglaDayName(depositDate),
+      payMethod,
+      collector,
+      status: "completed",
+      createdAt: new Date().toISOString()
+    };
+
+    // ১. oikko_savings আপডেট
+    const savings = readArr("oikko_savings");
+    const sIdx = savings.findIndex(s => s && String(s.memberId || s.rollNo || "") === memberId && !s.txId);
+    if (sIdx >= 0) {
+      const prevBal = Number(savings[sIdx].totalSavings || savings[sIdx].balance || 0);
+      savings[sIdx].totalSavings = prevBal + amount;
+      savings[sIdx].balance = prevBal + amount;
+      savings[sIdx].lastDate = depositDate;
+    }
+    savings.push(txRecord);
+    writeArr("oikko_savings", savings);
+
+    // ২. oikko_passbooks আপডেট (মডিউল ৬)
+    const passbooks = readArr("oikko_passbooks");
+    let pb = passbooks.find(p => p && String(p.memberId || p.rollNo || "") === memberId);
+    if (!pb) {
+      pb = {
+        memberId,
+        rollNo: memberId,
+        fullName,
+        mobile: member ? (member.mobile || "") : "",
+        shareCount: member ? (member.shareCount || 1) : 1,
+        admissionDate: member ? (member.admissionDate || "2026-10-02") : "2026-10-02",
+        balance: 0,
+        transactions: []
+      };
+      passbooks.push(pb);
+    }
+    pb.balance = Number(pb.balance || 0) + amount;
+    if (!Array.isArray(pb.transactions)) pb.transactions = [];
+    pb.transactions.push(txRecord);
+    writeArr("oikko_passbooks", passbooks);
+
+    // ৩. oikko_passbook_logs ও oikko_transactions আপডেট (মডিউল ৩ ও ৮)
+    const pbLogs = readArr("oikko_passbook_logs");
+    pbLogs.push(txRecord);
+    writeArr("oikko_passbook_logs", pbLogs);
+
+    const allTx = readArr("oikko_transactions");
+    allTx.push(txRecord);
+    writeArr("oikko_transactions", allTx);
+
+    // ব্রডকাস্ট
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: "oikko_savings", newValue: JSON.stringify(savings) }));
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("royhati:members-updated", { detail: { memberId, amount, type: "savings" } }));
+
+    if (depAmtEl) depAmtEl.value = "";
+    alert("সঞ্চয় সফলভাবে জমা হয়েছে!\nসদস্য: " + fullName + " (" + memberId + ")\nপরিমাণ: ৳" + amount + "\nতারিখ: " + depositDate);
+    return false;
+  };
+
+  function initM2() {
+    populateMemberDropdown();
+    const depDate = document.getElementById("depositDate");
+    if (depDate && !depDate.value) depDate.value = new Date().toISOString().slice(0, 10);
+    if (depDate) {
+      depDate.addEventListener("change", () => {
+        const w = document.getElementById("weekName");
+        if (w) w.value = getBanglaDayName(depDate.value);
+      });
+    }
+  }
+
+  window.addEventListener("storage", populateMemberDropdown);
+  window.addEventListener("royhati:members-updated", populateMemberDropdown);
+  window.addEventListener("focus", populateMemberDropdown);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initM2);
+  } else {
+    initM2();
+  }
+})();
+</script>
 </body>
 </html>
