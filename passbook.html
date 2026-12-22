@@ -400,6 +400,40 @@
   else mountBottomBar();
 })();
 </script>
+
+<script id="royhati_cross_module_sync">
+(function(){
+  if (window.__royhatiCrossModuleSync) return;
+  window.__royhatiCrossModuleSync = true;
+  const KEYS = ["oikko_members", "royhati_members", "samity_members"];
+  function readList(k) {
+    try { const v = JSON.parse(localStorage.getItem(k) || "null"); return Array.isArray(v) ? v : []; } catch (_) { return []; }
+  }
+  function syncModules() {
+    const map = new Map();
+    KEYS.forEach(k => readList(k).forEach(m => {
+      if (!m || typeof m !== "object") return;
+      const id = String(m.memberId || m.rollNo || m.roll || m.mobile || m.fullName || "").trim();
+      if (!id) return;
+      map.set(id, Object.assign({}, map.get(id) || {}, m));
+    }));
+    const merged = Array.from(map.values());
+    if (merged.length) {
+      const json = JSON.stringify(merged);
+      KEYS.forEach(k => { if (localStorage.getItem(k) !== json) localStorage.setItem(k, json); });
+      window.oikko_members = merged;
+    }
+    ["loadSelectedMemberPassbook", "syncPassbook", "syncUI", "renderMembers", "renderMemberList", "loadMembers", "updateDashboard"].forEach(fn => {
+      if (typeof window[fn] === "function") { try { window[fn](); } catch (_) {} }
+    });
+  }
+  window.addEventListener("storage", e => { if (!e || !e.key || /member|oikko|royhati|samity/i.test(e.key)) syncModules(); });
+  window.addEventListener("royhati:members-updated", syncModules);
+  window.addEventListener("focus", syncModules);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncModules);
+  else syncModules();
+})();
+</script>
 </body>
 </html>
 

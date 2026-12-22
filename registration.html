@@ -328,8 +328,12 @@
 })();
 </script>
 
-<script id="royhati_savemember_core">
+
+<script id="royhati_savemember_fixed_v4">
 (function(){
+  if (window.__royhatiSaveMemberFixedV4) return;
+  window.__royhatiSaveMemberFixedV4 = true;
+
   const FEE_PER_SHARE = 100;
   const KEYS = ["oikko_members", "royhati_members", "samity_members"];
 
@@ -357,7 +361,7 @@
       if (!Array.isArray(list)) return;
       list.forEach(m => {
         if (!m || typeof m !== "object") return;
-        const key = String(m.memberId || m.rollNo || m.mobile || m.fullName || "").trim();
+        const key = String(m.memberId || m.rollNo || m.roll || m.mobile || m.fullName || "").trim();
         if (!key) return;
         map.set(key, Object.assign({}, map.get(key) || {}, m));
       });
@@ -369,7 +373,7 @@
     let maxNum = 0;
     list.forEach(m => {
       const raw = String((m && (m.memberId || m.rollNo || m.roll || "")) || "");
-      const match = raw.match(/(d+)$/);
+      const match = raw.match(/(\d+)$/);
       if (match) {
         const n = parseInt(match[1], 10);
         if (Number.isFinite(n) && n > maxNum) maxNum = n;
@@ -425,16 +429,38 @@
     )).join("");
   }
 
+  function syncFeePreview() {
+    const s = document.getElementById("shareCount");
+    const f = document.getElementById("admissionFee");
+    if (!s || !f) return;
+    s.readOnly = false;
+    s.disabled = false;
+    s.removeAttribute("readonly");
+    s.removeAttribute("disabled");
+    const n = Math.max(1, parseInt(String(s.value || "1").replace(/[^0-9]/g, ""), 10) || 1);
+    f.value = String(n * FEE_PER_SHARE);
+  }
+
+  function broadcastMembers(members, member) {
+    const json = JSON.stringify(members);
+    KEYS.forEach(k => localStorage.setItem(k, json));
+    window.oikko_members = members;
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: "oikko_members", newValue: json }));
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("royhati:members-updated", { detail: { count: members.length, member } }));
+  }
+
   window.saveMember = function(event) {
     if (event && typeof event.preventDefault === "function") event.preventDefault();
+    if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+
     const form = document.getElementById("registerForm");
     const fullName = getVal(["fullName", "memberName", "name"]);
     const mobile = getVal(["mobile", "phone", "mobileNo"]);
     const admissionDate = getVal(["admissionDate", "date"]) || "2026-10-02";
     const sharesRaw = parseInt(getVal(["shareCount", "shares", "share"]) || "1", 10);
-    const shareCount = Number.isFinite(sharesRaw) && shareCountRawOrOne(sharesRaw) ? sharesRaw : 1;
-
-    function shareCountRawOrOne(n) { return n >= 1; }
+    const shareCount = Number.isFinite(sharesRaw) && sharesRaw >= 1 ? sharesRaw : 1;
 
     if (!fullName) {
       alert("সদস্যের নাম লিখুন।");
@@ -467,24 +493,14 @@
     };
 
     const idx = existing.findIndex(m =>
-      String((m && (m.memberId || m.rollNo)) || "") === memberId
+      String((m && (m.memberId || m.rollNo || m.roll)) || "") === memberId
     );
     if (idx >= 0) existing[idx] = Object.assign({}, existing[idx], record);
     else existing.push(record);
 
-    const json = JSON.stringify(existing);
-    KEYS.forEach(k => localStorage.setItem(k, json));
-    window.oikko_members = existing;
+    broadcastMembers(existing, record);
     syncPassbookEntry(record);
     renderLocalTable(existing);
-
-    try {
-      window.dispatchEvent(new StorageEvent("storage", { key: "oikko_members", newValue: json }));
-    } catch (_) {}
-    window.dispatchEvent(new CustomEvent("royhati:members-updated", { detail: { count: existing.length, member: record } }));
-
-    const feeInput = document.getElementById("admissionFee");
-    if (feeInput) feeInput.value = String(admissionFee);
 
     if (form && typeof form.reset === "function") {
       form.reset();
@@ -496,13 +512,66 @@
       if (ad && !ad.value) ad.value = admissionDate;
     }
 
-    alert("সদস্য ভর্তি কনফার্ম হয়েছে!
-নাম: " + fullName + "
-রোল: " + memberId + "
-শেয়ার: " + shareCount + "
-ভর্তি ফি: ৳" + admissionFee);
+    alert("সদস্য ভর্তি কনফার্ম হয়েছে!\nনাম: " + fullName + "\nরোল: " + memberId + "\nশেয়ার: " + shareCount + "\nভর্তি ফি: ৳" + admissionFee);
     return false;
   };
+
+  document.addEventListener("input", e => { if (e.target && e.target.id === "shareCount") syncFeePreview(); }, true);
+  document.addEventListener("change", e => { if (e.target && e.target.id === "shareCount") syncFeePreview(); }, true);
+  document.addEventListener("submit", e => {
+    if (e.target && e.target.id === "registerForm") {
+      e.preventDefault();
+      window.saveMember(e);
+    }
+  }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      syncFeePreview();
+      const list = collectAllMembers();
+      if (list.length) broadcastMembers(list, list[list.length - 1]);
+      renderLocalTable(list);
+    });
+  } else {
+    syncFeePreview();
+    const list = collectAllMembers();
+    if (list.length) broadcastMembers(list, list[list.length - 1]);
+    renderLocalTable(list);
+  }
+})();
+</script>
+
+<script id="royhati_cross_module_sync">
+(function(){
+  if (window.__royhatiCrossModuleSync) return;
+  window.__royhatiCrossModuleSync = true;
+  const KEYS = ["oikko_members", "royhati_members", "samity_members"];
+  function readList(k) {
+    try { const v = JSON.parse(localStorage.getItem(k) || "null"); return Array.isArray(v) ? v : []; } catch (_) { return []; }
+  }
+  function syncModules() {
+    const map = new Map();
+    KEYS.forEach(k => readList(k).forEach(m => {
+      if (!m || typeof m !== "object") return;
+      const id = String(m.memberId || m.rollNo || m.roll || m.mobile || m.fullName || "").trim();
+      if (!id) return;
+      map.set(id, Object.assign({}, map.get(id) || {}, m));
+    }));
+    const merged = Array.from(map.values());
+    if (merged.length) {
+      const json = JSON.stringify(merged);
+      KEYS.forEach(k => { if (localStorage.getItem(k) !== json) localStorage.setItem(k, json); });
+      window.oikko_members = merged;
+    }
+    ["loadSelectedMemberPassbook", "syncPassbook", "syncUI", "renderMembers", "renderMemberList", "loadMembers", "updateDashboard"].forEach(fn => {
+      if (typeof window[fn] === "function") { try { window[fn](); } catch (_) {} }
+    });
+  }
+  window.addEventListener("storage", e => { if (!e || !e.key || /member|oikko|royhati|samity/i.test(e.key)) syncModules(); });
+  window.addEventListener("royhati:members-updated", syncModules);
+  window.addEventListener("focus", syncModules);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncModules);
+  else syncModules();
 })();
 </script>
 </body>
