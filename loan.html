@@ -446,6 +446,250 @@
   }
 })();
 </script>
+
+<script id="royhati_m4_loan_core_v1">
+(function(){
+  if (window.__royhatiM4LoanCoreV1) return;
+  window.__royhatiM4LoanCoreV1 = true;
+
+  const MEMBER_KEYS = ["oikko_members", "royhati_members", "samity_members"];
+
+  function readArr(key) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return Array.isArray(v) ? v : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeArr(key, arr) {
+    try { localStorage.setItem(key, JSON.stringify(arr)); } catch (_) {}
+  }
+
+  function getMembers() {
+    const map = new Map();
+    MEMBER_KEYS.forEach(k => {
+      readArr(k).forEach(m => {
+        if (!m || typeof m !== "object") return;
+        const id = String(m.memberId || m.rollNo || m.roll || m.id || "").trim();
+        const name = String(m.fullName || m.name || m.memberName || "").trim();
+        if (!id && !name) return;
+        const key = id || name;
+        map.set(key, Object.assign({}, map.get(key) || {}, m, {
+          memberId: id || name,
+          rollNo: m.rollNo || id || name,
+          fullName: name || id
+        }));
+      });
+    });
+    return Array.from(map.values());
+  }
+
+  function getLoans() {
+    return readArr("oikko_loans");
+  }
+
+  function hasActiveLoan(memberId) {
+    return getLoans().some(l =>
+      l &&
+      String(l.memberId || l.rollNo || "").trim() === String(memberId).trim() &&
+      String(l.status || "active").toLowerCase() !== "closed" &&
+      Number(l.dueAmount ?? l.remaining ?? l.totalPayable ?? 1) > 0
+    );
+  }
+
+  function populateMemberDropdown() {
+    const sel = document.getElementById("memberSelect");
+    if (!sel) return;
+    const prev = sel.value;
+    const members = getMembers();
+    sel.innerHTML = '<option value="">-- সদস্য সিলেক্ট করুন --</option>';
+    members.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m.memberId;
+      const locked = hasActiveLoan(m.memberId);
+      opt.textContent = m.memberId + " - " + m.fullName + (locked ? " (সক্রিয় ঋণ আছে)" : "");
+      sel.appendChild(opt);
+    });
+    if (prev && members.some(m => m.memberId === prev)) sel.value = prev;
+  }
+
+  window.checkMemberActiveLoan = function() {
+    const sel = document.getElementById("memberSelect");
+    const warn = document.getElementById("activeLoanWarning");
+    const id = sel ? String(sel.value || "").trim() : "";
+    if (!id) {
+      if (warn) warn.style.display = "none";
+      return false;
+    }
+    const active = hasActiveLoan(id);
+    if (warn) {
+      warn.style.display = active ? "block" : "none";
+      if (active) warn.textContent = "এই সদস্যের ইতিমধ্যে একটি সক্রিয় ঋণ/বিনিয়োগ চালু আছে।";
+    }
+    return active;
+  };
+
+  function getPrincipalValue() {
+    const form = document.getElementById("loanForm");
+    if (!form) return 0;
+    const inputs = [...form.querySelectorAll('input[type="number"], input[type="text"]')];
+    for (const el of inputs) {
+      if (["profitAmount", "advanceSavings", "totalWeeks", "weeklyInstallmentDisp"].includes(el.id)) continue;
+      if (el.readOnly) continue;
+      const n = Number(String(el.value || "").replace(/[^0-9.]/g, ""));
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+    return 0;
+  }
+
+  window.saveLoan = function(event) {
+    if (event && typeof event.preventDefault === "function") event.preventDefault();
+    if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+
+    const sel = document.getElementById("memberSelect");
+    const memberId = sel ? String(sel.value || "").trim() : "";
+    if (!memberId) {
+      alert("প্রথমে ড্রপডাউন থেকে একজন সদস্য সিলেক্ট করুন।");
+      return false;
+    }
+
+    if (hasActiveLoan(memberId)) {
+      alert("এই সদস্যের সক্রিয় ঋণ/বিনিয়োগ রয়েছে; আগে সেটি পরিশোধ করুন।");
+      return false;
+    }
+
+    const member = getMembers().find(m => m.memberId === memberId);
+    const fullName = member ? member.fullName : memberId;
+
+    const principal = getPrincipalValue();
+    const profit = Number(document.getElementById("profitAmount")?.value || 0) || 0;
+    const advanceSavings = Number(document.getElementById("advanceSavings")?.value || 0) || 0;
+    const totalWeeks = Math.max(1, parseInt(document.getElementById("totalWeeks")?.value || "24", 10) || 24);
+
+    if (principal <= 0) {
+      alert("মূল ঋণ / পণ্যের ক্রয়মূল্য লিখুন।");
+      return false;
+    }
+
+    const totalPayable = principal + profit;
+    const weeklyInstallment = Math.ceil(totalPayable / totalWeeks);
+    const loanId = "LN-" + Date.now();
+    const today = new Date().toISOString().slice(0, 10);
+
+    const loanRecord = {
+      id: loanId,
+      loanId,
+      memberId,
+      rollNo: memberId,
+      fullName,
+      name: fullName,
+      principal,
+      amount: principal,
+      profit,
+      advanceSavings,
+      totalWeeks,
+      installments: totalWeeks,
+      totalPayable,
+      dueAmount: totalPayable,
+      remaining: totalPayable,
+      weeklyInstallment,
+      paidAmount: 0,
+      date: today,
+      status: "active",
+      createdAt: new Date().toISOString()
+    };
+
+    const loans = getLoans();
+    loans.push(loanRecord);
+    writeArr("oikko_loans", loans);
+
+    const txRecord = {
+      id: "TX-" + Date.now(),
+      loanId,
+      memberId,
+      rollNo: memberId,
+      fullName,
+      type: "loan_disbursement",
+      category: "ঋণ বিতরণ",
+      amount: principal,
+      date: today,
+      status: "completed",
+      createdAt: new Date().toISOString()
+    };
+
+    const allTx = readArr("oikko_transactions");
+    allTx.push(txRecord);
+    writeArr("oikko_transactions", allTx);
+
+    const pbLogs = readArr("oikko_passbook_logs");
+    pbLogs.push(txRecord);
+    writeArr("oikko_passbook_logs", pbLogs);
+
+    const passbooks = readArr("oikko_passbooks");
+    let pb = passbooks.find(p => p && String(p.memberId || p.rollNo || "") === memberId);
+    if (!pb) {
+      pb = {
+        memberId,
+        rollNo: memberId,
+        fullName,
+        mobile: member ? (member.mobile || "") : "",
+        shareCount: member ? (member.shareCount || 1) : 1,
+        admissionDate: member ? (member.admissionDate || "2026-10-02") : "2026-10-02",
+        balance: 0,
+        transactions: []
+      };
+      passbooks.push(pb);
+    }
+    if (!Array.isArray(pb.transactions)) pb.transactions = [];
+    pb.transactions.push(txRecord);
+    pb.activeLoan = loanRecord;
+    writeArr("oikko_passbooks", passbooks);
+
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: "oikko_loans", newValue: JSON.stringify(loans) }));
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("royhati:members-updated", { detail: { memberId, loanId, type: "loan" } }));
+
+    const disp = document.getElementById("weeklyInstallmentDisp");
+    if (disp) disp.value = String(weeklyInstallment);
+
+    alert("ঋণ/বিনিয়োগ কনফার্ম হয়েছে!\nসদস্য: " + fullName + " (" + memberId + ")\nমূল ঋণ: ৳" + principal + "\nমোট পরিশোধযোগ্য: ৳" + totalPayable + "\nসাপ্তাহিক কিস্তি: ৳" + weeklyInstallment);
+    populateMemberDropdown();
+    return false;
+  };
+
+  function ensureSubmitButton() {
+    const form = document.getElementById("loanForm");
+    if (!form) return;
+    if (form.querySelector('button[type="submit"], input[type="submit"]')) return;
+    const btn = document.createElement("button");
+    btn.type = "submit";
+    btn.id = "submitBtn";
+    btn.className = "submit-btn";
+    btn.textContent = "বিনিয়োগ চুক্তি ও বিতরণ সম্পন্ন করুন";
+    btn.style.cssText = "width:100%;padding:14px 18px;margin-top:16px;background:#1b7a43;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;";
+    form.appendChild(btn);
+  }
+
+  function initM4() {
+    populateMemberDropdown();
+    ensureSubmitButton();
+    window.checkMemberActiveLoan();
+  }
+
+  window.addEventListener("storage", populateMemberDropdown);
+  window.addEventListener("royhati:members-updated", populateMemberDropdown);
+  window.addEventListener("focus", populateMemberDropdown);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initM4);
+  } else {
+    initM4();
+  }
+})();
+</script>
 </body>
 </html>
 
