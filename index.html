@@ -678,6 +678,168 @@
   else syncModules();
 })();
 </script>
+
+<script id="royhati_full_modules_sync_v5">
+(function(){
+  if (window.__royhatiFullModulesSyncV5) return;
+  window.__royhatiFullModulesSyncV5 = true;
+
+  const MEMBER_KEYS = ["oikko_members", "royhati_members", "samity_members"];
+  const FEE_PER_SHARE = 100;
+
+  function readArr(key) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return Array.isArray(v) ? v : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeArr(key, arr) {
+    try {
+      localStorage.setItem(key, JSON.stringify(arr));
+    } catch (_) {}
+  }
+
+  function normMember(m) {
+    const o = Object.assign({}, m);
+    const id = String(o.memberId || o.rollNo || o.roll || o.id || "").trim();
+    const name = String(o.fullName || o.name || o.memberName || "").trim();
+    const mobile = String(o.mobile || o.phone || "").trim();
+    const shares = Math.max(1, parseInt(o.shareCount ?? o.shares ?? o.share ?? o.totalShares ?? 1, 10) || 1);
+    if (!id && !name && !mobile) return null;
+    o.memberId = id || name;
+    o.rollNo = o.rollNo || o.memberId;
+    o.fullName = name || o.memberId;
+    o.name = o.name || o.fullName;
+    o.mobile = mobile;
+    o.phone = mobile;
+    o.shareCount = shares;
+    o.shares = shares;
+    o.share = shares;
+    o.totalShares = shares;
+    o.admissionFee = Number(o.admissionFee) > 0 ? Number(o.admissionFee) : shares * FEE_PER_SHARE;
+    o.admissionDate = o.admissionDate || "2026-10-02";
+    o.status = (!o.status || String(o.status).includes("বন্ধ")) ? "active" : o.status;
+    o.accountStatus = o.accountStatus || "active";
+    return o;
+  }
+
+  function mergeMembers() {
+    const map = new Map();
+    MEMBER_KEYS.forEach(k => {
+      readArr(k).forEach(raw => {
+        if (!raw || typeof raw !== "object") return;
+        const m = normMember(raw);
+        if (!m) return;
+        const key = String(m.memberId || m.mobile || m.fullName).trim();
+        map.set(key, Object.assign({}, map.get(key) || {}, m));
+      });
+    });
+    const list = Array.from(map.values());
+    if (list.length) {
+      const json = JSON.stringify(list);
+      MEMBER_KEYS.forEach(k => {
+        if (localStorage.getItem(k) !== json) localStorage.setItem(k, json);
+      });
+      window.oikko_members = list;
+    }
+    return list;
+  }
+
+  function ensurePassbooksAndSavings(members) {
+    if (!members.length) return;
+    const pb = readArr("oikko_passbooks");
+    const pbMap = new Map();
+    pb.forEach(p => {
+      if (!p || typeof p !== "object") return;
+      const id = String(p.memberId || p.rollNo || "").trim();
+      if (id) pbMap.set(id, p);
+    });
+
+    const sav = readArr("oikko_savings");
+    const savMap = new Map();
+    sav.forEach(s => {
+      if (!s || typeof s !== "object") return;
+      const id = String(s.memberId || s.rollNo || "").trim();
+      if (id) savMap.set(id, s);
+    });
+
+    let pbChanged = false;
+    let savChanged = false;
+
+    members.forEach(m => {
+      const id = String(m.memberId || m.rollNo || "").trim();
+      if (!id) return;
+      if (!pbMap.has(id)) {
+        pbMap.set(id, {
+          memberId: id,
+          rollNo: id,
+          fullName: m.fullName,
+          mobile: m.mobile,
+          shareCount: m.shareCount,
+          admissionDate: m.admissionDate,
+          balance: 0,
+          transactions: []
+        });
+        pbChanged = true;
+      }
+      if (!savMap.has(id)) {
+        savMap.set(id, {
+          memberId: id,
+          rollNo: id,
+          fullName: m.fullName,
+          shareCount: m.shareCount,
+          totalSavings: 0,
+          balance: 0,
+          status: "active"
+        });
+        savChanged = true;
+      }
+    });
+
+    if (pbChanged) writeArr("oikko_passbooks", Array.from(pbMap.values()));
+    if (savChanged) writeArr("oikko_savings", Array.from(savMap.values()));
+  }
+
+  function refreshAllModuleViews() {
+    const members = mergeMembers();
+    ensurePassbooksAndSavings(members);
+
+    const fns = [
+      "renderMembers", "renderMemberList", "renderMemberTable", "loadMembers",
+      "loadSelectedMemberPassbook", "syncPassbook", "renderPassbook",
+      "renderSavings", "renderBulkSavings", "renderAccounting", "renderLedger",
+      "renderLoans", "renderInvestments", "renderRepayments", "renderDefaulters",
+      "renderReports", "updateDashboard", "syncUI", "init"
+    ];
+    fns.forEach(fn => {
+      if (typeof window[fn] === "function") {
+        try { window[fn](); } catch (_) {}
+      }
+    });
+  }
+
+  window.addEventListener("storage", e => {
+    if (!e || !e.key || /oikko|royhati|samity|member|saving|loan|repay|passbook|ledger|report/i.test(e.key)) {
+      refreshAllModuleViews();
+    }
+  });
+  window.addEventListener("royhati:members-updated", refreshAllModuleViews);
+  window.addEventListener("royhati:reset", refreshAllModuleViews);
+  window.addEventListener("focus", refreshAllModuleViews);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshAllModuleViews();
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(refreshAllModuleViews, 80));
+  } else {
+    setTimeout(refreshAllModuleViews, 80);
+  }
+})();
+</script>
 </body>
 </html>
 
