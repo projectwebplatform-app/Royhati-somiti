@@ -327,5 +327,183 @@
   else { unlockAndSyncFee(); syncAllMembers(); }
 })();
 </script>
+
+<script id="royhati_savemember_core">
+(function(){
+  const FEE_PER_SHARE = 100;
+  const KEYS = ["oikko_members", "royhati_members", "samity_members"];
+
+  function readJson(key, fallback) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return v ?? fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function getVal(ids) {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el && String(el.value || "").trim() !== "") return String(el.value).trim();
+    }
+    return "";
+  }
+
+  function collectAllMembers() {
+    const map = new Map();
+    KEYS.forEach(k => {
+      const list = readJson(k, []);
+      if (!Array.isArray(list)) return;
+      list.forEach(m => {
+        if (!m || typeof m !== "object") return;
+        const key = String(m.memberId || m.rollNo || m.mobile || m.fullName || "").trim();
+        if (!key) return;
+        map.set(key, Object.assign({}, map.get(key) || {}, m));
+      });
+    });
+    return Array.from(map.values());
+  }
+
+  function nextRollNo(list) {
+    let maxNum = 0;
+    list.forEach(m => {
+      const raw = String((m && (m.memberId || m.rollNo || m.roll || "")) || "");
+      const match = raw.match(/(d+)$/);
+      if (match) {
+        const n = parseInt(match[1], 10);
+        if (Number.isFinite(n) && n > maxNum) maxNum = n;
+      }
+    });
+    return "OUS00" + (maxNum + 1);
+  }
+
+  function syncPassbookEntry(member) {
+    const pbList = readJson("oikko_passbooks", []);
+    const arr = Array.isArray(pbList) ? pbList : [];
+    const id = String(member.memberId || member.rollNo || "");
+    const idx = arr.findIndex(p => String((p && (p.memberId || p.rollNo)) || "") === id);
+    const entry = Object.assign(
+      {
+        memberId: id,
+        rollNo: id,
+        fullName: member.fullName,
+        mobile: member.mobile,
+        shareCount: member.shareCount,
+        admissionDate: member.admissionDate,
+        balance: 0,
+        transactions: []
+      },
+      idx >= 0 ? arr[idx] : {},
+      {
+        memberId: id,
+        rollNo: id,
+        fullName: member.fullName,
+        mobile: member.mobile,
+        shareCount: member.shareCount,
+        admissionDate: member.admissionDate
+      }
+    );
+    if (idx >= 0) arr[idx] = entry;
+    else arr.push(entry);
+    localStorage.setItem("oikko_passbooks", JSON.stringify(arr));
+  }
+
+  function renderLocalTable(members) {
+    const tbody = document.getElementById("memberTableBody");
+    if (!tbody) return;
+    tbody.innerHTML = members.map((m, i) => (
+      "<tr>" +
+      "<td>" + (i + 1) + "</td>" +
+      "<td>" + (m.memberId || "") + "</td>" +
+      "<td>" + (m.fullName || "") + "</td>" +
+      "<td>" + (m.mobile || "") + "</td>" +
+      "<td>" + (m.shareCount || 1) + "</td>" +
+      "<td>৳" + (m.admissionFee || ((m.shareCount || 1) * FEE_PER_SHARE)) + "</td>" +
+      "<td>" + (m.admissionDate || "") + "</td>" +
+      "</tr>"
+    )).join("");
+  }
+
+  window.saveMember = function(event) {
+    if (event && typeof event.preventDefault === "function") event.preventDefault();
+    const form = document.getElementById("registerForm");
+    const fullName = getVal(["fullName", "memberName", "name"]);
+    const mobile = getVal(["mobile", "phone", "mobileNo"]);
+    const admissionDate = getVal(["admissionDate", "date"]) || "2026-10-02";
+    const sharesRaw = parseInt(getVal(["shareCount", "shares", "share"]) || "1", 10);
+    const shareCount = Number.isFinite(sharesRaw) && shareCountRawOrOne(sharesRaw) ? sharesRaw : 1;
+
+    function shareCountRawOrOne(n) { return n >= 1; }
+
+    if (!fullName) {
+      alert("সদস্যের নাম লিখুন।");
+      return false;
+    }
+
+    const existing = collectAllMembers();
+    const typedId = getVal(["memberId", "rollNo", "roll"]);
+    const memberId = typedId || nextRollNo(existing);
+    const admissionFee = shareCount * FEE_PER_SHARE;
+
+    const record = {
+      id: memberId,
+      memberId,
+      rollNo: memberId,
+      fullName,
+      name: fullName,
+      mobile,
+      phone: mobile,
+      shareCount,
+      shares: shareCount,
+      share: shareCount,
+      totalShares: shareCount,
+      admissionFee,
+      admissionDate,
+      village: "রয়হাটি",
+      status: "active",
+      accountStatus: "active",
+      createdAt: new Date().toISOString()
+    };
+
+    const idx = existing.findIndex(m =>
+      String((m && (m.memberId || m.rollNo)) || "") === memberId
+    );
+    if (idx >= 0) existing[idx] = Object.assign({}, existing[idx], record);
+    else existing.push(record);
+
+    const json = JSON.stringify(existing);
+    KEYS.forEach(k => localStorage.setItem(k, json));
+    window.oikko_members = existing;
+    syncPassbookEntry(record);
+    renderLocalTable(existing);
+
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: "oikko_members", newValue: json }));
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("royhati:members-updated", { detail: { count: existing.length, member: record } }));
+
+    const feeInput = document.getElementById("admissionFee");
+    if (feeInput) feeInput.value = String(admissionFee);
+
+    if (form && typeof form.reset === "function") {
+      form.reset();
+      const sc = document.getElementById("shareCount");
+      const af = document.getElementById("admissionFee");
+      const ad = document.getElementById("admissionDate");
+      if (sc) sc.value = "1";
+      if (af) af.value = String(FEE_PER_SHARE);
+      if (ad && !ad.value) ad.value = admissionDate;
+    }
+
+    alert("সদস্য ভর্তি কনফার্ম হয়েছে!
+নাম: " + fullName + "
+রোল: " + memberId + "
+শেয়ার: " + shareCount + "
+ভর্তি ফি: ৳" + admissionFee);
+    return false;
+  };
+})();
+</script>
 </body>
 </html>
