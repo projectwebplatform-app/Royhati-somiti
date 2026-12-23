@@ -361,6 +361,216 @@
   }
 })();
 </script>
+
+<script id="royhati_m5_repayment_core_v1">
+(function(){
+  if (window.__royhatiM5RepaymentCoreV1) return;
+  window.__royhatiM5RepaymentCoreV1 = true;
+
+  function readArr(key) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return Array.isArray(v) ? v : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeArr(key, arr) {
+    try { localStorage.setItem(key, JSON.stringify(arr)); } catch (_) {}
+  }
+
+  function getActiveLoans() {
+    const loans = readArr("oikko_loans");
+    return loans.filter(l => {
+      if (!l || typeof l !== "object") return false;
+      const status = String(l.status || "active").toLowerCase();
+      const due = Number(l.dueAmount ?? l.remaining ?? l.totalPayable ?? 0);
+      return status !== "closed" && due > 0;
+    });
+  }
+
+  function populateLoanDropdown() {
+    const sel = document.getElementById("loanSelect");
+    if (!sel) return;
+    const prev = sel.value;
+    const active = getActiveLoans();
+    sel.innerHTML = '<option value="">-- সকল সদস্যের সার্বিক রিপোর্ট দেখতে এখানে ক্লিক করুন --</option>';
+    active.forEach(l => {
+      const id = String(l.loanId || l.id || l.memberId || "");
+      const memberId = String(l.memberId || l.rollNo || "");
+      const name = String(l.fullName || l.name || memberId);
+      const due = Number(l.dueAmount ?? l.remaining ?? l.totalPayable ?? 0);
+      const inst = Number(l.weeklyInstallment || 0);
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = memberId + " - " + name + " | বাকি: ৳" + due + (inst ? " | কিস্তি: ৳" + inst : "");
+      sel.appendChild(opt);
+    });
+    if (prev && active.some(l => String(l.loanId || l.id || l.memberId) === prev)) {
+      sel.value = prev;
+    }
+  }
+
+  function findSelectedLoan() {
+    const sel = document.getElementById("loanSelect");
+    const val = sel ? String(sel.value || "").trim() : "";
+    if (!val) return null;
+    return readArr("oikko_loans").find(l =>
+      l && String(l.loanId || l.id || l.memberId || "") === val
+    ) || null;
+  }
+
+  function getAmountInput(form) {
+    if (!form) return 0;
+    const inputs = [...form.querySelectorAll('input[type="number"], input[type="text"]')];
+    for (const el of inputs) {
+      if (["payDate", "installNo"].includes(el.id)) continue;
+      if (el.readOnly) continue;
+      const n = Number(String(el.value || "").replace(/[^0-9.]/g, ""));
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+    return 0;
+  }
+
+  window.onLoanSelectChange = function() {
+    const loan = findSelectedLoan();
+    const instEl = document.getElementById("installNo");
+    const dateEl = document.getElementById("payDate");
+    if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+    if (!loan) {
+      if (instEl) instEl.value = "";
+      return;
+    }
+    const reps = readArr("oikko_repayments").filter(r =>
+      r && String(r.loanId || "") === String(loan.loanId || loan.id || "")
+    );
+    if (instEl) instEl.value = String(reps.length + 1);
+
+    const form = document.getElementById("repaymentForm");
+    if (form && loan.weeklyInstallment) {
+      const amtInput = [...form.querySelectorAll('input[type="number"]')].find(el => el.id !== "installNo");
+      if (amtInput && !amtInput.value) amtInput.value = String(loan.weeklyInstallment);
+    }
+  };
+
+  window.saveRepayment = function(event) {
+    if (event && typeof event.preventDefault === "function") event.preventDefault();
+    if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+
+    const loan = findSelectedLoan();
+    if (!loan) {
+      alert("প্রথমে ড্রপডাউন থেকে একটি সক্রিয় ঋণ/সদস্য সিলেক্ট করুন।");
+      return false;
+    }
+
+    const form = document.getElementById("repaymentForm");
+    const amount = getAmountInput(form);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      alert("সঠিক কিস্তির টাকার পরিমাণ লিখুন।");
+      return false;
+    }
+
+    const payDate = document.getElementById("payDate")?.value || new Date().toISOString().slice(0, 10);
+    const payMethod = document.getElementById("payMethod")?.value || "নগদ";
+    const loanId = String(loan.loanId || loan.id || "");
+    const memberId = String(loan.memberId || loan.rollNo || "");
+    const fullName = String(loan.fullName || loan.name || memberId);
+
+    const prevDue = Number(loan.dueAmount ?? loan.remaining ?? loan.totalPayable ?? 0);
+    const paidNow = Math.min(amount, prevDue > 0 ? prevDue : amount);
+    const newDue = Math.max(0, prevDue - paidNow);
+
+    const reps = readArr("oikko_repayments");
+    const installNo = reps.filter(r => r && String(r.loanId || "") === loanId).length + 1;
+
+    const repRecord = {
+      id: "REP-" + Date.now(),
+      loanId,
+      memberId,
+      rollNo: memberId,
+      fullName,
+      installNo,
+      amount: paidNow,
+      payDate,
+      payMethod,
+      dueAfter: newDue,
+      createdAt: new Date().toISOString()
+    };
+    reps.push(repRecord);
+    writeArr("oikko_repayments", reps);
+
+    const loans = readArr("oikko_loans");
+    const lIdx = loans.findIndex(l => l && String(l.loanId || l.id || "") === loanId);
+    if (lIdx >= 0) {
+      loans[lIdx].paidAmount = Number(loans[lIdx].paidAmount || 0) + paidNow;
+      loans[lIdx].dueAmount = newDue;
+      loans[lIdx].remaining = newDue;
+      if (newDue <= 0) loans[lIdx].status = "closed";
+      writeArr("oikko_loans", loans);
+    }
+
+    const txRecord = {
+      id: "TX-" + Date.now(),
+      loanId,
+      memberId,
+      rollNo: memberId,
+      fullName,
+      type: "loan_repayment",
+      category: "কিস্তি আদায়",
+      amount: paidNow,
+      date: payDate,
+      payMethod,
+      installNo,
+      status: "completed",
+      createdAt: new Date().toISOString()
+    };
+
+    const allTx = readArr("oikko_transactions");
+    allTx.push(txRecord);
+    writeArr("oikko_transactions", allTx);
+
+    const pbLogs = readArr("oikko_passbook_logs");
+    pbLogs.push(txRecord);
+    writeArr("oikko_passbook_logs", pbLogs);
+
+    const passbooks = readArr("oikko_passbooks");
+    const pb = passbooks.find(p => p && String(p.memberId || p.rollNo || "") === memberId);
+    if (pb) {
+      if (!Array.isArray(pb.transactions)) pb.transactions = [];
+      pb.transactions.push(txRecord);
+      pb.activeLoan = newDue > 0 ? Object.assign({}, loan, { dueAmount: newDue, remaining: newDue }) : null;
+      writeArr("oikko_passbooks", passbooks);
+    }
+
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: "oikko_repayments", newValue: JSON.stringify(reps) }));
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("royhati:members-updated", { detail: { memberId, loanId, type: "repayment" } }));
+
+    if (form && typeof form.reset === "function") form.reset();
+    populateLoanDropdown();
+    alert("কিস্তি সফলভাবে জমা হয়েছে!\nসদস্য: " + fullName + " (" + memberId + ")\nকিস্তি নং: " + installNo + "\nজমা: ৳" + paidNow + "\nঅবশিষ্ট বকেয়া: ৳" + newDue);
+    return false;
+  };
+
+  function initM5() {
+    populateLoanDropdown();
+    const dateEl = document.getElementById("payDate");
+    if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+  }
+
+  window.addEventListener("storage", populateLoanDropdown);
+  window.addEventListener("royhati:members-updated", populateLoanDropdown);
+  window.addEventListener("focus", populateLoanDropdown);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initM5);
+  } else {
+    initM5();
+  }
+})();
+</script>
 </body>
 </html>
 
