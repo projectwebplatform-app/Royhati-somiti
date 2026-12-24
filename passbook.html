@@ -965,6 +965,157 @@
   else boot();
 })();
 </script>
+
+<script id="royhati_m6_share_details_v2">
+(function(){
+  if (window.__royhatiM6ShareDetailsV2) return;
+  window.__royhatiM6ShareDetailsV2 = true;
+
+  function readArr(key) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return Array.isArray(v) ? v : [];
+    } catch (_) { return []; }
+  }
+
+  function isViewOnly() {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      return p.get("view") === "1" || p.get("readonly") === "1";
+    } catch (_) { return false; }
+  }
+
+  function getQueryMemberId() {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      return String(p.get("member") || p.get("memberId") || p.get("roll") || "").trim();
+    } catch (_) { return ""; }
+  }
+
+  function buildShareUrl(memberId) {
+    return window.location.origin + window.location.pathname + "?member=" + encodeURIComponent(memberId) + "&view=1";
+  }
+
+  function unlockViewOnly() {
+    if (!isViewOnly()) return;
+    document.body.setAttribute("data-view-only", "1");
+    document.body.setAttribute("data-member-selected", "1");
+    const adminBox = document.getElementById("adminControlsContainer");
+    if (adminBox) adminBox.style.setProperty("display", "none", "important");
+    ["loginModal", "adminGate", "authGate", "gateOverlay", "loginOverlay"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.setProperty("display", "none", "important");
+    });
+    document.querySelectorAll('[id*="gate" i], [id*="login" i], [class*="gate" i], [class*="lock" i]').forEach(el => {
+      if (el.id === "globalMemberSelect") return;
+      const txt = (el.textContent || "");
+      if (/অ্যাডমিন|admin|লগইন|login|পাসওয়ার্ড|password/i.test(txt) && el.offsetHeight > 120) {
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
+  function getMembers() {
+    const map = new Map();
+    ["oikko_members", "royhati_members", "samity_members"].forEach(k => {
+      readArr(k).forEach(m => {
+        if (!m || typeof m !== "object") return;
+        const id = String(m.memberId || m.rollNo || m.roll || m.id || "").trim();
+        const name = String(m.fullName || m.name || m.memberName || "").trim();
+        if (!id && !name) return;
+        const key = id || name;
+        map.set(key, Object.assign({}, map.get(key) || {}, m, {
+          memberId: id || name,
+          rollNo: m.rollNo || id || name,
+          fullName: name || id
+        }));
+      });
+    });
+    return Array.from(map.values());
+  }
+
+  function renderCleanLoanDetails() {
+    const sel = document.getElementById("globalMemberSelect");
+    const qId = getQueryMemberId();
+    const memberId = (sel && sel.value ? sel.value : qId || "").trim();
+    if (!memberId) return;
+
+    const member = getMembers().find(m => m.memberId === memberId) || { memberId, fullName: memberId, admissionDate: "2026-10-02" };
+    const loans = readArr("oikko_loans").filter(l => l && String(l.memberId || l.rollNo || "").trim() === memberId);
+    const repayments = readArr("oikko_repayments").filter(r => r && String(r.memberId || r.rollNo || "").trim() === memberId);
+    const activeLoan = loans.length ? loans[loans.length - 1] : null;
+
+    const loanBox = document.getElementById("royhatiPbLoanBox");
+    if (!loanBox) return;
+
+    if (!activeLoan) {
+      loanBox.innerHTML =
+        '<div><strong>ভর্তির তারিখ:</strong> ' + (member.admissionDate || "2026-10-02") + ' | <strong>ঋণ নিয়েছে কি না:</strong> না</div>' +
+        '<div><strong>মূল ঋণ:</strong> ৳0 | <strong>পরিশোধিত:</strong> ৳0 | <strong>বাকি ঋণ:</strong> ৳0 | <strong>মোট কিস্তি:</strong> 0 | <strong>বাকি কিস্তি:</strong> 0</div>';
+      return;
+    }
+
+    const principal = Number(activeLoan.principal ?? activeLoan.amount ?? 0) || 0;
+    const totalPayable = Number(activeLoan.totalPayable ?? (principal + (Number(activeLoan.profit || 0) || 0))) || principal;
+    const paidAmount = Number(activeLoan.paidAmount ?? repayments.reduce((s, r) => s + (Number(r.amount || 0) || 0), 0)) || 0;
+    const dueAmount = Math.max(0, Number(activeLoan.dueAmount ?? activeLoan.remaining ?? (totalPayable - paidAmount)) || 0);
+    const totalInstallments = Math.max(1, parseInt(activeLoan.totalWeeks ?? activeLoan.installments ?? 24, 10) || 24);
+    const paidInstallments = repayments.length || Math.min(totalInstallments, Math.floor(paidAmount / Math.max(1, Math.ceil(totalPayable / totalInstallments))));
+    const remainingInstallments = dueAmount <= 0 ? 0 : Math.max(1, totalInstallments - paidInstallments);
+    const weeklyInst = Number(activeLoan.weeklyInstallment || Math.ceil(totalPayable / totalInstallments)) || 0;
+
+    loanBox.innerHTML =
+      '<div><strong>ভর্তির তারিখ:</strong> ' + (member.admissionDate || "2026-10-02") + ' | <strong>ঋণ নিয়েছে কি না:</strong> হ্যাঁ (' + (activeLoan.status || "active") + ')</div>' +
+      '<div><strong>মূল ঋণ:</strong> ৳' + principal + ' | <strong>মোট পরিশোধযোগ্য:</strong> ৳' + totalPayable + '</div>' +
+      '<div><strong>পরিশোধিত:</strong> ৳' + paidAmount + ' | <strong>বাকি ঋণ:</strong> ৳' + dueAmount + '</div>' +
+      '<div><strong>মোট কিস্তি:</strong> ' + totalInstallments + ' | <strong>বাকি কিস্তি:</strong> ' + remainingInstallments + ' | <strong>কিস্তির পরিমাণ:</strong> ৳' + weeklyInst + '</div>';
+  }
+
+  window.sharePassbookLink = function() {
+    const sel = document.getElementById("globalMemberSelect");
+    const qId = getQueryMemberId();
+    const memberId = (sel && sel.value ? sel.value : qId || "").trim();
+    if (!memberId) return alert("প্রথমে একজন সদস্য সিলেক্ট করুন।");
+    const url = buildShareUrl(memberId);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    if (navigator.share) {
+      navigator.share({ title: "সদস্যের পাসবুক", url }).catch(() => {});
+    }
+    prompt("সদস্যের পাসবুক লিংক (কপি করে পাঠান — অ্যাডমিন লগইন ছাড়াই খুলবে):", url);
+  };
+
+  const origLoad = window.loadSelectedMemberPassbook;
+  window.loadSelectedMemberPassbook = function() {
+    if (typeof origLoad === "function") origLoad.apply(this, arguments);
+    renderCleanLoanDetails();
+    unlockViewOnly();
+  };
+
+  function boot() {
+    unlockViewOnly();
+    const qId = getQueryMemberId();
+    const sel = document.getElementById("globalMemberSelect");
+    if (qId && sel) {
+      if (![...sel.options].some(o => o.value === qId)) {
+        const opt = document.createElement("option");
+        opt.value = qId;
+        opt.textContent = qId;
+        sel.appendChild(opt);
+      }
+      sel.value = qId;
+      window.loadSelectedMemberPassbook();
+    } else {
+      renderCleanLoanDetails();
+    }
+  }
+
+  setInterval(unlockViewOnly, 300);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>
 
