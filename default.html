@@ -339,5 +339,234 @@
   }
 })();
 </script>
+
+<script id="royhati_m7_defaulters_core_v1">
+(function(){
+  if (window.__royhatiM7DefaultersCoreV1) return;
+  window.__royhatiM7DefaultersCoreV1 = true;
+
+  const MEMBER_KEYS = ["oikko_members", "royhati_members", "samity_members"];
+  const DEFAULT_START_DATE = "2026-10-02";
+  const DEFAULT_WEEKLY_SAVING = 100;
+
+  function readArr(key) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      return Array.isArray(v) ? v : [];
+    } catch (_) { return []; }
+  }
+
+  function toBn(n) {
+    return String(n).replace(/d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+  }
+
+  function getMembers() {
+    const map = new Map();
+    MEMBER_KEYS.forEach(k => {
+      readArr(k).forEach(m => {
+        if (!m || typeof m !== "object") return;
+        const id = String(m.memberId || m.rollNo || m.roll || m.id || "").trim();
+        const name = String(m.fullName || m.name || m.memberName || "").trim();
+        if (!id && !name) return;
+        const key = id || name;
+        map.set(key, Object.assign({}, map.get(key) || {}, m, {
+          memberId: id || name,
+          rollNo: m.rollNo || id || name,
+          fullName: name || id
+        }));
+      });
+    });
+    return Array.from(map.values());
+  }
+
+  function weeksElapsed(dateStr) {
+    const start = new Date(dateStr || DEFAULT_START_DATE);
+    if (isNaN(start.getTime())) return 1;
+    const now = new Date();
+    const diffMs = now.getTime() - start.getTime();
+    if (diffMs < 0) return 0;
+    return Math.max(1, Math.floor(diffMs / (7 * 24 * 60 * 60 * 1000)) + 1);
+  }
+
+  function getSavingsPayments(memberId) {
+    const list = [];
+    const seen = new Set();
+    const pushIfMatch = (arr) => {
+      arr.forEach(item => {
+        if (!item || typeof item !== "object") return;
+        const id = String(item.memberId || item.rollNo || "").trim();
+        if (id !== memberId) return;
+        const t = String(item.type || "") + " " + String(item.category || "");
+        if (!/saving|সঞ্চয়/i.test(t) && arr !== readArr("oikko_savings")) return;
+        const amt = Number(item.amount ?? item.depositAmount ?? 0) || 0;
+        if (amt <= 0) return;
+        const k = String(item.id || item.txId || (item.date || item.payDate || "") + "|" + amt);
+        if (seen.has(k)) return;
+        seen.add(k);
+        list.push({ amount: amt, date: item.date || item.payDate || "" });
+      });
+    };
+    pushIfMatch(readArr("oikko_savings"));
+    pushIfMatch(readArr("oikko_transactions"));
+    pushIfMatch(readArr("oikko_passbook_logs"));
+    return list;
+  }
+
+  function computeDefaulters() {
+    const members = getMembers();
+    const loans = readArr("oikko_loans");
+    const repayments = readArr("oikko_repayments");
+
+    const savingsDueList = [];
+    const loanDueList = [];
+    const defaulterMembers = new Map();
+
+    members.forEach(m => {
+      const id = m.memberId;
+      const start = m.admissionDate || DEFAULT_START_DATE;
+      const expectedWeeks = weeksElapsed(start);
+      const payments = getSavingsPayments(id);
+      const paidWeeks = payments.length;
+      const dueWeeks = Math.max(0, expectedWeeks - paidWeeks);
+      const weeklyRate = Number(m.weeklySavings || m.savingsRate || DEFAULT_WEEKLY_SAVING) || DEFAULT_WEEKLY_SAVING;
+      const dueAmount = dueWeeks * weeklyRate;
+
+      if (dueWeeks > 0) {
+        savingsDueList.push({
+          memberId: id,
+          fullName: m.fullName,
+          mobile: m.mobile || "N/A",
+          paidWeeks,
+          dueWeeks,
+          dueAmount
+        });
+        defaulterMembers.set(id, { memberId: id, fullName: m.fullName, mobile: m.mobile || "" });
+      }
+    });
+
+    loans.forEach(l => {
+      if (!l || typeof l !== "object") return;
+      const status = String(l.status || "active").toLowerCase();
+      const totalPayable = Number(l.totalPayable ?? (Number(l.principal || 0) + Number(l.profit || 0))) || 0;
+      const loanId = String(l.loanId || l.id || "");
+      const memberId = String(l.memberId || l.rollNo || "").trim();
+      const loanReps = repayments.filter(r => r && String(r.loanId || "") === loanId);
+      const paidAmount = Number(l.paidAmount ?? loanReps.reduce((s, r) => s + (Number(r.amount || 0) || 0), 0)) || 0;
+      const dueAmount = Math.max(0, Number(l.dueAmount ?? l.remaining ?? (totalPayable - paidAmount)) || 0);
+
+      if (status === "closed" || dueAmount <= 0) return;
+
+      const totalWeeks = Math.max(1, parseInt(l.totalWeeks ?? l.installments ?? 24, 10) || 24);
+      const elapsed = Math.min(totalWeeks, weeksElapsed(l.date || DEFAULT_START_DATE));
+      const paidInstallments = loanReps.length || Math.floor(paidAmount / Math.max(1, Math.ceil(totalPayable / totalWeeks)));
+      const dueInstallments = Math.max(0, elapsed - paidInstallments);
+
+      if (dueAmount > 0) {
+        loanDueList.push({
+          loanId: loanId || "N/A",
+          memberId,
+          fullName: String(l.fullName || l.name || memberId),
+          product: String(l.productName || l.product || "ঋণ/বিনিয়োগ"),
+          dueInstallments: dueInstallments > 0 ? dueInstallments : Math.max(1, totalWeeks - paidInstallments),
+          dueAmount,
+          status: dueInstallments > 0 ? "কিস্তি বকেয়া (" + dueInstallments + " টি)" : "চলমান বকেয়া"
+        });
+        defaulterMembers.set(memberId, {
+          memberId,
+          fullName: String(l.fullName || l.name || memberId),
+          mobile: ""
+        });
+      }
+    });
+
+    return {
+      savingsDueList,
+      loanDueList,
+      defaulterMembers: Array.from(defaulterMembers.values())
+    };
+  }
+
+  let cachedData = { savingsDueList: [], loanDueList: [], defaulterMembers: [] };
+
+  function renderTables(filterMemberId) {
+    const fId = String(filterMemberId || "").trim();
+    const sList = fId ? cachedData.savingsDueList.filter(x => x.memberId === fId) : cachedData.savingsDueList;
+    const lList = fId ? cachedData.loanDueList.filter(x => x.memberId === fId) : cachedData.loanDueList;
+
+    const totalLoanEl = document.getElementById("totalLoanDueCount");
+    if (totalLoanEl) totalLoanEl.textContent = toBn(lList.length) + " টি";
+
+    const totalSavEl = document.getElementById("totalSavingsDueCount");
+    if (totalSavEl) totalSavEl.textContent = toBn(sList.length) + " জন";
+
+    const sBody = document.getElementById("savingsDueTableBody");
+    if (sBody) {
+      sBody.innerHTML = sList.length
+        ? sList.map(x =>
+            "<tr>" +
+            "<td>" + x.fullName + " (" + x.memberId + ")</td>" +
+            "<td>" + x.mobile + "</td>" +
+            "<td>" + toBn(x.paidWeeks) + " সপ্তাহ</td>" +
+            "<td>" + toBn(x.dueWeeks) + " সপ্তাহ (৳" + toBn(x.dueAmount) + ")</td>" +
+            "</tr>"
+          ).join("")
+        : '<tr><td colspan="4">কোনো বকেয়া নেই।</td></tr>';
+    }
+
+    const lBody = document.getElementById("loanDueTableBody");
+    if (lBody) {
+      lBody.innerHTML = lList.length
+        ? lList.map(x =>
+            "<tr>" +
+            "<td>" + x.loanId + "</td>" +
+            "<td>" + x.fullName + "</td>" +
+            "<td>" + x.product + "</td>" +
+            "<td>৳" + toBn(x.dueAmount) + "</td>" +
+            "<td>" + x.status + "</td>" +
+            "</tr>"
+          ).join("")
+        : '<tr><td colspan="5">কোনো বকেয়া ঋণ নেই।</td></tr>';
+    }
+  }
+
+  function populateDropdown() {
+    const sel = document.getElementById("defaulterSelectFilter");
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">-- সকল ডিফল্টার সদস্যের তালিকা (ড্রপডাউন থেকে সিলেক্ট করুন) --</option>';
+    cachedData.defaulterMembers.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m.memberId;
+      opt.textContent = m.fullName + " (" + m.memberId + ")" + (m.mobile ? " - " + m.mobile : "");
+      sel.appendChild(opt);
+    });
+    if (prev && cachedData.defaulterMembers.some(m => m.memberId === prev)) {
+      sel.value = prev;
+    }
+  }
+
+  window.filterDefaulterTable = function() {
+    const sel = document.getElementById("defaulterSelectFilter");
+    renderTables(sel ? sel.value : "");
+  };
+
+  function syncM7() {
+    cachedData = computeDefaulters();
+    populateDropdown();
+    const sel = document.getElementById("defaulterSelectFilter");
+    renderTables(sel ? sel.value : "");
+  }
+
+  window.addEventListener("storage", syncM7);
+  window.addEventListener("royhati:members-updated", syncM7);
+  window.addEventListener("focus", syncM7);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncM7);
+  } else {
+    syncM7();
+  }
+})();
+</script>
 </body>
 </html>
