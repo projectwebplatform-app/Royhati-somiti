@@ -598,26 +598,59 @@
 </script>
 
 
-<style id="royhati_m6_clean_style">
+
+<style id="royhati_m6_full_restore_style">
   #royhatiMemberInfoCard { display: none !important; }
-  #adminControlsContainer {
-    background: #fbf1c7;
-    border: 1px solid #e6d38a;
+  .royhati-pb-panel {
+    margin-top: 14px;
+    background: #ffffff;
+    border: 1px solid #cfe3d5;
     border-radius: 12px;
-    padding: 16px;
-    margin-top: 16px;
+    padding: 14px;
+  }
+  .royhati-pb-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .royhati-pb-stat {
+    background: #f3faf5;
+    border: 1px solid #cce5d4;
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .royhati-pb-stat small { display: block; color: #4b5563; font-size: 12px; }
+  .royhati-pb-stat strong { color: #14532d; font-size: 16px; }
+  .royhati-pb-table-wrap { overflow-x: auto; margin-top: 10px; }
+  .royhati-pb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .royhati-pb-table th, .royhati-pb-table td {
+    border: 1px solid #d1d5db;
+    padding: 8px;
+    text-align: left;
+  }
+  .royhati-pb-table th { background: #1f7a4c; color: #fff; }
+  #adminControlsContainer {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background: #fbf1c7 !important;
+    border: 1px solid #e6d38a !important;
+    border-radius: 12px !important;
+    padding: 14px !important;
+    margin-top: 14px !important;
   }
   #adminControlsContainer .admin-btn {
-    display: inline-flex;
+    display: inline-flex !important;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     border: none;
     border-radius: 8px;
-    padding: 11px 16px;
-    font-size: 15px;
+    padding: 10px 14px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    margin: 6px 8px 6px 0;
+    margin: 5px 6px 5px 0;
   }
   #adminControlsContainer .admin-btn.success { background: #1f7a4c; color: #fff; }
   #adminControlsContainer .admin-btn.warn,
@@ -626,10 +659,10 @@
   #adminControlsContainer .admin-btn.danger { background: #dc3545; color: #fff; }
   #adminControlsContainer .admin-btn[onclick*="sharePassbookLink"] { background: #17a2b8; color: #fff; }
 </style>
-<script id="royhati_m6_clean_core">
+<script id="royhati_m6_full_restore_core">
 (function(){
-  if (window.__royhatiM6CleanCore) return;
-  window.__royhatiM6CleanCore = true;
+  if (window.__royhatiM6FullRestoreCore) return;
+  window.__royhatiM6FullRestoreCore = true;
 
   const MEMBER_KEYS = ["oikko_members", "royhati_members", "samity_members"];
 
@@ -677,13 +710,48 @@
     } catch (_) { return false; }
   }
 
+  function ensurePassbookShell() {
+    const sel = document.getElementById("globalMemberSelect");
+    if (!sel) return null;
+    const anchor = sel.closest(".card, .box, .section, form") || sel.parentElement;
+    if (!anchor || !anchor.parentElement) return null;
+
+    let adminBox = document.getElementById("adminControlsContainer");
+    if (!adminBox) {
+      adminBox = document.createElement("div");
+      adminBox.id = "adminControlsContainer";
+      adminBox.innerHTML =
+        '<div style="font-weight:700;margin-bottom:8px;">অ্যাডমিন কন্ট্রোল প্যানেল (কনফার্মেশন সহ)</div>' +
+        '<button type="button" class="admin-btn success" onclick="payLoanFromProfit()">প্রফিট ফান্ড থেকে কিস্তি পরিশোধ</button>' +
+        '<button type="button" class="admin-btn success" onclick="reinvestProfit()">প্রফিট রি-ইনভেস্ট করুন</button>' +
+        '<button type="button" class="admin-btn warn" onclick="withdrawProfit()">প্রফিট উত্তোলন (Withdraw)</button>' +
+        '<button type="button" class="admin-btn warn" onclick="toggleAccountStatus()">অ্যাকাউন্ট স্ট্যাটাস (বন্ধ/চালু)</button>' +
+        '<button type="button" class="admin-btn danger" onclick="deleteMemberData()">সদস্য ডিলিট করুন</button>' +
+        '<button type="button" class="admin-btn" onclick="sharePassbookLink()">শেয়ার লিংক</button>';
+      anchor.insertAdjacentElement("afterend", adminBox);
+    }
+
+    let panel = document.getElementById("royhatiPassbookFullPanel");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "royhatiPassbookFullPanel";
+      panel.className = "royhati-pb-panel";
+      panel.innerHTML =
+        '<div id="royhatiPbSummary" class="royhati-pb-grid"></div>' +
+        '<div id="royhatiPbLoanBox" style="margin:10px 0;padding:10px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;"></div>' +
+        '<div class="royhati-pb-table-wrap"><table class="royhati-pb-table"><thead><tr><th>#</th><th>তারিখ</th><th>বিবরণ</th><th>টাকা</th><th>মাধ্যম</th></tr></thead><tbody id="royhatiPbTxBody"></tbody></table></div>' +
+        '<div class="royhati-pb-table-wrap"><table class="royhati-pb-table"><thead><tr><th>#</th><th>ঋণ আইডি</th><th>মূল ঋণ</th><th>বাকি</th><th>অবস্থা</th></tr></thead><tbody id="royhatiPbLoanBody"></tbody></table></div>';
+      adminBox.insertAdjacentElement("afterend", panel);
+    }
+    return { adminBox, panel };
+  }
+
   function populateDropdown() {
     const sel = document.getElementById("globalMemberSelect");
     if (!sel) return;
     const qId = getQueryMemberId();
     const prev = qId || sel.value;
     const members = getMembers();
-
     sel.innerHTML = '<option value="">-- সকল সদস্যের তালিকা থেকে একজন সদস্য সিলেক্ট করুন --</option>';
     members.forEach(m => {
       const opt = document.createElement("option");
@@ -691,7 +759,6 @@
       opt.textContent = (m.fullName || m.memberId) + (m.mobile ? " (" + m.mobile + ")" : "");
       sel.appendChild(opt);
     });
-
     if (prev && members.some(m => m.memberId === prev)) sel.value = prev;
     else if (members.length && !qId && !sel.value) sel.value = members[0].memberId;
   }
@@ -726,51 +793,69 @@
   }
 
   window.loadSelectedMemberPassbook = function() {
+    const shells = ensurePassbookShell();
     populateDropdown();
-    const extraCard = document.getElementById("royhatiMemberInfoCard");
-    if (extraCard) extraCard.remove();
-
     const sel = document.getElementById("globalMemberSelect");
     const memberId = sel ? String(sel.value || "").trim() : "";
-    const adminBox = document.getElementById("adminControlsContainer");
-    if (adminBox) adminBox.style.display = isViewOnlyMode() ? "none" : "";
-    if (!memberId) return;
+    const members = getMembers();
+    const member = members.find(m => m.memberId === memberId) || null;
+
+    if (shells && shells.adminBox) {
+      shells.adminBox.style.setProperty("display", isViewOnlyMode() ? "none" : "block", "important");
+    }
+
+    if (!member) return;
 
     const txs = getMemberTransactions(memberId);
     const totalSavings = txs
       .filter(t => /saving|সঞ্চয়/i.test(String(t.type || "") + String(t.category || "")))
       .reduce((s, t) => s + (Number(t.amount ?? t.depositAmount ?? 0) || 0), 0);
 
+    const loans = readArr("oikko_loans").filter(l => l && String(l.memberId || l.rollNo || "") === memberId);
+    const activeLoan = loans.length ? loans[loans.length - 1] : null;
+    const totalDue = loans.reduce((s, l) => s + (Number(l.dueAmount ?? l.remaining ?? 0) || 0), 0);
+    const statusLabel = (member.status === "blocked" || member.accountStatus === "blocked") ? "বন্ধ / লক" : "সক্রিয়";
+    const shareUrl = buildShareUrl(memberId);
+
+    const summary = document.getElementById("royhatiPbSummary");
+    if (summary) {
+      summary.innerHTML =
+        '<div class="royhati-pb-stat"><small>সদস্য ও রোল</small><strong>' + member.fullName + ' (' + memberId + ')</strong></div>' +
+        '<div class="royhati-pb-stat"><small>মোবাইল ও শেয়ার</small><strong>' + (member.mobile || "N/A") + ' | ' + (member.shareCount || 1) + ' শেয়ার</strong></div>' +
+        '<div class="royhati-pb-stat"><small>মোট সঞ্চয়</small><strong>৳' + totalSavings + '</strong></div>' +
+        '<div class="royhati-pb-stat"><small>মোট ঋণ বাকি / অবস্থা</small><strong>৳' + totalDue + ' (' + statusLabel + ')</strong></div>';
+    }
+
+    const loanBox = document.getElementById("royhatiPbLoanBox");
+    if (loanBox) {
+      loanBox.innerHTML =
+        '<div><strong>ভর্তির তারিখ:</strong> ' + (member.admissionDate || "2026-10-02") +
+        ' | <strong>সক্রিয় ঋণ:</strong> ' + (activeLoan ? ('মূল ৳' + (activeLoan.principal || 0) + ', বাকি ৳' + (activeLoan.dueAmount ?? activeLoan.remaining ?? 0)) : 'নেই') + '</div>' +
+        '<div style="margin-top:6px;word-break:break-all;"><strong>পাসবুক লিংক:</strong> <a href="' + shareUrl + '" target="_blank">' + shareUrl + '</a></div>';
+    }
+
+    const txBody = document.getElementById("royhatiPbTxBody");
+    if (txBody) {
+      txBody.innerHTML = txs.length
+        ? txs.map((t, i) => '<tr><td>' + (i + 1) + '</td><td>' + (t.date || t.payDate || "") + '</td><td>' + (t.category || t.type || "লেনদেন") + '</td><td>৳' + (Number(t.amount ?? t.depositAmount ?? 0) || 0) + '</td><td>' + (t.payMethod || "নগদ") + '</td></tr>').join("")
+        : '<tr><td colspan="5">কোনো লেনদেন পাওয়া যায়নি</td></tr>';
+    }
+
+    const loanBody = document.getElementById("royhatiPbLoanBody");
+    if (loanBody) {
+      loanBody.innerHTML = loans.length
+        ? loans.map((l, i) => '<tr><td>' + (i + 1) + '</td><td>' + (l.loanId || l.id || "") + '</td><td>৳' + (l.principal || 0) + '</td><td>৳' + (Number(l.dueAmount ?? l.remaining ?? 0) || 0) + '</td><td>' + (l.status || "active") + '</td></tr>').join("")
+        : '<tr><td colspan="5">কোনো ঋণের রেকর্ড নেই</td></tr>';
+    }
+
     const boxSavings = document.getElementById("boxSavings");
     if (boxSavings) boxSavings.textContent = "৳" + totalSavings;
-
-    const loans = readArr("oikko_loans").filter(l => l && String(l.memberId || l.rollNo || "") === memberId);
-    const loan = loans.length ? loans[loans.length - 1] : null;
-    const loanContainer = document.getElementById("loanDetailsContainer");
-    const loanContent = document.getElementById("loanDetailsContent");
-    if (loanContainer && loanContent) {
-      loanContainer.style.display = loan ? "block" : "none";
-      if (loan) {
-        const due = Number(loan.dueAmount ?? loan.remaining ?? loan.totalPayable ?? 0);
-        loanContent.textContent = "মূল ঋণ: ৳" + (loan.principal || 0) + " | বাকি: ৳" + due + " | অবস্থা: " + (loan.status || "active");
-      }
-    }
-
-    const tbody = document.getElementById("passbookTableBody");
-    if (tbody) {
-      tbody.innerHTML = txs.map((t, i) =>
-        "<tr><td>" + (i + 1) + "</td><td>" + (t.date || t.payDate || "") + "</td><td>" + (t.category || t.type || "লেনদেন") + "</td><td>৳" + (Number(t.amount ?? t.depositAmount ?? 0) || 0) + "</td><td>" + (t.payMethod || "নগদ") + "</td></tr>"
-      ).join("");
-    }
-
+    const passbookTableBody = document.getElementById("passbookTableBody");
+    if (passbookTableBody && txBody) passbookTableBody.innerHTML = txBody.innerHTML;
     const loanHistContainer = document.getElementById("loanHistoryContainer");
+    if (loanHistContainer) loanHistContainer.style.display = loans.length ? "block" : "none";
     const loanHistBody = document.getElementById("loanHistoryTableBody");
-    if (loanHistContainer && loanHistBody) {
-      loanHistContainer.style.display = loans.length ? "block" : "none";
-      loanHistBody.innerHTML = loans.map((l, i) =>
-        "<tr><td>" + (i + 1) + "</td><td>" + (l.loanId || l.id || "") + "</td><td>৳" + (l.principal || 0) + "</td><td>৳" + (Number(l.dueAmount ?? l.remaining ?? 0) || 0) + "</td><td>" + (l.status || "active") + "</td></tr>"
-      ).join("");
-    }
+    if (loanHistBody && loanBody) loanHistBody.innerHTML = loanBody.innerHTML;
   };
 
   window.sharePassbookLink = function() {
@@ -778,7 +863,7 @@
     if (!memberId) return alert("প্রথমে একজন সদস্য সিলেক্ট করুন।");
     const url = buildShareUrl(memberId);
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
-    prompt("সদস্যের পাসবুক লিংক (অ্যাডমিন লগইন ছাড়াই খুলবে):", url);
+    prompt("সদস্যের পাসবুক লিংক (অ্যাডমিন অ্যাকাউন্ট ছাড়াই খুলবে):", url);
   };
 
   window.payLoanFromProfit = function() {
@@ -790,9 +875,7 @@
     if (!loan) return alert("এই সদস্যের কোনো সক্রিয় ঋণ নেই।");
     const due = Number(loan.dueAmount ?? loan.remaining ?? loan.totalPayable ?? 0);
     loan.paidAmount = Number(loan.paidAmount || 0) + due;
-    loan.dueAmount = 0;
-    loan.remaining = 0;
-    loan.status = "closed";
+    loan.dueAmount = 0; loan.remaining = 0; loan.status = "closed";
     writeArr("oikko_loans", loans);
     window.loadSelectedMemberPassbook();
     alert("প্রফিট ফান্ড থেকে ঋণ পরিশোধ সম্পন্ন হয়েছে।");
@@ -829,8 +912,7 @@
     const m = members.find(x => x.memberId === memberId);
     if (!m) return;
     const nextStatus = m.status === "blocked" ? "active" : "blocked";
-    m.status = nextStatus;
-    m.accountStatus = nextStatus;
+    m.status = nextStatus; m.accountStatus = nextStatus;
     MEMBER_KEYS.forEach(k => writeArr(k, members));
     window.loadSelectedMemberPassbook();
     alert("অ্যাকাউন্ট স্ট্যাটাস আপডেট হয়েছে: " + nextStatus);
@@ -848,19 +930,19 @@
     alert("সদস্য ডিলিট করা হয়েছে।");
   };
 
-  function initClean() {
-    const extraCard = document.getElementById("royhatiMemberInfoCard");
-    if (extraCard) extraCard.remove();
+  function boot() {
+    ensurePassbookShell();
     populateDropdown();
     window.loadSelectedMemberPassbook();
+    setTimeout(window.loadSelectedMemberPassbook, 250);
   }
 
-  window.addEventListener("storage", initClean);
-  window.addEventListener("royhati:members-updated", initClean);
-  window.addEventListener("focus", initClean);
+  window.addEventListener("storage", boot);
+  window.addEventListener("royhati:members-updated", boot);
+  window.addEventListener("focus", boot);
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initClean);
-  else initClean();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();
 </script>
 </body>
