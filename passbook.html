@@ -599,8 +599,46 @@
 
 
 
-<style id="royhati_m6_full_restore_style">
+
+<style id="royhati_m6_gate_style">
   #royhatiMemberInfoCard { display: none !important; }
+  body[data-member-selected="0"] #adminControlsContainer,
+  body[data-member-selected="0"] #royhatiPassbookFullPanel,
+  body[data-member-selected="0"] #loanDetailsContainer,
+  body[data-member-selected="0"] #loanHistoryContainer {
+    display: none !important;
+  }
+  body[data-view-only="1"] #adminControlsContainer {
+    display: none !important;
+  }
+  body[data-member-selected="1"] #adminControlsContainer {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background: #fbf1c7 !important;
+    border: 1px solid #e6d38a !important;
+    border-radius: 12px !important;
+    padding: 14px !important;
+    margin-top: 14px !important;
+  }
+  #adminControlsContainer .admin-btn {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    margin: 5px 6px 5px 0;
+  }
+  #adminControlsContainer .admin-btn.success { background: #1f7a4c; color: #fff; }
+  #adminControlsContainer .admin-btn.warn,
+  #adminControlsContainer .admin-btn[onclick*="withdrawProfit"],
+  #adminControlsContainer .admin-btn[onclick*="toggleAccountStatus"] { background: #f4be2a; color: #1f2937; }
+  #adminControlsContainer .admin-btn.danger { background: #dc3545; color: #fff; }
+  #adminControlsContainer .admin-btn[onclick*="sharePassbookLink"] { background: #17a2b8; color: #fff; }
   .royhati-pb-panel {
     margin-top: 14px;
     background: #ffffff;
@@ -630,39 +668,11 @@
     text-align: left;
   }
   .royhati-pb-table th { background: #1f7a4c; color: #fff; }
-  #adminControlsContainer {
-    display: block !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    background: #fbf1c7 !important;
-    border: 1px solid #e6d38a !important;
-    border-radius: 12px !important;
-    padding: 14px !important;
-    margin-top: 14px !important;
-  }
-  #adminControlsContainer .admin-btn {
-    display: inline-flex !important;
-    align-items: center;
-    gap: 6px;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 14px;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-    margin: 5px 6px 5px 0;
-  }
-  #adminControlsContainer .admin-btn.success { background: #1f7a4c; color: #fff; }
-  #adminControlsContainer .admin-btn.warn,
-  #adminControlsContainer .admin-btn[onclick*="withdrawProfit"],
-  #adminControlsContainer .admin-btn[onclick*="toggleAccountStatus"] { background: #f4be2a; color: #1f2937; }
-  #adminControlsContainer .admin-btn.danger { background: #dc3545; color: #fff; }
-  #adminControlsContainer .admin-btn[onclick*="sharePassbookLink"] { background: #17a2b8; color: #fff; }
 </style>
-<script id="royhati_m6_full_restore_core">
+<script id="royhati_m6_gate_core">
 (function(){
-  if (window.__royhatiM6FullRestoreCore) return;
-  window.__royhatiM6FullRestoreCore = true;
+  if (window.__royhatiM6GateCore) return;
+  window.__royhatiM6GateCore = true;
 
   const MEMBER_KEYS = ["oikko_members", "royhati_members", "samity_members"];
 
@@ -710,7 +720,7 @@
     } catch (_) { return false; }
   }
 
-  function ensurePassbookShell() {
+  function ensureShell() {
     const sel = document.getElementById("globalMemberSelect");
     if (!sel) return null;
     const anchor = sel.closest(".card, .box, .section, form") || sel.parentElement;
@@ -752,15 +762,21 @@
     const qId = getQueryMemberId();
     const prev = qId || sel.value;
     const members = getMembers();
-    sel.innerHTML = '<option value="">-- সকল সদস্যের তালিকা থেকে একজন সদস্য সিলেক্ট করুন --</option>';
-    members.forEach(m => {
-      const opt = document.createElement("option");
-      opt.value = m.memberId;
-      opt.textContent = (m.fullName || m.memberId) + (m.mobile ? " (" + m.mobile + ")" : "");
-      sel.appendChild(opt);
-    });
-    if (prev && members.some(m => m.memberId === prev)) sel.value = prev;
-    else if (members.length && !qId && !sel.value) sel.value = members[0].memberId;
+    const placeholder = '<option value="">-- সকল সদস্যের তালিকা থেকে একজন সদস্য সিলেক্ট করুন --</option>';
+    const optionsHtml = members.map(m =>
+      '<option value="' + m.memberId.replace(/"/g, "&quot;") + '">' +
+      (m.fullName || m.memberId) + (m.mobile ? " (" + m.mobile + ")" : "") +
+      '</option>'
+    ).join("");
+
+    if (sel.options.length !== members.length + 1) {
+      sel.innerHTML = placeholder + optionsHtml;
+    }
+    if (prev && members.some(m => m.memberId === prev)) {
+      sel.value = prev;
+    } else if (!qId) {
+      sel.value = "";
+    }
   }
 
   function getMemberTransactions(memberId) {
@@ -793,18 +809,22 @@
   }
 
   window.loadSelectedMemberPassbook = function() {
-    const shells = ensurePassbookShell();
+    ensureShell();
     populateDropdown();
+
+    const viewOnly = isViewOnlyMode();
+    document.body.setAttribute("data-view-only", viewOnly ? "1" : "0");
+
     const sel = document.getElementById("globalMemberSelect");
     const memberId = sel ? String(sel.value || "").trim() : "";
-    const members = getMembers();
-    const member = members.find(m => m.memberId === memberId) || null;
+    const member = getMembers().find(m => m.memberId === memberId) || null;
 
-    if (shells && shells.adminBox) {
-      shells.adminBox.style.setProperty("display", isViewOnlyMode() ? "none" : "block", "important");
+    if (!member) {
+      document.body.setAttribute("data-member-selected", "0");
+      return;
     }
 
-    if (!member) return;
+    document.body.setAttribute("data-member-selected", "1");
 
     const txs = getMemberTransactions(memberId);
     const totalSavings = txs
@@ -931,16 +951,16 @@
   };
 
   function boot() {
-    ensurePassbookShell();
+    document.body.setAttribute("data-member-selected", "0");
+    ensureShell();
     populateDropdown();
-    window.loadSelectedMemberPassbook();
-    setTimeout(window.loadSelectedMemberPassbook, 250);
+    const sel = document.getElementById("globalMemberSelect");
+    if (sel) sel.addEventListener("change", window.loadSelectedMemberPassbook);
+    if (getQueryMemberId()) window.loadSelectedMemberPassbook();
   }
 
-  window.addEventListener("storage", boot);
-  window.addEventListener("royhati:members-updated", boot);
-  window.addEventListener("focus", boot);
-
+  window.addEventListener("storage", populateDropdown);
+  window.addEventListener("royhati:members-updated", populateDropdown);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
