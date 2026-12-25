@@ -2,12 +2,18 @@
   if (window.__royhatiFirebaseAutosync) return;
   window.__royhatiFirebaseAutosync = true;
 
+  // চাইলে এখানে সরাসরি আপনার Firebase DB URL বসিয়ে দিন (ম্যানুয়াল prompt লাগবে না)
+  const EMBEDDED_DB_URL = "";
   const SYNC_PATH = "/royhati_somiti/aikya-sanchay-samity";
   const DATA_KEYS = [
     "oikko_members", "royhati_members", "samity_members",
     "oikko_savings", "oikko_loans", "oikko_repayments",
     "oikko_transactions", "oikko_passbooks", "oikko_passbook_logs"
   ];
+
+  function getDbUrl() {
+    return (EMBEDDED_DB_URL || localStorage.getItem("royhati_firebase_db_url") || "").trim().replace(/\/+$/, "");
+  }
 
   function collectLocalSnapshot() {
     const snap = { updatedAt: new Date().toISOString(), data: {} };
@@ -40,7 +46,7 @@
   }
 
   async function pushToFirebase() {
-    const url = (localStorage.getItem("royhati_firebase_db_url") || "").trim().replace(/\/+$/, "");
+    const url = getDbUrl();
     const snap = collectLocalSnapshot();
     try { localStorage.setItem("royhati_last_backup_snapshot", JSON.stringify(snap)); } catch (_) {}
     if (!url || !/^https?:\/\//i.test(url)) return;
@@ -54,7 +60,7 @@
   }
 
   async function pullFromFirebase() {
-    const url = (localStorage.getItem("royhati_firebase_db_url") || "").trim().replace(/\/+$/, "");
+    const url = getDbUrl();
     if (!url || !/^https?:\/\//i.test(url)) return;
     try {
       const res = await fetch(url + SYNC_PATH + ".json");
@@ -69,7 +75,6 @@
     if (!clean) return;
     localStorage.setItem("royhati_firebase_db_url", clean);
     pushToFirebase();
-    alert("সংরক্ষিত হয়েছে।");
   };
 
   window.royhatiDownloadBackup = function() {
@@ -93,17 +98,21 @@
   let timer = null;
   function scheduleSync() {
     clearTimeout(timer);
-    timer = setTimeout(pushToFirebase, 600);
+    timer = setTimeout(pushToFirebase, 500);
   }
 
   window.addEventListener("storage", scheduleSync);
   window.addEventListener("royhati:members-updated", scheduleSync);
   document.addEventListener("submit", scheduleSync, true);
+  document.addEventListener("click", e => {
+    const b = e.target && e.target.closest("button");
+    if (!b) return;
+    if (/সংরক্ষণ|save|ভর্তি|আদায়|collect|পরিশোধ|withdraw|reinvest/i.test(b.textContent || "")) {
+      scheduleSync();
+    }
+  }, true);
 
-  // আলাদা বড় ব্যাকআপ বার আর দেখানো হবে না; সবকিছু মেইন অ্যাডমিনের ড্রপডাউনে থাকবে
-  const oldBar = document.getElementById("royhati_cloud_backup_bar");
-  if (oldBar) oldBar.remove();
-
+  setInterval(pushToFirebase, 30000);
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", pullFromFirebase);
   } else {
