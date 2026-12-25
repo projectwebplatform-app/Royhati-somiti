@@ -84,3 +84,21 @@
   patchAll();
   setInterval(patchAll, 800);
 })();
+
+(function(){
+  function forceHideInviteBox() {
+    document.querySelectorAll("div, section, form, fieldset").forEach(box => {
+      if (box.id === "royhati_sec_menu_body") return;
+      const t = (box.textContent || "");
+      if (t.includes("সাব-অ্যাডমিন ইনভাইটেশন কোড") && t.includes("যুক্ত করুন") && box.querySelectorAll("button").length <= 8) {
+        box.style.setProperty("display", "none", "important");
+      }
+    });
+    const inv40 = document.getElementById("inv40");
+    const invList40 = document.getElementById("invList40");
+    if (inv40 && inv40.parentElement) inv40.parentElement.style.setProperty("display", "none", "important");
+    if (invList40) invList40.style.setProperty("display", "none", "important");
+  }
+  forceHideInviteBox();
+  setInterval(forceHideInviteBox, 500);
+})();
