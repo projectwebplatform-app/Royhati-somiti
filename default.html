@@ -568,5 +568,58 @@
   }
 })();
 </script>
-</body>
+
+<script id="royhati_share_50_defaulter_lock">
+(function(){
+  if (window.__royhatiShare50DefaulterLock) return;
+  window.__royhatiShare50DefaulterLock = true;
+  const SHARE_UNIT = 50;
+  function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch(_) { return []; } }
+  function toBn(n) { return String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]); }
+  function getShares(memberId) {
+    const arr = [].concat(readJson("oikko_members"), readJson("royhati_members"), readJson("samity_members"));
+    const m = arr.find(x => x && String(x.memberId || x.rollNo || x.id || "").trim() === String(memberId).trim());
+    const shares = Math.max(1, parseInt(m && (m.shareCount || m.shares || 1), 10) || 1);
+    return shares;
+  }
+  function fixDefaulterRows() {
+    const tbody = document.getElementById("savingsDueTableBody");
+    if (!tbody) return;
+    let totalDueMembers = 0;
+    let totalLoanDue = 0;
+    tbody.querySelectorAll("tr").forEach(tr => {
+      const cells = tr.querySelectorAll("td");
+      if (cells.length < 4) return;
+      const txt0 = cells[0].textContent || "";
+      const match = txt0.match(/\(([^)]+)\)/);
+      const memberId = match ? match[1].trim() : txt0.trim();
+      const weeksMatch = (cells[3].textContent || "").match(/[0-9০-৯]+/);
+      if (!weeksMatch) return;
+      const bnMap = {"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+      const dueWeeks = Math.max(0, parseInt(weeksMatch[0].replace(/[০-৯]/g, c => bnMap[c]), 10) || 0);
+      const shares = getShares(memberId);
+      const expectedDue = dueWeeks * shares * SHARE_UNIT;
+      cells[3].innerHTML = toBn(dueWeeks) + " সপ্তাহ (৳" + toBn(expectedDue) + " | " + toBn(shares) + " শেয়ার)";
+      if (dueWeeks > 0) totalDueMembers += 1;
+    });
+    const lbody = document.getElementById("loanDueTableBody");
+    if (lbody) {
+      lbody.querySelectorAll("tr").forEach(tr => {
+        const c = tr.querySelectorAll("td");
+        if (c.length >= 4 && !/কোনো বকেয়া ঋণ নেই/i.test(tr.textContent || "")) totalLoanDue += 1;
+      });
+    }
+    const sEl = document.getElementById("totalSavingsDueCount");
+    if (sEl) sEl.textContent = toBn(totalDueMembers) + " জন";
+    const lEl = document.getElementById("totalLoanDueCount");
+    if (lEl) lEl.textContent = toBn(totalLoanDue) + " টি";
+  }
+  const origFilter = window.filterDefaulterTable;
+  window.filterDefaulterTable = function() {
+    if (typeof origFilter === "function") origFilter.apply(this, arguments);
+    setTimeout(fixDefaulterRows, 30);
+  };
+  setInterval(fixDefaulterRows, 400);
+})();
+</script></body>
 </html>

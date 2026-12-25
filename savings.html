@@ -583,5 +583,43 @@
   }
 })();
 </script>
-</body>
+
+<script id="royhati_share_50_input_lock">
+(function(){
+  if (window.__royhatiShare50InputLock) return;
+  window.__royhatiShare50InputLock = true;
+  const SHARE_UNIT = 50;
+  function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch(_) { return []; } }
+  function findMemberShares(val) {
+    const q = String(val || "").trim();
+    const members = [].concat(readJson("oikko_members"), readJson("royhati_members"), readJson("samity_members"));
+    const m = members.find(x => x && (String(x.memberId || x.rollNo || x.id || "").trim() === q || String(x.fullName || x.name || "").trim() === q));
+    return Math.max(1, parseInt(m && (m.shareCount || m.shares || 1), 10) || 1);
+  }
+  function lockInputs() {
+    const shareSelect = document.querySelector('select[id*="share" i], input[id*="shareCount" i], input[name*="share" i]');
+    const sharesFromInput = shareSelect ? Math.max(1, parseInt(shareSelect.value || 1, 10) || 1) : 1;
+    const memberSelect = document.querySelector('select[id*="member" i], select[id*="roll" i]');
+    const shares = memberSelect && memberSelect.value ? findMemberShares(memberSelect.value) : sharesFromInput;
+    const allowed = shares * SHARE_UNIT;
+
+    document.querySelectorAll('input[type="number"]').forEach(inp => {
+      const idn = (inp.id || "") + " " + (inp.name || "") + " " + (inp.placeholder || "");
+      if (/saving|সঞ্চয়|admission|ভর্তি|fee|deposit/i.test(idn) && !/loan|ঋণ|repay|কিস্তি/i.test(idn)) {
+        inp.value = String(allowed);
+        inp.setAttribute("readonly", "readonly");
+        inp.setAttribute("data-locked-amount", String(allowed));
+      }
+    });
+  }
+  document.addEventListener("change", lockInputs, true);
+  document.addEventListener("input", e => {
+    const inp = e.target;
+    if (!inp || inp.tagName !== "INPUT") return;
+    const locked = inp.getAttribute("data-locked-amount");
+    if (locked && inp.value !== locked) inp.value = locked;
+  }, true);
+  setInterval(lockInputs, 500);
+})();
+</script></body>
 </html>

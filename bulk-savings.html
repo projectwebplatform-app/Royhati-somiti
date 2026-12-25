@@ -324,5 +324,43 @@
   }
 })();
 </script>
-</body>
+
+<script id="royhati_m9_unlock_sync">
+(function(){
+  if (window.__royhatiM9UnlockSync) return;
+  window.__royhatiM9UnlockSync = true;
+  const SHARE_UNIT = 50;
+  function readArr(k) { try { const v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; } catch(_) { return []; } }
+  function getMembers() {
+    const map = new Map();
+    ["oikko_members", "royhati_members", "samity_members"].forEach(k => {
+      readArr(k).forEach(m => {
+        if (!m || typeof m !== "object") return;
+        const id = String(m.memberId || m.rollNo || m.roll || m.id || "").trim();
+        const name = String(m.fullName || m.name || m.memberName || "").trim();
+        if (!id && !name) return;
+        map.set(id || name, Object.assign({}, map.get(id || name) || {}, m, { memberId: id || name, fullName: name || id }));
+      });
+    });
+    return Array.from(map.values());
+  }
+  function unlockAndRender() {
+    document.querySelectorAll('[style*="display: none"], [style*="display:none"]').forEach(el => {
+      if (/member|bulk|table|list|form|card|container/i.test((el.id || "") + " " + (el.className || ""))) {
+        el.style.display = "";
+      }
+    });
+    const members = getMembers();
+    const tbody = document.querySelector("#bulkSavingsTableBody, #membersBulkBody, tbody");
+    if (tbody && members.length && tbody.children.length === 0) {
+      tbody.innerHTML = members.map((m, idx) => {
+        const shares = Math.max(1, parseInt(m.shareCount || m.shares || 1, 10) || 1);
+        const amt = shares * SHARE_UNIT;
+        return '<tr><td>' + (idx + 1) + '</td><td>' + m.fullName + ' (' + m.memberId + ')</td><td>' + shares + '</td><td><input type="number" value="' + amt + '" data-locked-amount="' + amt + '" readonly></td></tr>';
+      }).join("");
+    }
+  }
+  setInterval(unlockAndRender, 400);
+})();
+</script></body>
 </html>

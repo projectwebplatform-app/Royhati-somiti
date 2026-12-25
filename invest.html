@@ -641,5 +641,56 @@
   }
 })();
 </script>
-</body>
+
+<script id="royhati_cash_in_hand_loan_guard">
+(function(){
+  if (window.__royhatiCashInHandLoanGuard) return;
+  window.__royhatiCashInHandLoanGuard = true;
+  function readArr(k) { try { const v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; } catch(_) { return []; } }
+  function calcCashInHand() {
+    const sum = (arr, fn) => arr.reduce((s, x) => s + (Number(fn(x)) || 0), 0);
+    const savingsIn = sum(readArr("oikko_savings"), x => x.amount ?? x.depositAmount ?? 0);
+    const repIn = sum(readArr("oikko_repayments"), x => x.amount ?? 0);
+    const loansOut = sum(readArr("oikko_loans"), x => x.principal ?? x.amount ?? 0);
+    const txArr = readArr("oikko_transactions");
+    const txDelta = txArr.reduce((s, x) => {
+      const amt = Number(x.amount || 0) || 0;
+      const t = String(x.type || "").toLowerCase();
+      if (/withdraw|loan|disburse|expense|উত্তোলন|ঋণ/.test(t)) return s - amt;
+      return s + amt;
+    }, 0);
+    const base = (savingsIn + repIn) > 0 ? (savingsIn + repIn - loansOut) : 0;
+    return Math.max(0, base + (txArr.length ? 0 : 0));
+  }
+  function getRequestedLoanAmount() {
+    const inp = document.querySelector('input[id*="loanAmount" i], input[id*="principal" i], input[id*="amount" i][type="number"]');
+    return inp ? (Number(inp.value) || 0) : 0;
+  }
+  document.addEventListener("submit", e => {
+    const form = e.target;
+    if (!form) return;
+    const req = getRequestedLoanAmount();
+    const cash = calcCashInHand();
+    if (req > 0 && req > cash) {
+      e.preventDefault();
+      e.stopPropagation();
+      alert("ক্যাশ ইন হ্যান্ডে পর্যাপ্ত টাকা নেই! বর্তমান ক্যাশ: ৳" + cash + ", অনুরোধকৃত ঋণ: ৳" + req);
+    }
+  }, true);
+  document.addEventListener("click", e => {
+    const btn = e.target.closest("button, input[type='submit']");
+    if (!btn) return;
+    const txt = (btn.textContent || btn.value || "");
+    if (/ঋণs*পাস|অনুমোদন|বিতরণ|approve|disburse/i.test(txt)) {
+      const req = getRequestedLoanAmount();
+      const cash = calcCashInHand();
+      if (req > 0 && req > cash) {
+        e.preventDefault();
+        e.stopPropagation();
+        alert("ক্যাশ ইন হ্যান্ডে পর্যাপ্ত টাকা নেই! বর্তমান ক্যাশ: ৳" + cash + ", অনুরোধকৃত ঋণ: ৳" + req);
+      }
+    }
+  }, true);
+})();
+</script></body>
 </html>
