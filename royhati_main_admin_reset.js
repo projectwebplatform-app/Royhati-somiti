@@ -36,7 +36,6 @@
     if (/sub.?admin|সাব.?অ্যাডমিন|সাব.?এডমিন|staff|viewer|readonly/i.test(roleHints)) {
       return false;
     }
-
     try {
       const u = JSON.parse(localStorage.getItem("royhati_current_user") || localStorage.getItem("oikko_current_user") || "null");
       if (u && typeof u === "object") {
@@ -45,13 +44,14 @@
         if (/main|super|owner|principal|প্রধান|মেইন/i.test(r)) return true;
       }
     } catch (_) {}
-
     return /true|1|logged|main|admin/i.test(
       String(localStorage.getItem("royhati_admin_logged_in") || localStorage.getItem("oikko_admin_auth") || "true")
     );
   }
 
   function hideBottomResetButtons() {
+    const oldBar = document.getElementById("royhati_cloud_backup_bar");
+    if (oldBar) oldBar.remove();
     ["royhati_all_reset_btn", "allResetBtn", "clearAllDataBtn"].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.setProperty("display", "none", "important");
@@ -68,7 +68,6 @@
   function findAdminHost() {
     const accBox = document.getElementById("adminAccListBox");
     if (accBox) return accBox.closest(".card, .box, .panel, .section, form") || accBox.parentElement || accBox;
-
     const selectors = [
       '[id*="invite" i]', '[id*="subadmin" i]', '[id*="sub-admin" i]',
       '[id*="approve" i]', '[id*="logout" i]',
@@ -85,32 +84,55 @@
     return target ? (target.closest(".card, .box, .panel, .section, form") || target.parentElement) : null;
   }
 
+  window.royhatiToggleSecurityMenu = function() {
+    const menu = document.getElementById("royhati_sec_menu_body");
+    if (!menu) return;
+    menu.style.display = (menu.style.display === "none" || !menu.style.display) ? "flex" : "none";
+  };
+
   window.royhatiUpdateResetSecurity = function() {
-    if (!isMainAdmin()) return alert("শুধুমাত্র মেইন অ্যাডমিন এই সেটিংস পরিবর্তন করতে পারবেন।");
+    if (!isMainAdmin()) return alert("অনুমতি নেই।");
     const cfg = getCfg();
-    const newCode = prompt("নতুন কনফার্মেশন কোড (বড় হাতের অক্ষরে, যেমন ALL RESET):", cfg.code);
+
+    const oldPass = prompt("পুরাতন পাসওয়ার্ড দিন:");
+    if (oldPass === null) return;
+    if (oldPass.trim() !== cfg.password) {
+      return alert("পুরাতন পাসওয়ার্ড সঠিক নয়।");
+    }
+
+    const newCode = prompt("নতুন কনফার্মেশন কোড (বড় হাতের অক্ষরে):");
     if (newCode === null) return;
-    const newPass = prompt("নতুন রিসেট পাসওয়ার্ড (সমিতির তৈরির পুরো তারিখ, যেমন 02102026):", cfg.password);
+    const cleanCode = newCode.trim();
+    if (!cleanCode || cleanCode !== cleanCode.toUpperCase()) {
+      return alert("কোড অবশ্যই বড় হাতের অক্ষরে হতে হবে।");
+    }
+
+    const newPass = prompt("নতুন পাসওয়ার্ড দিন:");
     if (newPass === null) return;
-    if (!saveCfg(newCode, newPass)) return alert("কোড ও পাসওয়ার্ড খালি রাখা যাবে না।");
-    renderPanel();
-    alert("অল রিসেট কোড ও পাসওয়ার্ড সফলভাবে আপডেট হয়েছে।");
+    const confirmPass = prompt("নতুন পাসওয়ার্ড পুনরায় নিশ্চিত করুন:");
+    if (confirmPass === null) return;
+    if (!newPass.trim() || newPass.trim() !== confirmPass.trim()) {
+      return alert("নতুন পাসওয়ার্ড মিলছে না।");
+    }
+
+    if (!saveCfg(cleanCode, newPass.trim())) return alert("সংরক্ষণ করা যায়নি।");
+    alert("আপডেট সম্পন্ন হয়েছে।");
   };
 
   window.royhatiExecuteDoubleConfirmReset = function() {
-    if (!isMainAdmin()) return alert("শুধুমাত্র মেইন অ্যাডমিন অল রিসেট করতে পারবেন।");
+    if (!isMainAdmin()) return alert("অনুমতি নেই।");
     const cfg = getCfg();
 
-    const step1 = prompt('প্রথম ধাপ: নিশ্চিত করতে ঠিক বড় হাতের লেখায় "' + cfg.code + '" লিখুন:');
+    const step1 = prompt("প্রথম ধাপ — কনফার্মেশন কোড লিখুন:");
     if (step1 === null) return;
     if (step1 !== cfg.code || step1 !== step1.toUpperCase()) {
-      return alert('ভুল লেখা! অবশ্যই বড় হাতের "' + cfg.code + '" লিখতে হবে।');
+      return alert("কোড মেলেনি।");
     }
 
-    const step2 = prompt("দ্বিতীয় ধাপ: মেইন অ্যাডমিন রিসেট পাসওয়ার্ড (সমিতির তৈরির পুরো তারিখ) লিখুন:");
+    const step2 = prompt("দ্বিতীয় ধাপ — পাসওয়ার্ড দিন:");
     if (step2 === null) return;
     if (step2.trim() !== cfg.password) {
-      return alert("ভুল পাসওয়ার্ড! অল রিসেট বাতিল করা হয়েছে।");
+      return alert("পাসওয়ার্ড মেলেনি।");
     }
 
     const keepUrl = localStorage.getItem("royhati_firebase_db_url");
@@ -120,7 +142,7 @@
     if (keepUrl) localStorage.setItem("royhati_firebase_db_url", keepUrl);
     if (keepCfg) localStorage.setItem(CFG_KEY, keepCfg);
 
-    alert("ডাবল কনফার্মেশন সম্পন্ন হয়েছে। সমস্ত ডাটা রিসেট করা হয়েছে।");
+    alert("রিসেট সম্পন্ন হয়েছে।");
     location.reload();
   };
 
@@ -133,16 +155,22 @@
     }
     const host = findAdminHost();
     if (!host) return;
-    const cfg = getCfg();
+
+    const wasOpen = (() => {
+      const m = document.getElementById("royhati_sec_menu_body");
+      return m ? m.style.display === "flex" : false;
+    })();
+
     const box = existing || document.createElement("div");
     box.id = "royhati_main_admin_reset_box";
-    box.style.cssText = "margin-top:14px;padding:14px;border:2px solid #dc3545;border-radius:12px;background:#fff5f5;";
+    box.style.cssText = "margin-top:10px;padding:8px 10px;border:1px solid #d1d5db;border-radius:10px;background:#f9fafb;";
     box.innerHTML =
-      '<div style="font-weight:700;color:#991b1b;margin-bottom:8px;">মেইন অ্যাডমিন সিকিউরিটি ও অল রিসেট (সাব-অ্যাডমিন দেখতে পাবে না)</div>' +
-      '<div style="font-size:13px;color:#374151;margin-bottom:10px;">বর্তমান কোড: <strong>' + cfg.code + '</strong> | পাসওয়ার্ড: <strong>সেট করা আছে</strong></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-      '<button type="button" onclick="royhatiExecuteDoubleConfirmReset()" style="padding:10px 14px;border:none;border-radius:8px;background:#dc3545;color:#fff;font-weight:700;cursor:pointer;">ALL RESET (ডাবল কনফার্মেশন)</button>' +
-      '<button type="button" onclick="royhatiUpdateResetSecurity()" style="padding:10px 14px;border:none;border-radius:8px;background:#1f2937;color:#fff;font-weight:700;cursor:pointer;">কোড ও পাসওয়ার্ড পরিবর্তন</button>' +
+      '<button type="button" onclick="royhatiToggleSecurityMenu()" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#111827;font-size:13px;font-weight:700;cursor:pointer;text-align:left;">সিকিউরিটি ও ব্যাকআপ ▾</button>' +
+      '<div id="royhati_sec_menu_body" style="display:' + (wasOpen ? "flex" : "none") + ';gap:6px;flex-wrap:wrap;margin-top:8px;">' +
+      '<button type="button" onclick="royhatiDownloadBackup()" style="padding:6px 9px;border:none;border-radius:6px;background:#1f7a4c;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">JSON ব্যাকআপ</button>' +
+      '<button type="button" onclick="const u=prompt(\'Firebase URL:\',localStorage.getItem(\'royhati_firebase_db_url\')||\'\');if(u)royhatiSetFirebaseUrl(u);" style="padding:6px 9px;border:none;border-radius:6px;background:#0f766e;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">Firebase সিংক</button>' +
+      '<button type="button" onclick="royhatiUpdateResetSecurity()" style="padding:6px 9px;border:none;border-radius:6px;background:#1f2937;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">কোড/পাসওয়ার্ড বদল</button>' +
+      '<button type="button" onclick="royhatiExecuteDoubleConfirmReset()" style="padding:6px 9px;border:none;border-radius:6px;background:#dc3545;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">ALL RESET</button>' +
       '</div>';
     if (!existing) host.appendChild(box);
   }
@@ -152,5 +180,5 @@
   } else {
     renderPanel();
   }
-  setInterval(renderPanel, 700);
+  setInterval(renderPanel, 1200);
 })();
