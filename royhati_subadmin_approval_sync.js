@@ -64,5 +64,5 @@
   }
 
   patchAll();
-  setInterval(patchAll, 1200);
+  
 })();
