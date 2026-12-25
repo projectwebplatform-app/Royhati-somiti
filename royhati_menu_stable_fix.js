@@ -2,35 +2,55 @@
   if (window.__royhatiMenuStableFix) return;
   window.__royhatiMenuStableFix = true;
 
-  function stabilizeMenu() {
-    const menu = document.getElementById("royhati_sec_menu_body");
+  let busy = false;
+
+  function cleanMenuButtons(menu) {
     if (!menu) return;
-    menu.style.setProperty("transition", "none", "important");
-    menu.style.setProperty("animation", "none", "important");
-    const isOpen = menu.getAttribute("data-open") === "1" || menu.dataset.royhatiOpen === "1";
-    if (isOpen) {
-      menu.style.setProperty("display", "flex", "important");
-      menu.style.setProperty("visibility", "visible", "important");
-      menu.style.setProperty("opacity", "1", "important");
+    const invBtn = document.getElementById("royhati_set_custom_invite_btn");
+    if (invBtn) invBtn.remove();
+    menu.querySelectorAll("button").forEach(b => {
+      if ((b.textContent || "").trim() === "ইনভাইট কোড সেট") b.remove();
+    });
+  }
+
+  function applyState(menu) {
+    if (!menu || busy) return;
+    busy = true;
+    try {
+      cleanMenuButtons(menu);
+      const isOpen = menu.dataset.royhatiOpen === "1";
+      menu.style.transition = "none";
+      menu.style.animation = "none";
+      menu.style.display = isOpen ? "flex" : "none";
+      menu.style.visibility = isOpen ? "visible" : "hidden";
+      menu.style.opacity = isOpen ? "1" : "0";
+      menu.style.flexWrap = "wrap";
+      menu.style.gap = "6px";
+    } finally {
+      setTimeout(() => { busy = false; }, 30);
     }
   }
 
   document.addEventListener("click", function(e) {
-    const btn = e.target && e.target.closest("button, a");
-    if (!btn) return;
-    const txt = (btn.textContent || "").replace(/\s+/g, " ").trim();
+    const target = e.target && e.target.closest("button, a");
+    if (!target) return;
+    const txt = (target.textContent || "").replace(/\s+/g, " ").trim();
+
     if (txt.includes("সিকিউরিটি ও ব্যাকআপ")) {
       const menu = document.getElementById("royhati_sec_menu_body");
       if (!menu) return;
-      const cur = menu.dataset.royhatiOpen === "1";
-      const next = !cur;
+      const next = menu.dataset.royhatiOpen !== "1";
       menu.dataset.royhatiOpen = next ? "1" : "0";
-      menu.style.setProperty("display", next ? "flex" : "none", "important");
-      menu.style.setProperty("visibility", next ? "visible" : "hidden", "important");
-      menu.style.setProperty("opacity", next ? "1" : "0", "important");
+      applyState(menu);
     }
   }, true);
 
-  const obs = new MutationObserver(stabilizeMenu);
-  obs.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
+  const menu = document.getElementById("royhati_sec_menu_body");
+  if (menu) applyState(menu);
+
+  const obs = new MutationObserver(() => {
+    const m = document.getElementById("royhati_sec_menu_body");
+    if (m) applyState(m);
+  });
+  obs.observe(document.documentElement, { childList: true, subtree: true });
 })();
