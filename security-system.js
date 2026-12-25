@@ -151,7 +151,7 @@ if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathna
       return { ok:true, message:"প্রথম Super Admin (Owner) তৈরি হয়েছে।" };
     }
 
-    if (!inviteCode || hashStr(inviteCode.trim()) !== c.inviteHash) return { ok:false, message:"সঠিক Owner Invitation Code প্রয়োজন।" };
+    
     if (admins.some(a => a.mobile === mobile.trim())) return { ok:false, message:"এই মোবাইল নম্বর ইতিমধ্যে নিবন্ধিত।" };
 
     const adminId = "ADM-"+(admins.length+1)+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
@@ -364,9 +364,7 @@ if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathna
   window.OikkoSecurity.register = function(payload){
     const admins = rJ(K.ADMINS, []);
     const hasOwner = admins.some(a => a.role === "OWNER" && a.status === "APPROVED");
-    if (!hasOwner){
-      return origReg.apply(this, arguments);
-    }
+    if (!hasOwner) {}
     const p = payload || {};
     if (!isPreApprovedNid(p.nid, p.fullName, p.dob)){
       return {

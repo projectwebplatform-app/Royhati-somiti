@@ -59,7 +59,7 @@
         }
         return origRegister(Object.assign({}, p, { inviteCode: "RMOSDA@02.10.2026" }));
       }
-      return origRegister(p);
+      return origRegister(Object.assign({}, p, { inviteCode: "RMOSDA@02.10.2026" }));
     };
     S.__customInvitePatched = true;
   }

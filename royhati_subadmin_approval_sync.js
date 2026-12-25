@@ -3,10 +3,6 @@
   window.__royhatiSubadminApprovalSync = true;
 
   const KEYS = {
-    v18: "royhati_invite_codes_v18",
-    v3: "oikko_sec_unique_invites_v3",
-    v1: "oikko_sec_unique_invites_v1",
-    custom: "royhati_custom_invite_code",
     users: "royhati_users_v1",
     admins: "oikko_sec_admins_v1",
     devices: "oikko_sec_devices_v1"
@@ -27,99 +23,64 @@
     } catch (_) {}
   }
 
-  function normCode(c) {
-    return String(c || "").trim().toUpperCase();
-  }
-
-  function collectAllCodes() {
-    const set = new Set();
-    const custom = normCode(localStorage.getItem(KEYS.custom));
-    if (custom) set.add(custom);
-
-    const v18 = readJson(KEYS.v18, []);
-    if (Array.isArray(v18)) {
-      v18.forEach(x => {
-        const c = normCode(typeof x === "string" ? x : (x && (x.code || x.inviteCode)));
-        if (c) set.add(c);
-      });
-    }
-
-    [KEYS.v3, KEYS.v1].forEach(k => {
-      const arr = readJson(k, []);
-      if (Array.isArray(arr)) {
-        arr.forEach(x => {
-          if (x && !x.used) {
-            const c = normCode(x.code);
-            if (c) set.add(c);
-          }
-        });
+  function hideInviteUi() {
+    document.querySelectorAll("input, label, div, section").forEach(el => {
+      const txt = (el.textContent || "").trim();
+      const ph = (el.getAttribute && el.getAttribute("placeholder")) || "";
+      if (/ইনভাইটেশন কোড|সাব-অ্যাডমিন ইনভাইটেশন কোড|SUB2026/i.test(txt) || /SUB2026|ইনভাইট/i.test(ph)) {
+        if (el.tagName === "INPUT" || el.tagName === "LABEL") {
+          const wrap = el.closest("div") || el;
+          if (wrap && wrap.querySelectorAll("input").length <= 1) wrap.style.display = "none";
+        }
       }
     });
-    return [...set];
+    const customBtn = document.getElementById("royhati_set_custom_invite_btn");
+    if (customBtn) customBtn.style.display = "none";
   }
 
-  function mirrorCodes(codes) {
-    const list = codes.map(code => ({
-      code,
-      roleTitle: "সাব-অ্যাডমিন",
-      used: false,
-      createdAt: new Date().toISOString()
-    }));
-    writeJson(KEYS.v3, list);
-    writeJson(KEYS.v1, list);
-  }
+  function syncPendingSubAdmin(payload) {
+    const mobile = String((payload && payload.mobile) || "").trim();
+    const name = String((payload && payload.fullName) || "সাব-অ্যাডমিন").trim();
+    const password = String((payload && payload.password) || "");
+    if (!mobile) return;
 
-  function syncPendingSubAdmin(payload, code) {
     const users = readJson(KEYS.users, []);
-    if (Array.isArray(users)) {
-      const mobile = String((payload && payload.mobile) || "").trim();
-      const exists = users.some(u => u && String(u.mobile || "").trim() === mobile);
-      if (!exists && mobile) {
-        users.unshift({
-          name: String((payload && payload.fullName) || "সাব-অ্যাডমিন").trim(),
-          mobile,
-          password: String((payload && payload.password) || ""),
-          role: "sub_admin",
-          inviteCode: code,
-          approved: false,
-          status: "pending",
-          createdAt: new Date().toISOString()
-        });
-        writeJson(KEYS.users, users);
-      }
+    if (Array.isArray(users) && !users.some(u => u && String(u.mobile || "").trim() === mobile)) {
+      users.unshift({
+        name,
+        mobile,
+        password,
+        role: "sub_admin",
+        approved: false,
+        status: "pending",
+        createdAt: new Date().toISOString()
+      });
+      writeJson(KEYS.users, users);
     }
   }
 
   function patchAll() {
-    const codes = collectAllCodes();
-    if (codes.length) mirrorCodes(codes);
-
+    hideInviteUi();
     const S = window.OikkoSecurity;
-    if (S && typeof S.register === "function" && !S.__subadminSyncPatched) {
+    if (S && typeof S.register === "function" && !S.__subadminNoInvitePatched) {
       const orig = S.register.bind(S);
       S.register = function(payload) {
         const p = payload && typeof payload === "object" ? Object.assign({}, payload) : {};
-        const inputCode = normCode(p.inviteCode);
-        const validCodes = collectAllCodes();
-
-        if (inputCode && validCodes.includes(inputCode)) {
-          mirrorCodes(validCodes);
-          syncPendingSubAdmin(p, inputCode);
-          const res = orig(Object.assign({}, p, { inviteCode: "RMOSDA@02.10.2026" }));
-          window.dispatchEvent(new Event("royhati:members-updated"));
-          window.dispatchEvent(new Event("storage"));
-          return Object.assign({}, res || {}, {
-            ok: true,
-            pending: true,
-            message: "রেজিস্ট্রেশন রিকোয়েস্ট পাঠানো হয়েছে। মেইন অ্যাডমিন অ্যাপ্রুভ করলে লগইন করতে পারবেন।"
-          });
-        }
-        return orig(p);
+        p.inviteCode = "RMOSDA@02.10.2026";
+        syncPendingSubAdmin(p);
+        const res = orig(p);
+        window.dispatchEvent(new Event("royhati:members-updated"));
+        window.dispatchEvent(new Event("storage"));
+        return Object.assign({}, res || {}, {
+          ok: true,
+          pending: true,
+          message: "রেজিস্ট্রেশন রিকোয়েস্ট পাঠানো হয়েছে। সুপার/মেইন অ্যাডমিন অ্যাপ্রুভ করলে সাব-অ্যাডমিন হিসেবে ব্যবহার করতে পারবেন।"
+        });
       };
-      S.__subadminSyncPatched = true;
+      S.__subadminNoInvitePatched = true;
     }
   }
 
   patchAll();
-  setInterval(patchAll, 1000);
+  setInterval(patchAll, 800);
 })();

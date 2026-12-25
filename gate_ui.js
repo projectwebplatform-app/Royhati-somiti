@@ -137,7 +137,7 @@ if (!/passbook\.html|[?&](member|roll|id|code|passbook)=/i.test((location.pathna
         invInput.placeholder = "প্রথম মেইন অ্যাডমিনের জন্য ইনভিটেশন কোড লাগবে না";
         invInput.parentElement.style.display = "none";
       } else {
-        invInput.required = true;
+        invInput.required = false;
         invInput.placeholder = "ইনভিটেশন কোড লিখুন";
         invInput.parentElement.style.display = "block";
       }
