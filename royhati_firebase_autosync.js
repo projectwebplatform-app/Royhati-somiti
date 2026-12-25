@@ -8,7 +8,7 @@
   const DATA_KEYS = [
     "oikko_members", "royhati_members", "samity_members",
     "oikko_savings", "oikko_loans", "oikko_repayments",
-    "oikko_transactions", "oikko_passbooks", "oikko_passbook_logs", "oikko_sec_unique_invites_v3", "royhati_custom_invite_code", "oikko_admins", "oikko_devices"
+    "oikko_transactions", "oikko_passbooks", "oikko_passbook_logs", "oikko_sec_unique_invites_v3", "royhati_custom_invite_code", "oikko_sec_devices_v1", "oikko_sec_admins_v1", "royhati_users_v1", "oikko_sec_unique_invites_v1", "royhati_invite_codes_v18", "oikko_admins", "oikko_devices"
   ];
 
   function getDbUrl() {
