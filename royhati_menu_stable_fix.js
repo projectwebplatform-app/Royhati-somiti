@@ -2,55 +2,120 @@
   if (window.__royhatiMenuStableFix) return;
   window.__royhatiMenuStableFix = true;
 
-  let busy = false;
+  function ensureFooterBar() {
+    const modulesWrap = document.querySelector(".modules-list, .dashboard-modules, #modulesList") || document.body;
+    let bar = document.getElementById("royhati_bottom_action_bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "royhati_bottom_action_bar";
+      bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px auto 20px;max-width:680px;padding:10px 12px;background:#f4fbf7;border:1px solid #cce7d8;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,0.06);position:relative;z-index:20;";
+      if (modulesWrap && modulesWrap.parentElement) {
+        modulesWrap.parentElement.insertBefore(bar, modulesWrap.nextSibling);
+      } else {
+        document.body.appendChild(bar);
+      }
+    }
 
-  function cleanMenuButtons(menu) {
-    if (!menu) return;
-    const invBtn = document.getElementById("royhati_set_custom_invite_btn");
-    if (invBtn) invBtn.remove();
+    let secBtn = document.getElementById("royhati_sec_toggle_btn");
+    if (!secBtn) {
+      secBtn = document.createElement("button");
+      secBtn.id = "royhati_sec_toggle_btn";
+      secBtn.type = "button";
+      secBtn.textContent = "সিকিউরিটি ও ব্যাকআপ ▾";
+      secBtn.style.cssText = "background:#0b5d3b;color:#fff;border:none;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;flex:1;max-width:240px;";
+    }
+
+    let logoutBtn = document.getElementById("royhati_admin_logout_btn");
+    if (!logoutBtn) {
+      logoutBtn = document.createElement("button");
+      logoutBtn.id = "royhati_admin_logout_btn";
+      logoutBtn.type = "button";
+      logoutBtn.textContent = "অ্যাডমিন লগআউট";
+      logoutBtn.style.cssText = "background:#c62828;color:#fff;border:none;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;flex:1;max-width:200px;";
+    }
+
+    if (!bar.contains(secBtn)) bar.appendChild(secBtn);
+    if (!bar.contains(logoutBtn)) bar.appendChild(logoutBtn);
+
+    let menu = document.getElementById("royhati_sec_menu_body");
+    if (!menu) {
+      menu = document.createElement("div");
+      menu.id = "royhati_sec_menu_body";
+      menu.style.cssText = "display:none;flex-wrap:wrap;gap:8px;max-width:680px;margin:0 auto 24px;padding:12px;background:#0d2b21;border-radius:12px;border:1px solid #1f6f50;";
+      menu.innerHTML = [
+        '<button type="button" id="royhati_json_backup_btn" style="background:#1b5e20;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer;">JSON ব্যাকআপ</button>',
+        '<button type="button" id="royhati_firebase_sync_btn" style="background:#00695c;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer;">Firebase সিংক</button>',
+        '<button type="button" id="royhati_pass_change_btn" style="background:#263238;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer;">কোড/পাসওয়ার্ড বদল</button>',
+        '<button type="button" id="royhati_all_reset_trigger" style="background:#b71c1c;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer;">ALL RESET</button>'
+      ].join("");
+      bar.insertAdjacentElement("afterend", menu);
+    }
+
     menu.querySelectorAll("button").forEach(b => {
       if ((b.textContent || "").trim() === "ইনভাইট কোড সেট") b.remove();
     });
-  }
 
-  function applyState(menu) {
-    if (!menu || busy) return;
-    busy = true;
-    try {
-      cleanMenuButtons(menu);
-      const isOpen = menu.dataset.royhatiOpen === "1";
-      menu.style.transition = "none";
-      menu.style.animation = "none";
-      menu.style.display = isOpen ? "flex" : "none";
-      menu.style.visibility = isOpen ? "visible" : "hidden";
-      menu.style.opacity = isOpen ? "1" : "0";
-      menu.style.flexWrap = "wrap";
-      menu.style.gap = "6px";
-    } finally {
-      setTimeout(() => { busy = false; }, 30);
+    secBtn.onclick = function(e) {
+      e.preventDefault();
+      const open = menu.style.display === "flex";
+      menu.style.display = open ? "none" : "flex";
+      menu.dataset.royhatiOpen = open ? "0" : "1";
+    };
+
+    const jsonBtn = document.getElementById("royhati_json_backup_btn");
+    if (jsonBtn && !jsonBtn.onclick) {
+      jsonBtn.onclick = function() {
+        const dump = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith("royhati_") || k.startsWith("oikko_"))) {
+            dump[k] = localStorage.getItem(k);
+          }
+        }
+        const blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "royhati-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.click();
+      };
+    }
+
+    const fbBtn = document.getElementById("royhati_firebase_sync_btn");
+    if (fbBtn && !fbBtn.onclick) {
+      fbBtn.onclick = function() {
+        window.dispatchEvent(new Event("royhati:members-updated"));
+        window.dispatchEvent(new Event("storage"));
+        alert("Firebase সিংক ট্রিগার করা হয়েছে।");
+      };
+    }
+
+    const passBtn = document.getElementById("royhati_pass_change_btn");
+    if (passBtn && !passBtn.onclick) {
+      passBtn.onclick = function() {
+        if (typeof window.royhatiUpdateResetSecurity === "function") {
+          window.royhatiUpdateResetSecurity();
+        } else if (typeof window.openPanel === "function") {
+          window.openPanel();
+        }
+      };
+    }
+
+    const resetBtn = document.getElementById("royhati_all_reset_trigger");
+    if (resetBtn && !resetBtn.onclick) {
+      resetBtn.onclick = function() {
+        if (typeof window.royhatiExecuteDoubleConfirmReset === "function") {
+          window.royhatiExecuteDoubleConfirmReset();
+        } else {
+          const el = document.getElementById("royhati_all_reset_btn");
+          if (el) el.click();
+        }
+      };
     }
   }
 
-  document.addEventListener("click", function(e) {
-    const target = e.target && e.target.closest("button, a");
-    if (!target) return;
-    const txt = (target.textContent || "").replace(/\s+/g, " ").trim();
-
-    if (txt.includes("সিকিউরিটি ও ব্যাকআপ")) {
-      const menu = document.getElementById("royhati_sec_menu_body");
-      if (!menu) return;
-      const next = menu.dataset.royhatiOpen !== "1";
-      menu.dataset.royhatiOpen = next ? "1" : "0";
-      applyState(menu);
-    }
-  }, true);
-
-  const menu = document.getElementById("royhati_sec_menu_body");
-  if (menu) applyState(menu);
-
-  const obs = new MutationObserver(() => {
-    const m = document.getElementById("royhati_sec_menu_body");
-    if (m) applyState(m);
-  });
-  obs.observe(document.documentElement, { childList: true, subtree: true });
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ensureFooterBar);
+  } else {
+    ensureFooterBar();
+  }
 })();
