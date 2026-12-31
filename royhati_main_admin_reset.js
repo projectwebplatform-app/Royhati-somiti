@@ -180,5 +180,5 @@
   } else {
     renderPanel();
   }
-  setInterval(renderPanel, 1200);
+  /* disabled duplicate render loop */
 })();

@@ -79,7 +79,19 @@
     });
   }
 
+  function injectStaticHideCSS() {
+    if (document.getElementById("royhati_static_hide_css")) return;
+    const st = document.createElement("style");
+    st.id = "royhati_static_hide_css";
+    st.textContent = `
+      button[style*="position:fixed"][style*="right:10px"],
+      #royhati_bottom_action_bar ~ div:not(#royhati_sec_menu_body):not(#royhati_inline_admin_panel),
+      .royhati-legacy-sec-card { display: none !important; }
+    `;
+    document.head.appendChild(st);
+  }
   function ensureCleanBar() {
+    injectStaticHideCSS();
     const modulesWrap = document.querySelector(".modules-list, .dashboard-modules, #modulesList") || document.body;
     let bar = document.getElementById("royhati_bottom_action_bar");
     if (!bar) {
@@ -191,8 +203,7 @@
     };
 
     cleanupExtras();
-    if (!window.__royhatiCleanTimer) window.__royhatiCleanTimer = setInterval(cleanupExtras, 800);
-  }
+      }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", ensureCleanBar);
