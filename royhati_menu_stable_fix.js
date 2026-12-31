@@ -2,29 +2,24 @@
   if (window.__royhatiMenuStableFix) return;
   window.__royhatiMenuStableFix = true;
 
-  function hideDuplicates() {
-    const bar = document.getElementById("royhati_bottom_action_bar");
-    document.querySelectorAll("button, a, div").forEach(el => {
-      if (bar && bar.contains(el)) return;
+  function cleanupExtras() {
+    document.querySelectorAll("button, a").forEach(el => {
+      if (el.id === "royhati_admin_logout_btn" || el.id === "royhati_sec_toggle_btn" || el.id === "out40") return;
       const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
-      const isRedLogout = el.tagName === "BUTTON" && txt === "অ্যাডমিন লগআউট" && el.id !== "royhati_admin_logout_btn";
-      const isFloatingLogout = el.tagName === "BUTTON" && txt === "অ্যাডমিন লগআউট" && getComputedStyle(el).position === "fixed";
-      if (isRedLogout || isFloatingLogout) el.style.setProperty("display", "none", "important");
-
-      const isLegacyCard = el.tagName === "DIV" && txt === "সিকিউরিটি ও ব্যাকআপ ▾" && el.children.length === 0 && el.offsetHeight < 90;
-      if (isLegacyCard && el.parentElement && !el.parentElement.id) {
-        el.parentElement.style.setProperty("display", "none", "important");
+      const cs = getComputedStyle(el);
+      if (txt === "অ্যাডমিন লগআউট" && cs.position === "fixed") {
+        el.style.setProperty("display", "none", "important");
       }
     });
   }
 
-  function ensureFooterBar() {
+  function ensureCleanBar() {
     const modulesWrap = document.querySelector(".modules-list, .dashboard-modules, #modulesList") || document.body;
     let bar = document.getElementById("royhati_bottom_action_bar");
     if (!bar) {
       bar = document.createElement("div");
       bar.id = "royhati_bottom_action_bar";
-      bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px auto 14px;max-width:680px;padding:12px;background:#f4fbf7;border:1px solid #cce7d8;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,0.08);position:relative;z-index:20;";
+      bar.style.cssText = "display:flex;flex-direction:column;gap:10px;margin:16px auto 24px;max-width:680px;padding:12px;background:#f4fbf7;border:1px solid #cce7d8;border-radius:16px;position:relative;z-index:20;";
       if (modulesWrap && modulesWrap.parentElement) {
         modulesWrap.parentElement.insertBefore(bar, modulesWrap.nextSibling);
       } else {
@@ -32,50 +27,41 @@
       }
     }
 
-    let secBtn = document.getElementById("royhati_sec_toggle_btn");
-    if (!secBtn) {
-      secBtn = document.createElement("button");
-      secBtn.id = "royhati_sec_toggle_btn";
-      secBtn.type = "button";
-      secBtn.textContent = "সিকিউরিটি ও ব্যাকআপ ▾";
-      secBtn.style.cssText = "background:#0b5d3b;color:#fff;border:none;border-radius:12px;padding:12px 14px;font-weight:700;cursor:pointer;flex:1;";
-    }
+    const secBtn = document.getElementById("royhati_sec_toggle_btn") || Object.assign(document.createElement("button"), {
+      id: "royhati_sec_toggle_btn",
+      type: "button",
+      textContent: "সিকিউরিটি ও ব্যাকআপ ▾"
+    });
+    secBtn.style.cssText = "background:#0b5d3b;color:#fff;border:none;border-radius:12px;padding:12px 14px;font-weight:700;cursor:pointer;width:100%;";
 
-    let logoutBtn = document.getElementById("royhati_admin_logout_btn");
-    if (!logoutBtn) {
-      logoutBtn = document.createElement("button");
-      logoutBtn.id = "royhati_admin_logout_btn";
-      logoutBtn.type = "button";
-      logoutBtn.textContent = "অ্যাডমিন লগআউট";
-      logoutBtn.style.cssText = "background:#0b5d3b;color:#fff;border:none;border-radius:12px;padding:12px 16px;font-weight:700;cursor:pointer;flex:1;max-width:240px;";
-    }
-
-    bar.innerHTML = "";
-    bar.appendChild(secBtn);
-    bar.appendChild(logoutBtn);
+    const logoutBtn = document.getElementById("royhati_admin_logout_btn") || Object.assign(document.createElement("button"), {
+      id: "royhati_admin_logout_btn",
+      type: "button",
+      textContent: "অ্যাডমিন লগআউট"
+    });
+    logoutBtn.style.cssText = "background:#0b5d3b;color:#fff;border:none;border-radius:12px;padding:11px 14px;font-weight:600;cursor:pointer;width:100%;";
 
     let menu = document.getElementById("royhati_sec_menu_body");
     if (!menu) {
       menu = document.createElement("div");
       menu.id = "royhati_sec_menu_body";
-      menu.style.cssText = "display:none;flex-wrap:wrap;gap:8px;max-width:680px;margin:0 auto 24px;padding:12px;background:#0d2b21;border-radius:12px;border:1px solid #1f6f50;";
+      menu.style.cssText = "display:none;flex-wrap:wrap;gap:8px;padding:12px;background:#0d2b21;border-radius:12px;border:1px solid #1f6f50;";
       menu.innerHTML = [
         '<button type="button" id="royhati_json_backup_btn" style="background:#1b5e20;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-weight:600;cursor:pointer;">JSON ব্যাকআপ</button>',
         '<button type="button" id="royhati_firebase_sync_btn" style="background:#00695c;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-weight:600;cursor:pointer;">Firebase সিংক</button>',
         '<button type="button" id="royhati_pass_change_btn" style="background:#263238;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-weight:600;cursor:pointer;">কোড/পাসওয়ার্ড বদল</button>',
         '<button type="button" id="royhati_all_reset_trigger" style="background:#b71c1c;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-weight:600;cursor:pointer;">ALL RESET</button>'
       ].join("");
-      bar.insertAdjacentElement("afterend", menu);
     }
 
-    menu.querySelectorAll("button").forEach(b => {
-      if ((b.textContent || "").trim() === "ইনভাইট কোড সেট") b.remove();
-    });
+    bar.innerHTML = "";
+    bar.appendChild(secBtn);
+    bar.appendChild(menu);
+    bar.appendChild(logoutBtn);
 
     secBtn.onclick = function(e) {
       e.preventDefault();
-      const open = menu.style.display === "flex";
-      menu.style.display = open ? "none" : "flex";
+      menu.style.display = menu.style.display === "flex" ? "none" : "flex";
     };
 
     const jsonBtn = document.getElementById("royhati_json_backup_btn");
@@ -122,12 +108,12 @@
       };
     }
 
-    hideDuplicates();
+    cleanupExtras();
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", ensureFooterBar);
+    document.addEventListener("DOMContentLoaded", ensureCleanBar);
   } else {
-    ensureFooterBar();
+    ensureCleanBar();
   }
 })();
