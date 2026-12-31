@@ -873,7 +873,105 @@
     }
   }, true);
 })();
-</script><script src="royhati_firebase_autosync.js"></script><script src="royhati_main_admin_reset.js"></script><script src="royhati_custom_invite_bridge.js"></script><script src="royhati_subadmin_approval_sync.js"></script></body>
+</script><script src="royhati_firebase_autosync.js"></script><script src="royhati_main_admin_reset.js"></script><script src="royhati_custom_invite_bridge.js"></script><script src="royhati_subadmin_approval_sync.js"></script>
+<script id="royhati_loan_cash_guard_v1">
+(function () {
+  if (window.__royhatiLoanCashGuardV1) return;
+  window.__royhatiLoanCashGuardV1 = true;
+
+  function getAvailableCashInHand() {
+    try {
+      const synced = Number(localStorage.getItem("oikko_synced_cash_in_hand"));
+      if (Number.isFinite(synced) && synced >= 0) {
+        if (typeof calcCashInHand === "function") {
+          const calc = Number(calcCashInHand());
+          if (Number.isFinite(calc)) return Math.min(synced, Math.max(0, calc));
+        }
+        return synced;
+      }
+    } catch (_) {}
+    try {
+      if (typeof calcCashInHand === "function") {
+        const calc = Number(calcCashInHand());
+        if (Number.isFinite(calc)) return Math.max(0, calc);
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  function extractRequestedLoanAmount(form) {
+    try {
+      if (typeof getPrincipalValue === "function") {
+        const p = Number(getPrincipalValue());
+        if (Number.isFinite(p) && p > 0) return p;
+      }
+    } catch (_) {}
+    const root = form || document.getElementById("loanForm") || document;
+    const candidates = root.querySelectorAll("input[id*=amount i], input[id*=principal i], input[name*=amount i], input[name*=principal i], input[type=number]");
+    for (const el of candidates) {
+      const v = parseFloat(String(el.value || "").replace(/[,\s]/g, ""));
+      if (Number.isFinite(v) && v > 0) return v;
+    }
+    return 0;
+  }
+
+  function blockIfInsufficient(e, form) {
+    const reqAmt = extractRequestedLoanAmount(form);
+    const cash = getAvailableCashInHand();
+    if (reqAmt <= 0 || reqAmt > cash || cash <= 0) {
+      if (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+      const msg = "পর্যাপ্ত ব্যালেন্স নেই! ক্যাশ ইন হ্যান্ডে আছে ৳" + Math.max(0, cash).toLocaleString("en-IN") + (reqAmt > 0 ? " এবং ঋণের পরিমাণ ৳" + reqAmt.toLocaleString("en-IN") : "") + "।";
+      alert(msg);
+      return false;
+    }
+    return true;
+  }
+
+  document.addEventListener("submit", function (e) {
+    const form = e.target;
+    if (form && (form.id === "loanForm" || form.closest("#loanForm"))) {
+      blockIfInsufficient(e, form);
+    }
+  }, true);
+
+  const origSaveLoan = window.saveLoan;
+  if (typeof origSaveLoan === "function") {
+    window.saveLoan = function (event) {
+      if (!blockIfInsufficient(event, document.getElementById("loanForm"))) return false;
+      return origSaveLoan.apply(this, arguments);
+    };
+  }
+
+  const origWriteArr = window.writeArr;
+  if (typeof origWriteArr === "function") {
+    window.writeArr = function (key, arr) {
+      if (key === "oikko_loans" && Array.isArray(arr) && window.__royhatiCheckingLoanPush !== true) {
+        const prevRaw = localStorage.getItem("oikko_loans");
+        let prevLen = 0;
+        try {
+          const prev = JSON.parse(prevRaw || "[]");
+          if (Array.isArray(prev)) prevLen = prev.length;
+        } catch (_) {}
+        if (arr.length > prevLen) {
+          const newest = arr[arr.length - 1] || {};
+          const amt = parseFloat(newest.amount ?? newest.principal ?? 0) || 0;
+          const cash = getAvailableCashInHand();
+          if (amt > cash || cash <= 0) {
+            alert("পর্যাপ্ত ব্যালেন্স নেই! ক্যাশ ইন হ্যান্ডে আছে ৳" + Math.max(0, cash).toLocaleString("en-IN") + "।");
+            return;
+          }
+        }
+      }
+      return origWriteArr.apply(this, arguments);
+    };
+  }
+})();
+</script>
+
+</body>
 </html>
 
 </html>
