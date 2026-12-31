@@ -70,7 +70,10 @@
       if (el.closest("#royhati_bottom_action_bar") || el.id === "out40") return;
       const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
       const cs = getComputedStyle(el);
-      if ((txt === "অ্যাডমিন লগআউট" || txt === "সিকিউরিটি ও ব্যাকআপ ▾") && cs.position === "fixed") {
+      if (txt === "অ্যাডমিন লগআউট" && cs.position === "fixed") {
+        el.style.setProperty("display", "none", "important");
+      }
+      if (txt.includes("সিকিউরিটি ও ব্যাকআপ") && el.tagName === "BUTTON") {
         el.style.setProperty("display", "none", "important");
       }
     });
@@ -188,6 +191,7 @@
     };
 
     cleanupExtras();
+    if (!window.__royhatiCleanTimer) window.__royhatiCleanTimer = setInterval(cleanupExtras, 800);
   }
 
   if (document.readyState === "loading") {

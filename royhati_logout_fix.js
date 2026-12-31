@@ -32,47 +32,15 @@
     }, 150);
   }
 
-  function wirePanelLogout() {
-    const outBtn = document.getElementById("out40");
-    if (outBtn) {
-      outBtn.style.background = "#c62828";
-      outBtn.style.color = "#fff";
-      outBtn.style.fontWeight = "700";
-      outBtn.onclick = function(ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        executeActualLogout();
-      };
-    }
-    const modal = document.getElementById("royhatiAdvM40");
-    if (modal) {
-      modal.style.display = "block";
-      modal.style.zIndex = "999999";
-    }
-  }
-
-  function openAdminControlPanel() {
-    if (typeof window.openPanel === "function") {
-      window.openPanel();
-      setTimeout(wirePanelLogout, 50);
-      setTimeout(wirePanelLogout, 200);
-    }
-  }
+  window.__royhatiExecuteActualLogout = executeActualLogout;
 
   document.addEventListener("click", function(e) {
     const btn = e.target && e.target.closest("button, a");
     if (!btn) return;
-    if (btn.id === "out40") {
+    if (btn.id === "out40" || btn.id === "royhati_panel_logout_red") {
       e.preventDefault();
       e.stopImmediatePropagation();
       executeActualLogout();
-      return;
-    }
-    const txt = (btn.textContent || "").replace(/\s+/g, " ").trim();
-    if (btn.id === "royhati_admin_logout_btn" || txt === "অ্যাডমিন লগআউট") {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      openAdminControlPanel();
     }
   }, true);
 })();
