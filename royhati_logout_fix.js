@@ -2,10 +2,26 @@
   if (window.__royhatiLogoutFix) return;
   window.__royhatiLogoutFix = true;
 
+  function injectRedLogoutInPanel() {
+    const box = document.getElementById("box40");
+    if (!box || document.getElementById("royhati_panel_red_logout_btn")) return;
+    const redBtn = document.createElement("button");
+    redBtn.id = "royhati_panel_red_logout_btn";
+    redBtn.type = "button";
+    redBtn.textContent = "লগআউট করুন";
+    redBtn.style.cssText = "background:#c62828;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;margin-left:8px;";
+    redBtn.onclick = function(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      executeActualLogout();
+    };
+    box.appendChild(redBtn);
+  }
   function openAdminControlPanel() {
     if (typeof window.openPanel === "function") {
       try {
         window.openPanel();
+        setTimeout(injectRedLogoutInPanel, 60);
         return;
       } catch (_) {}
     }

@@ -7,8 +7,9 @@
     document.querySelectorAll("button, a, div").forEach(el => {
       if (bar && bar.contains(el)) return;
       const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      const isRedLogout = el.tagName === "BUTTON" && txt === "অ্যাডমিন লগআউট" && el.id !== "royhati_admin_logout_btn";
       const isFloatingLogout = el.tagName === "BUTTON" && txt === "অ্যাডমিন লগআউট" && getComputedStyle(el).position === "fixed";
-      if (isFloatingLogout) el.style.setProperty("display", "none", "important");
+      if (isRedLogout || isFloatingLogout) el.style.setProperty("display", "none", "important");
 
       const isLegacyCard = el.tagName === "DIV" && txt === "সিকিউরিটি ও ব্যাকআপ ▾" && el.children.length === 0 && el.offsetHeight < 90;
       if (isLegacyCard && el.parentElement && !el.parentElement.id) {
@@ -46,7 +47,7 @@
       logoutBtn.id = "royhati_admin_logout_btn";
       logoutBtn.type = "button";
       logoutBtn.textContent = "অ্যাডমিন লগআউট";
-      logoutBtn.style.cssText = "background:#c62828;color:#fff;border:none;border-radius:12px;padding:12px 14px;font-weight:700;cursor:pointer;flex:1;";
+      logoutBtn.style.cssText = "background:#0b5d3b;color:#fff;border:none;border-radius:12px;padding:12px 16px;font-weight:700;cursor:pointer;flex:1;max-width:240px;";
     }
 
     bar.innerHTML = "";
