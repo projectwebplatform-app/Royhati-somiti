@@ -13,8 +13,37 @@
     }
   }
 
+  function normId(val) {
+    return String(val || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function getMemberIds(obj) {
+    if (!obj) return [];
+    return [obj.memberId, obj.rollNo, obj.roll, obj.id, obj.member_id, obj.code]
+      .map(normId)
+      .filter(Boolean);
+  }
+
+  function normalizeDateStr(d) {
+    if (!d) return "";
+    const s = String(d).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m) {
+      const dd = m[1].padStart(2, "0");
+      const mm = m[2].padStart(2, "0");
+      return m[3] + "-" + mm + "-" + dd;
+    }
+    const dt = new Date(s);
+    if (!isNaN(dt.getTime())) {
+      return dt.toISOString().slice(0, 10);
+    }
+    return "";
+  }
+
   function parseDateSafe(d) {
-    const dt = new Date((d || DEFAULT_START) + "T00:00:00");
+    const norm = normalizeDateStr(d) || DEFAULT_START;
+    const dt = new Date(norm + "T00:00:00");
     return isNaN(dt.getTime()) ? new Date(DEFAULT_START + "T00:00:00") : dt;
   }
 
@@ -33,47 +62,81 @@
     return days[dt.getDay()] || "";
   }
 
-  function getMemberId(obj) {
-    return String((obj && (obj.memberId || obj.rollNo || obj.id || obj.member_id)) || "").trim();
-  }
-
   function calcNextSavingInfo(member) {
-    const mid = getMemberId(member);
-    const joinDate = (member && (member.admissionDate || member.joinDate)) || DEFAULT_START;
+    const mIds = getMemberIds(member);
+    const mName = String((member && (member.fullName || member.name)) || "").trim().toLowerCase();
+    const joinDate = normalizeDateStr(member && (member.admissionDate || member.joinDate)) || DEFAULT_START;
+
     const allSavings = readArr("oikko_savings");
-    const paidCount = allSavings.filter(s => {
+    const validSavings = allSavings.filter(s => {
       if (!s) return false;
-      const smid = getMemberId(s);
-      const isMatch = smid === mid;
-      const isPaid = !s.status || String(s.status).includes("জমা") || String(s.status).toLowerCase() === "paid";
-      return isMatch && isPaid && (parseFloat(s.amount || 0) > 0);
-    }).length;
+      const amt = parseFloat(String(s.amount ?? s.total ?? 0).replace(/[^\d.-]/g, "")) || 0;
+      if (amt <= 0) return false;
+      const sIds = getMemberIds(s);
+      const idMatch = mIds.length && sIds.some(id => mIds.includes(id));
+      const sName = String(s.memberName || s.name || "").trim().toLowerCase();
+      const nameMatch = !idMatch && mName && sName && sName === mName;
+      if (!idMatch && !nameMatch) return false;
+      const status = String(s.status || "").toLowerCase();
+      return !status.includes("cancel") && !status.includes("void") && !status.includes("বাতিল");
+    });
+
+    const paidCount = validSavings.length;
+    let latestDate = "";
+    validSavings.forEach(s => {
+      const sd = normalizeDateStr(s.date || s.depositDate || s.paidDate || s.createdAt);
+      if (sd && (!latestDate || sd > latestDate)) latestDate = sd;
+    });
 
     const nextWeekNum = paidCount + 1;
-    const nextDate = addDaysStr(joinDate, paidCount * 7);
+    const nextDate = latestDate ? addDaysStr(latestDate, 7) : addDaysStr(joinDate, paidCount * 7);
+
     const todayStr = new Date().toISOString().slice(0, 10);
-    const totalExpectedWeeks = Math.max(1, Math.floor((parseDateSafe(todayStr) - parseDateSafe(joinDate)) / (7 * 86400000)) + 1);
+    const totalExpectedWeeks = Math.max(
+      1,
+      Math.floor((parseDateSafe(todayStr) - parseDateSafe(joinDate)) / (7 * 86400000)) + 1
+    );
     const dueWeeks = Math.max(0, totalExpectedWeeks - paidCount);
-    return { paidCount, nextWeekNum, nextDate, dueWeeks, joinDate, dayName: getBanglaDay(nextDate) };
+
+    return {
+      paidCount,
+      latestDate,
+      nextWeekNum,
+      nextDate,
+      dueWeeks,
+      joinDate,
+      dayName: getBanglaDay(nextDate)
+    };
   }
 
   function calcNextLoanInfo(loan) {
-    const startDate = (loan && (loan.date || loan.loanDate || loan.admissionDate)) || DEFAULT_START;
-    const loanId = String((loan && (loan.loanId || loan.id)) || "").trim();
-    const mid = getMemberId(loan);
+    const startDate = normalizeDateStr(loan && (loan.date || loan.loanDate || loan.admissionDate)) || DEFAULT_START;
+    const loanId = normId(loan && (loan.loanId || loan.id));
+    const mIds = getMemberIds(loan);
     const allRepays = readArr("oikko_repayments");
-    const paidCount = allRepays.filter(r => {
+    const paidRepays = allRepays.filter(r => {
       if (!r) return false;
-      if (loanId && String(r.loanId || "").trim() === loanId) return true;
-      return !loanId && getMemberId(r) === mid;
-    }).length;
+      const amt = parseFloat(String(r.amount ?? 0).replace(/[^\d.-]/g, "")) || 0;
+      if (amt <= 0) return false;
+      const rLoanId = normId(r.loanId || r.id);
+      if (loanId && rLoanId === loanId) return true;
+      const rIds = getMemberIds(r);
+      return !loanId && mIds.length && rIds.some(id => mIds.includes(id));
+    });
+
+    const paidCount = paidRepays.length;
+    let latestDate = "";
+    paidRepays.forEach(r => {
+      const rd = normalizeDateStr(r.date || r.repayDate || r.paidDate);
+      if (rd && (!latestDate || rd > latestDate)) latestDate = rd;
+    });
 
     const dueAmount = Math.max(0, Number(loan && (loan.dueAmount ?? loan.remaining ?? 0)));
     const nextWeekNum = paidCount + 1;
-    const nextDate = addDaysStr(startDate, paidCount * 7);
+    const nextDate = latestDate ? addDaysStr(latestDate, 7) : addDaysStr(startDate, paidCount * 7);
     const totalInstallments = Math.max(1, parseInt((loan && (loan.totalWeeks ?? loan.installments)) || 24, 10));
     const remainingInstallments = dueAmount <= 0 ? 0 : Math.max(0, totalInstallments - paidCount);
-    return { paidCount, nextWeekNum, nextDate, remainingInstallments, dueAmount, dayName: getBanglaDay(nextDate) };
+    return { paidCount, latestDate, nextWeekNum, nextDate, remainingInstallments, dueAmount, dayName: getBanglaDay(nextDate) };
   }
 
   function injectBadge(targetEl, id, html) {
@@ -96,7 +159,12 @@
   function renderSavingsHistoryTable() {
     const tbody = document.getElementById("savingsTableBody");
     if (!tbody) return;
-    const savings = readArr("oikko_savings");
+    const savings = readArr("oikko_savings").filter(s => {
+      if (!s) return false;
+      const amt = parseFloat(String(s.amount ?? s.total ?? 0).replace(/[^\d.-]/g, "")) || 0;
+      const dt = normalizeDateStr(s.date || s.depositDate || s.paidDate);
+      return amt > 0 || Boolean(dt);
+    });
     const members = readArr("oikko_members");
     if (!savings.length) {
       tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#666;padding:10px;">এখনও কোনো সঞ্চয় জমা হয়নি।</td></tr>';
@@ -104,10 +172,10 @@
     }
     const recent = savings.slice().reverse().slice(0, 25);
     tbody.innerHTML = recent.map(s => {
-      const mid = getMemberId(s);
-      const m = members.find(x => getMemberId(x) === mid);
-      const name = s.memberName || s.name || (m ? (m.fullName || m.name) : mid);
-      const date = s.date || s.depositDate || s.admissionDate || "-";
+      const sIds = getMemberIds(s);
+      const m = members.find(x => getMemberIds(x).some(id => sIds.includes(id)));
+      const name = s.memberName || s.name || (m ? (m.fullName || m.name) : (s.memberId || s.rollNo || "-"));
+      const date = normalizeDateStr(s.date || s.depositDate || s.paidDate) || "-";
       const week = s.weekName || s.week || "-";
       const amt = Number(s.amount || 0);
       const collector = s.collector || s.collectedBy || "ক্যাশিয়ার";
@@ -128,25 +196,24 @@
     if (!sel || !dateInput) return;
 
     function applyAuto() {
-      const mid = String(sel.value || "").trim();
-      if (!mid) {
+      const rawVal = String(sel.value || "").trim();
+      const targetNorm = normId(rawVal);
+      if (!targetNorm) {
         if (weekInput) weekInput.value = "";
         injectBadge(dateInput, "royhati_auto_saving_badge", "");
         return;
       }
       const members = readArr("oikko_members");
-      const m = members.find(x => getMemberId(x) === mid);
-      if (!m) {
-        injectBadge(dateInput, "royhati_auto_saving_badge", "");
-        return;
-      }
+      const m = members.find(x => getMemberIds(x).includes(targetNorm)) || { memberId: rawVal, admissionDate: DEFAULT_START };
       const info = calcNextSavingInfo(m);
       dateInput.value = info.nextDate;
       if (weekInput) weekInput.value = "সপ্তাহ " + info.nextWeekNum + " (" + info.dayName + ")";
       injectBadge(
         dateInput,
         "royhati_auto_saving_badge",
-        "অটো হিসাব: জমা হয়েছে " + info.paidCount + " সপ্তাহ | পরবর্তী বকেয়া: <b>সপ্তাহ " + info.nextWeekNum + "</b> (" + info.nextDate + ", " + info.dayName + ")" +
+        "অটো হিসাব: জমা হয়েছে <b>" + info.paidCount + " সপ্তাহ</b>" +
+        (info.latestDate ? " (সর্বশেষ: " + info.latestDate + ")" : "") +
+        " | পরবর্তী বকেয়া: <b>সপ্তাহ " + info.nextWeekNum + "</b> (" + info.nextDate + ", " + info.dayName + ")" +
         (info.dueWeeks > 0 ? " | মোট বকেয়া: <b>" + info.dueWeeks + " সপ্তাহ</b>" : " | সব ক্লিয়ার ✅")
       );
     }
@@ -162,20 +229,20 @@
     if (!loanSel || !dateInput) return;
 
     function applyAuto() {
-      const lid = String(loanSel.value || "").trim();
+      const lid = normId(loanSel.value);
       if (!lid) {
         injectBadge(dateInput, "royhati_auto_loan_badge", "");
         return;
       }
       const loans = readArr("oikko_loans");
-      const loan = loans.find(l => String(l.loanId || l.id || "").trim() === lid || getMemberId(l) === lid);
+      const loan = loans.find(l => normId(l.loanId || l.id) === lid || getMemberIds(l).includes(lid));
       if (!loan) return;
       const info = calcNextLoanInfo(loan);
       dateInput.value = info.nextDate;
       injectBadge(
         dateInput,
         "royhati_auto_loan_badge",
-        "অটো কিস্তি হিসাব: পরিশোধ " + info.paidCount + "টি | পরবর্তী: <b>কিস্তি " + info.nextWeekNum + "</b> (" + info.nextDate + ", " + info.dayName + ") | বাকি কিস্তি: <b>" + info.remainingInstallments + "টি</b> (৳" + info.dueAmount + ")"
+        "অটো কিস্তি হিসাব: পরিশোধ <b>" + info.paidCount + "টি</b> | পরবর্তী: <b>কিস্তি " + info.nextWeekNum + "</b> (" + info.nextDate + ", " + info.dayName + ") | বাকি কিস্তি: <b>" + info.remainingInstallments + "টি</b> (৳" + info.dueAmount + ")"
       );
     }
 
@@ -193,7 +260,7 @@
     }
 
     tbody.innerHTML = members.map((m, idx) => {
-      const mid = getMemberId(m);
+      const mid = String(m.memberId || m.rollNo || m.id || "").trim();
       const name = m.fullName || m.name || mid;
       const shares = Number(m.shares || m.shareCount || 1);
       const amt = Number(m.weeklyAmount || (shares * 50) || 50);
@@ -218,9 +285,10 @@
     const defaulters = [];
 
     members.forEach(m => {
-      const mid = getMemberId(m);
+      const mid = String(m.memberId || m.rollNo || m.id || "").trim();
       const sInfo = calcNextSavingInfo(m);
-      const activeLoan = loans.find(l => getMemberId(l) === mid && String(l.status || "active") !== "closed" && Number(l.dueAmount ?? l.remaining ?? 0) > 0);
+      const mIds = getMemberIds(m);
+      const activeLoan = loans.find(l => getMemberIds(l).some(id => mIds.includes(id)) && String(l.status || "active") !== "closed" && Number(l.dueAmount ?? l.remaining ?? 0) > 0);
       const lInfo = activeLoan ? calcNextLoanInfo(activeLoan) : null;
       if (sInfo.dueWeeks > 0 || (lInfo && lInfo.dueAmount > 0)) {
         defaulters.push({
@@ -267,10 +335,12 @@
     if (adm) adm.style.display = "none";
 
     if (mid) {
+      const targetNorm = normId(mid);
       const members = readArr("oikko_members");
-      const m = members.find(x => getMemberId(x) === mid);
-      const sInfo = calcNextSavingInfo(m || { memberId: mid });
-      const loans = readArr("oikko_loans").filter(l => getMemberId(l) === mid);
+      const m = members.find(x => getMemberIds(x).includes(targetNorm)) || { memberId: mid, admissionDate: DEFAULT_START };
+      const sInfo = calcNextSavingInfo(m);
+      const mIds = getMemberIds(m);
+      const loans = readArr("oikko_loans").filter(l => getMemberIds(l).some(id => mIds.includes(id)));
       const activeLoan = loans.find(l => String(l.status || "active") !== "closed" && Number(l.dueAmount ?? l.remaining ?? 0) > 0);
       const lInfo = activeLoan ? calcNextLoanInfo(activeLoan) : null;
 
