@@ -741,7 +741,7 @@
 (function(){
   if (window.__royhatiShare50InputLock) return;
   window.__royhatiShare50InputLock = true;
-  const SHARE_UNIT = 50;
+  const SHARE_UNIT = 100;
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch(_) { return []; } }
   function findMemberShares(val) {
     const q = String(val || "").trim();
