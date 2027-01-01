@@ -54,7 +54,7 @@
     const todayStr = new Date().toISOString().slice(0, 10);
     const totalExpectedWeeks = Math.max(1, Math.floor((parseDateSafe(todayStr) - parseDateSafe(joinDate)) / (7 * 86400000)) + 1);
     const dueWeeks = Math.max(0, totalExpectedWeeks - paidCount);
-    return { paidCount, nextWeekNum, nextDate, dueWeeks, dayName: getBanglaDay(nextDate) };
+    return { paidCount, nextWeekNum, nextDate, dueWeeks, joinDate, dayName: getBanglaDay(nextDate) };
   }
 
   function calcNextLoanInfo(loan) {
@@ -79,13 +79,46 @@
   function injectBadge(targetEl, id, html) {
     if (!targetEl) return;
     let el = document.getElementById(id);
+    if (!html) {
+      if (el) el.style.display = "none";
+      return;
+    }
     if (!el) {
       el = document.createElement("div");
       el.id = id;
       el.style.cssText = "margin:8px 0;padding:8px 12px;border-radius:8px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;font-size:13px;font-weight:600;";
       targetEl.parentNode.insertBefore(el, targetEl.nextSibling);
     }
+    el.style.display = "block";
     el.innerHTML = html;
+  }
+
+  function renderSavingsHistoryTable() {
+    const tbody = document.getElementById("savingsTableBody");
+    if (!tbody) return;
+    const savings = readArr("oikko_savings");
+    const members = readArr("oikko_members");
+    if (!savings.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#666;padding:10px;">এখনও কোনো সঞ্চয় জমা হয়নি।</td></tr>';
+      return;
+    }
+    const recent = savings.slice().reverse().slice(0, 25);
+    tbody.innerHTML = recent.map(s => {
+      const mid = getMemberId(s);
+      const m = members.find(x => getMemberId(x) === mid);
+      const name = s.memberName || s.name || (m ? (m.fullName || m.name) : mid);
+      const date = s.date || s.depositDate || s.admissionDate || "-";
+      const week = s.weekName || s.week || "-";
+      const amt = Number(s.amount || 0);
+      const collector = s.collector || s.collectedBy || "ক্যাশিয়ার";
+      return `<tr>
+        <td>${date}</td>
+        <td>${name}</td>
+        <td>${week}</td>
+        <td><b>৳${amt}</b></td>
+        <td>${collector}</td>
+      </tr>`;
+    }).join("");
   }
 
   function setupSavingsPage() {
@@ -96,9 +129,17 @@
 
     function applyAuto() {
       const mid = String(sel.value || "").trim();
+      if (!mid) {
+        if (weekInput) weekInput.value = "";
+        injectBadge(dateInput, "royhati_auto_saving_badge", "");
+        return;
+      }
       const members = readArr("oikko_members");
       const m = members.find(x => getMemberId(x) === mid);
-      if (!m) return;
+      if (!m) {
+        injectBadge(dateInput, "royhati_auto_saving_badge", "");
+        return;
+      }
       const info = calcNextSavingInfo(m);
       dateInput.value = info.nextDate;
       if (weekInput) weekInput.value = "সপ্তাহ " + info.nextWeekNum + " (" + info.dayName + ")";
@@ -111,7 +152,8 @@
     }
 
     sel.addEventListener("change", applyAuto);
-    setTimeout(applyAuto, 300);
+    renderSavingsHistoryTable();
+    setTimeout(() => { applyAuto(); renderSavingsHistoryTable(); }, 250);
   }
 
   function setupRepaymentPage() {
@@ -121,6 +163,10 @@
 
     function applyAuto() {
       const lid = String(loanSel.value || "").trim();
+      if (!lid) {
+        injectBadge(dateInput, "royhati_auto_loan_badge", "");
+        return;
+      }
       const loans = readArr("oikko_loans");
       const loan = loans.find(l => String(l.loanId || l.id || "").trim() === lid || getMemberId(l) === lid);
       if (!loan) return;
@@ -134,25 +180,35 @@
     }
 
     loanSel.addEventListener("change", applyAuto);
-    setTimeout(applyAuto, 300);
+    setTimeout(applyAuto, 250);
   }
 
   function setupBulkSavingsPage() {
-    const rows = document.querySelectorAll("tr[data-member-id], .member-row, .bulk-row");
+    const tbody = document.getElementById("bulkMembersBody");
+    if (!tbody) return;
     const members = readArr("oikko_members");
-    rows.forEach(row => {
-      const mid = row.dataset.memberId || "";
-      const m = members.find(x => getMemberId(x) === mid);
-      if (!m) return;
+    if (!members.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#666;padding:10px;">কোনো সক্রিয় সদস্য পাওয়া যায়নি।</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = members.map((m, idx) => {
+      const mid = getMemberId(m);
+      const name = m.fullName || m.name || mid;
+      const shares = Number(m.shares || m.shareCount || 1);
+      const amt = Number(m.weeklyAmount || (shares * 50) || 50);
       const info = calcNextSavingInfo(m);
-      const badge = row.querySelector(".week-badge") || row.querySelector("td");
-      if (badge && !badge.dataset.autoSet) {
-        badge.dataset.autoSet = "1";
-        badge.innerHTML += '<div style="font-size:11px;color:#047857;font-weight:700;">পরবর্তী: সপ্তাহ ' + info.nextWeekNum + " (" + info.nextDate + ")</div>";
-      }
-      const dIn = row.querySelector("input[type='date']");
-      if (dIn) dIn.value = info.nextDate;
-    });
+      return `<tr data-member-id="${mid}">
+        <td style="text-align:center;"><input type="checkbox" class="bulk-chk" data-id="${mid}" checked> ${idx + 1}</td>
+        <td><b>${name}</b><br><span style="font-size:10px;color:#0f5132;">(${mid})</span></td>
+        <td style="text-align:center;font-size:10px;">${info.joinDate}</td>
+        <td>
+          <span class="week-badge">সপ্তাহ ${info.nextWeekNum} (${info.dayName})</span>
+          <input type="date" class="bulk-date" data-id="${mid}" value="${info.nextDate}">
+        </td>
+        <td><input type="number" class="bulk-amt" data-id="${mid}" value="${amt}" data-locked-amount="${amt}"></td>
+      </tr>`;
+    }).join("");
   }
 
   function setupDefaultersSummary() {
@@ -250,4 +306,7 @@
     init();
   }
   window.addEventListener("royhati:members-updated", init);
+  window.addEventListener("storage", function (e) {
+    if (!e || !e.key || /oikko_savings|oikko_members|oikko_loans|oikko_repayments/i.test(e.key)) init();
+  });
 })();
