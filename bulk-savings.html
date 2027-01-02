@@ -364,6 +364,7 @@
 })();
 </script><script src="royhati_firebase_autosync.js"></script><script src="royhati_main_admin_reset.js"></script><script src="royhati_custom_invite_bridge.js"></script><script src="royhati_subadmin_approval_sync.js"></script><script src="royhati_auto_week_sync.js"></script>
 
+
 <script id="royhati_bulk_submit_fix_v1">
 (function () {
   function normId(v) {
@@ -376,6 +377,19 @@
     } catch (_) {
       return [];
     }
+  }
+  function bnToEnDigits(s) {
+    const map = { "০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9" };
+    return String(s || "").replace(/[০-৯]/g, d => map[d] || d);
+  }
+  function parseAmountEl(tr) {
+    const el = tr.querySelector(".bulk-amt, input[type=number], [data-locked-amount]");
+    if (!el) return 0;
+    const raw = el.value !== undefined && String(el.value).trim() !== ""
+      ? el.value
+      : (el.dataset.lockedAmount || el.getAttribute("value") || "0");
+    const num = parseFloat(bnToEnDigits(String(raw)).replace(/[^\d.-]/g, ""));
+    return Number.isFinite(num) ? num : 0;
   }
   function getDayBn(dateStr) {
     const dt = new Date((dateStr || "2026-10-02") + "T00:00:00");
@@ -390,16 +404,16 @@
     const tbody = document.getElementById("bulkMembersBody");
     if (!tbody) {
       alert("সদস্য তালিকা পাওয়া যায়নি।");
-      return;
+      return false;
     }
     const rows = Array.from(tbody.querySelectorAll("tr[data-member-id]"));
     const selectedRows = rows.filter(tr => {
-      const chk = tr.querySelector("input[type=checkbox]");
+      const chk = tr.querySelector(".bulk-chk, input[type=checkbox]");
       return !chk || chk.checked;
     });
     if (!selectedRows.length) {
       alert("অন্তত একজন সদস্যে টিক দিন।");
-      return;
+      return false;
     }
 
     const collectorInput = document.querySelector("#collectorName, input[id*=collector i], input[placeholder*=কালেক্টর]");
@@ -420,16 +434,14 @@
         return ids.includes(normId(mid));
       }) || {};
 
-      const amtInput = tr.querySelector(".bulk-amt, input[type=number]");
+      const amount = parseAmountEl(tr);
       const dateInput = tr.querySelector(".bulk-date, input[type=date]");
       const badge = tr.querySelector(".week-badge");
-
-      const amount = parseFloat(String((amtInput && amtInput.value) || 0).replace(/[^d.-]/g, "")) || 0;
       const dateVal = (dateInput && dateInput.value) || todayIso();
       if (amount <= 0) return;
 
       const weekText = (badge && badge.textContent.trim()) || ("সপ্তাহ (" + getDayBn(dateVal) + ")");
-      const rec = {
+      savings.push({
         id: "SAV-" + now + "-" + idx + "-" + mid,
         memberId: mid,
         rollNo: mid,
@@ -441,8 +453,7 @@
         status: "জমা",
         collector: collector,
         source: "bulk-module-9"
-      };
-      savings.push(rec);
+      });
 
       logs.push({
         id: "LOG-" + now + "-" + idx + "-" + mid,
@@ -460,7 +471,7 @@
 
     if (savedCount <= 0) {
       alert("সঞ্চয়ের পরিমাণ 0 এর বেশি হতে হবে।");
-      return;
+      return false;
     }
 
     localStorage.setItem("oikko_savings", JSON.stringify(savings));
@@ -471,11 +482,14 @@
     } catch (_) {}
     window.dispatchEvent(new CustomEvent("royhati:members-updated", { detail: { source: "bulk-savings", count: savedCount } }));
 
-    setTimeout(() => {
-      window.dispatchEvent(new Event("royhati:members-updated"));
-    }, 150);
+    if (typeof window.setupBulkSavingsPage === "function") {
+      setTimeout(() => {
+        try { window.setupBulkSavingsPage(); } catch (_) {}
+      }, 200);
+    }
 
     alert(savedCount + " জন সদস্যের মোট ৳" + totalAmount + " সঞ্চয় জমা ও সিংক হয়েছে ✅");
+    return true;
   };
 
   document.addEventListener("click", function (e) {
@@ -484,7 +498,7 @@
     const txt = (btn.textContent || "").trim();
     if (btn.classList.contains("submit-btn") || /নির্বাচিত সকলের সঞ্চয় জমা/i.test(txt)) {
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       window.submitBulkSavings();
     }
   }, true);
