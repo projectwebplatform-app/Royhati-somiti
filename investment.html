@@ -971,6 +971,82 @@
 })();
 </script>
 
+
+<script id="royhati_loan_confirm_fix_v1">
+(function () {
+  function readJsonArr(key) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(v) ? v : [];
+    } catch (_) {
+      return [];
+    }
+  }
+  function getSafeCash() {
+    const candidates = [];
+    if (typeof window.calcCashInHand === "function") {
+      try {
+        const c = Number(window.calcCashInHand());
+        if (Number.isFinite(c)) candidates.push(c);
+      } catch (_) {}
+    }
+    const syncedRaw = localStorage.getItem("oikko_synced_cash_in_hand");
+    if (syncedRaw !== null && syncedRaw !== "") {
+      const s = Number(String(syncedRaw).replace(/[^d.-]/g, ""));
+      if (Number.isFinite(s)) candidates.push(s);
+    }
+    if (!candidates.length) return null;
+    const positive = candidates.filter(v => v > 0);
+    return positive.length ? Math.max(...positive) : Math.max(...candidates);
+  }
+  function getReqAmount() {
+    if (typeof window.getPrincipalValue === "function") {
+      try {
+        const p = Number(window.getPrincipalValue());
+        if (Number.isFinite(p) && p > 0) return p;
+      } catch (_) {}
+    }
+    const inp = document.querySelector("#loanAmount, #principalAmount, input[name*=amount i], input[id*=amount i], input[type=number]");
+    return inp ? (parseFloat(String(inp.value || 0).replace(/[^d.-]/g, "")) || 0) : 0;
+  }
+
+  const origSaveLoan = window.saveLoan;
+  window.saveLoan = function (event) {
+    if (event && typeof event.preventDefault === "function") event.preventDefault();
+    const reqAmt = getReqAmount();
+    const cash = getSafeCash();
+    if (reqAmt <= 0) {
+      alert("সঠিক ঋণের পরিমাণ দিন।");
+      return false;
+    }
+    if (cash !== null && cash > 0 && reqAmt > cash) {
+      alert("হাতে থাকা ক্যাশ (৳" + cash + ") এর চেয়ে বেশি ঋণ দেওয়া যাবে না।");
+      return false;
+    }
+
+    const beforeLen = readJsonArr("oikko_loans").length;
+    window.__royhatiCheckingLoanPush = true;
+    let res = false;
+    try {
+      if (typeof origSaveLoan === "function") {
+        res = origSaveLoan.call(this, event);
+      }
+    } finally {
+      window.__royhatiCheckingLoanPush = false;
+    }
+
+    const afterLoans = readJsonArr("oikko_loans");
+    if (afterLoans.length > beforeLen || res !== false) {
+      try {
+        window.dispatchEvent(new StorageEvent("storage", { key: "oikko_loans", newValue: JSON.stringify(afterLoans) }));
+      } catch (_) {}
+      window.dispatchEvent(new CustomEvent("royhati:members-updated", { detail: { source: "loan-module-4" } }));
+    }
+    return res;
+  };
+})();
+</script>
+
 </body>
 </html>
 
